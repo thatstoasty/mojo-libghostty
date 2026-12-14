@@ -1,0 +1,38 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      # run-install is off: the default environment depends on libghostty-vt,
+      # which the next step builds into the local ./output channel.
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          pixi-version: v0.70.2
+          run-install: false
+
+      - name: Install rattler-build
+        run: pixi global install rattler-build
+
+      - name: Build libghostty-vt
+        run: ./scripts/build-lib.sh
+
+      - name: Install
+        run: pixi install
+
+      - name: Check docstrings
+        run: pixi run lint_docs
+
+      - name: Test
+        run: pixi run tests
+
+      - name: Examples
+        run: pixi run examples

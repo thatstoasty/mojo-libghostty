@@ -1,0 +1,10 @@
+# pixi
+.pixi/
+*.conda
+
+# rattler-build
+output/
+
+# mojo
+kgen.trace.json*
+*.mojopkg

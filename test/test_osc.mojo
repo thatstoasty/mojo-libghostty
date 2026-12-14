@@ -1,0 +1,102 @@
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
+
+from libghostty_mojo import OSC_TERMINATOR_BEL, OSC_TERMINATOR_ST, OscParser
+from libghostty_mojo.c.types import (
+    GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_ICON,
+    GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
+)
+
+
+def test_change_window_title() raises -> None:
+    var parser = OscParser()
+    parser.feed("0;hello world")
+    var command = parser.finish(OSC_TERMINATOR_BEL)
+    assert_true(Bool(command))
+    assert_equal(command.value().type(), GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE)
+    var title = command.value().window_title()
+    assert_true(Bool(title))
+    assert_equal(title.value(), "hello world")
+
+
+def test_osc_2_is_also_a_title() raises -> None:
+    var parser = OscParser()
+    parser.feed("2;title")
+    var command = parser.finish(OSC_TERMINATOR_BEL)
+    assert_equal(command.value().type(), GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE)
+    assert_equal(command.value().window_title().value(), "title")
+
+
+def test_change_window_icon_has_no_title() raises -> None:
+    var parser = OscParser()
+    parser.feed("1;icon-name")
+    var command = parser.finish(OSC_TERMINATOR_BEL)
+    assert_equal(command.value().type(), GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_ICON)
+    assert_false(Bool(command.value().window_title()))
+
+
+def test_st_terminator() raises -> None:
+    var parser = OscParser()
+    parser.feed("0;via-st")
+    var command = parser.finish(OSC_TERMINATOR_ST)
+    assert_equal(command.value().type(), GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE)
+    assert_equal(command.value().window_title().value(), "via-st")
+
+
+def test_feed_byte_matches_feed() raises -> None:
+    var parser = OscParser()
+    for byte in String("0;bytewise").as_bytes():
+        parser.feed_byte(byte)
+    var command = parser.finish(OSC_TERMINATOR_BEL)
+    assert_equal(command.value().window_title().value(), "bytewise")
+
+
+def test_garbage_yields_no_command() raises -> None:
+    var parser = OscParser()
+    parser.feed("not-an-osc-sequence")
+    assert_false(Bool(parser.finish(OSC_TERMINATOR_BEL)))
+
+
+def test_empty_sequence_yields_no_command() raises -> None:
+    var parser = OscParser()
+    assert_false(Bool(parser.finish(OSC_TERMINATOR_BEL)))
+
+
+def test_unknown_command_number_yields_no_command() raises -> None:
+    var parser = OscParser()
+    parser.feed("99999;x")
+    assert_false(Bool(parser.finish(OSC_TERMINATOR_BEL)))
+
+
+def test_reset_discards_partial_sequence() raises -> None:
+    var parser = OscParser()
+    parser.feed("0;discarded")
+    parser.reset()
+    parser.feed("0;kept")
+    var command = parser.finish(OSC_TERMINATOR_BEL)
+    assert_equal(command.value().window_title().value(), "kept")
+
+
+def test_parser_is_reusable() raises -> None:
+    var parser = OscParser()
+
+    parser.feed("0;first")
+    var first = parser.finish(OSC_TERMINATOR_BEL).value().window_title().value()
+
+    parser.reset()
+    parser.feed("0;second")
+    var second = parser.finish(OSC_TERMINATOR_BEL).value().window_title().value()
+
+    assert_equal(first, "first")
+    assert_equal(second, "second")
+
+
+def test_empty_title() raises -> None:
+    var parser = OscParser()
+    parser.feed("0;")
+    var command = parser.finish(OSC_TERMINATOR_BEL)
+    assert_equal(command.value().type(), GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE)
+    assert_equal(command.value().window_title().value(), "")
+
+
+def main() raises -> None:
+    TestSuite.discover_tests[__functions_in_module()]().run()

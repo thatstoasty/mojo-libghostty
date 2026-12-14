@@ -1,0 +1,279 @@
+"""Raw C bindings to the `libghostty-vt` library."""
+
+from std import os
+from std.ffi import OwnedDLHandle, RTLD, c_char, c_int, c_size_t
+from std.sys import CompilationTarget, get_defined_string
+
+from libghostty_mojo.c.types import (
+    GhosttyAllocator,
+    GhosttyKey,
+    GhosttyKeyAction,
+    GhosttyKeyEncoder,
+    GhosttyKeyEncoderOption,
+    GhosttyKeyEvent,
+    GhosttyMods,
+    GhosttyOscCommand,
+    GhosttyOscCommandData,
+    GhosttyOscCommandType,
+    GhosttyOscParser,
+    GhosttyResult,
+    GhosttySgrAttribute,
+    GhosttySgrParser,
+    GhosttyString,
+    ImmutExternalPointer,
+    MutExternalPointer,
+)
+
+
+def _load_symbol[F: TrivialRegisterPassable](lib: OwnedDLHandle, name: StaticString) raises -> F:
+    """Resolve a symbol in `lib` as a typed C function pointer.
+
+    `OwnedDLHandle.get_function` returns an untyped callable, so the symbol
+    address is reinterpreted as the `def(...) abi("C") thin` type instead. This
+    keeps every raw binding's signature checked at compile time.
+
+    The caller must keep `lib` loaded for as long as the result is used.
+
+    Parameters:
+        F: The `def(...) abi("C") thin` function type of the symbol.
+
+    Args:
+        lib: The loaded library.
+        name: The symbol name.
+
+    Returns:
+        The function pointer.
+
+    Raises:
+        Error: If the library does not export `name`.
+    """
+    var symbol = lib.get_symbol[NoneType](name)
+    if not symbol:
+        raise Error(t"libghostty-vt does not export `{name}`")
+    var address = symbol.value()
+    return Pointer(to=address).unsafe_bitcast[F]()[]
+
+
+def _find_libghostty_vt_library() raises -> String:
+    """Locate `libghostty-vt` via `$CONDA_PREFIX` (pixi).
+
+    Returns:
+        Library path string for `OwnedDLHandle`.
+
+    Raises:
+        Error: If the library path cannot be determined from either the environment variable or the conda prefix.
+    """
+    var path = os.getenv("GHOSTTY_VT_LIB_PATH")
+    if path != "":
+        return path
+
+    var prefix = os.getenv("CONDA_PREFIX", "")
+    if prefix != "":
+        comptime if CompilationTarget.is_macos():
+            return String(t"{prefix}/lib/libghostty-vt.dylib")
+        else:
+            return String(t"{prefix}/lib/libghostty-vt.so")
+    else:
+        raise Error(
+            "The path to the libghostty-vt library is not set. Set the path as either a compilation variable with `-D"
+            " GHOSTTY_VT_LIB_PATH=/path/to/libghostty-vt.dylib` or `-D"
+            " GHOSTTY_VT_LIB_PATH=/path/to/libghostty-vt.so`. Or set the `GHOSTTY_VT_LIB_PATH` environment variable to"
+            " the path to the libghostty-vt library like `GHOSTTY_VT_LIB_PATH=/path/to/libghostty-vt.dylib` or"
+            " `GHOSTTY_VT_LIB_PATH=/path/to/libghostty-vt.so`."
+        )
+
+
+# C `bool` is a single byte and is only guaranteed to be zero-extended in the
+# low bit, so it is bound as `UInt8` at the FFI boundary and normalized to Mojo
+# `Bool` one layer up in `bindings.mojo`.
+comptime c_bool = UInt8
+"""Type alias for the C `bool` type at the FFI boundary."""
+
+# --- OSC parser ---
+comptime ghostty_osc_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyOscParser]]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw OSC parser constructor."""
+comptime ghostty_osc_free = def(GhosttyOscParser) abi("C") thin -> NoneType
+"""Raw OSC parser destructor."""
+comptime ghostty_osc_reset = def(GhosttyOscParser) abi("C") thin -> NoneType
+"""Raw OSC parser reset."""
+comptime ghostty_osc_next = def(GhosttyOscParser, UInt8) abi("C") thin -> NoneType
+"""Raw OSC parser single-byte feed."""
+comptime ghostty_osc_end = def(GhosttyOscParser, UInt8) abi("C") thin -> Optional[GhosttyOscCommand]
+"""Raw OSC parser finalize."""
+comptime ghostty_osc_command_type = def(GhosttyOscCommand) abi("C") thin -> GhosttyOscCommandType
+"""Raw OSC command type accessor."""
+comptime ghostty_osc_command_data = def(GhosttyOscCommand, GhosttyOscCommandData, MutExternalPointer[NoneType]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw OSC command data accessor."""
+
+# --- SGR parser ---
+comptime ghostty_sgr_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttySgrParser]]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw SGR parser constructor."""
+comptime ghostty_sgr_free = def(GhosttySgrParser) abi("C") thin -> NoneType
+"""Raw SGR parser destructor."""
+comptime ghostty_sgr_reset = def(GhosttySgrParser) abi("C") thin -> NoneType
+"""Raw SGR parser reset."""
+comptime ghostty_sgr_set_params = def(
+    GhosttySgrParser, ImmutExternalPointer[UInt16], ImmutExternalPointer[c_char], c_size_t
+) abi("C") thin -> GhosttyResult
+"""Raw SGR parameter setter."""
+comptime ghostty_sgr_next = def(GhosttySgrParser, MutExternalPointer[GhosttySgrAttribute]) abi("C") thin -> c_bool
+"""Raw SGR attribute iterator step."""
+
+# --- Key events ---
+comptime ghostty_key_event_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyKeyEvent]]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw key event constructor."""
+comptime ghostty_key_event_free = def(GhosttyKeyEvent) abi("C") thin -> NoneType
+"""Raw key event destructor."""
+comptime ghostty_key_event_set_action = def(GhosttyKeyEvent, GhosttyKeyAction) abi("C") thin -> NoneType
+"""Raw key event action setter."""
+comptime ghostty_key_event_get_action = def(GhosttyKeyEvent) abi("C") thin -> GhosttyKeyAction
+"""Raw key event action getter."""
+comptime ghostty_key_event_set_key = def(GhosttyKeyEvent, GhosttyKey) abi("C") thin -> NoneType
+"""Raw key event key setter."""
+comptime ghostty_key_event_get_key = def(GhosttyKeyEvent) abi("C") thin -> GhosttyKey
+"""Raw key event key getter."""
+comptime ghostty_key_event_set_mods = def(GhosttyKeyEvent, GhosttyMods) abi("C") thin -> NoneType
+"""Raw key event modifier setter."""
+comptime ghostty_key_event_get_mods = def(GhosttyKeyEvent) abi("C") thin -> GhosttyMods
+"""Raw key event modifier getter."""
+comptime ghostty_key_event_set_consumed_mods = def(GhosttyKeyEvent, GhosttyMods) abi("C") thin -> NoneType
+"""Raw key event consumed-modifier setter."""
+comptime ghostty_key_event_get_consumed_mods = def(GhosttyKeyEvent) abi("C") thin -> GhosttyMods
+"""Raw key event consumed-modifier getter."""
+comptime ghostty_key_event_set_composing = def(GhosttyKeyEvent, c_bool) abi("C") thin -> NoneType
+"""Raw key event composing setter."""
+comptime ghostty_key_event_get_composing = def(GhosttyKeyEvent) abi("C") thin -> c_bool
+"""Raw key event composing getter."""
+comptime ghostty_key_event_set_utf8 = def(GhosttyKeyEvent, GhosttyString) abi("C") thin -> GhosttyResult
+"""Raw key event UTF-8 text setter. Takes `GhosttyString` by value."""
+comptime ghostty_key_event_get_utf8 = def(GhosttyKeyEvent) abi("C") thin -> GhosttyString
+"""Raw key event UTF-8 text getter. Returns `GhosttyString` by value."""
+comptime ghostty_key_event_set_unshifted_codepoint = def(GhosttyKeyEvent, UInt32) abi("C") thin -> NoneType
+"""Raw key event unshifted codepoint setter."""
+comptime ghostty_key_event_get_unshifted_codepoint = def(GhosttyKeyEvent) abi("C") thin -> UInt32
+"""Raw key event unshifted codepoint getter."""
+
+# --- Key encoder ---
+comptime ghostty_key_encoder_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyKeyEncoder]]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw key encoder constructor."""
+comptime ghostty_key_encoder_free = def(GhosttyKeyEncoder) abi("C") thin -> NoneType
+"""Raw key encoder destructor."""
+comptime ghostty_key_encoder_set = def(
+    GhosttyKeyEncoder, GhosttyKeyEncoderOption, Optional[ImmutExternalPointer[NoneType]]
+) abi("C") thin -> GhosttyResult
+"""Raw key encoder option setter. A NULL value resets the option to its default."""
+comptime ghostty_key_encoder_encode = def(
+    GhosttyKeyEncoder, GhosttyKeyEvent, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]
+) abi("C") thin -> GhosttyResult
+"""Raw key encoder encode."""
+
+# --- Paste ---
+comptime ghostty_paste_is_safe = def(ImmutExternalPointer[c_char], c_size_t) abi("C") thin -> c_bool
+"""Raw bracketed-paste safety check."""
+
+
+struct _ghostty_vt(Movable):
+    """Loaded `libghostty-vt` shared library and its function pointers.
+
+    DO NOT USE THIS DIRECTLY. Use the safe wrappers in `bindings.mojo` instead.
+    """
+
+    var lib: OwnedDLHandle
+    """The loaded `libghostty-vt` shared library."""
+
+    var _fn_ghostty_osc_new: ghostty_osc_new
+    var _fn_ghostty_osc_free: ghostty_osc_free
+    var _fn_ghostty_osc_reset: ghostty_osc_reset
+    var _fn_ghostty_osc_next: ghostty_osc_next
+    var _fn_ghostty_osc_end: ghostty_osc_end
+    var _fn_ghostty_osc_command_type: ghostty_osc_command_type
+    var _fn_ghostty_osc_command_data: ghostty_osc_command_data
+
+    var _fn_ghostty_sgr_new: ghostty_sgr_new
+    var _fn_ghostty_sgr_free: ghostty_sgr_free
+    var _fn_ghostty_sgr_reset: ghostty_sgr_reset
+    var _fn_ghostty_sgr_set_params: ghostty_sgr_set_params
+    var _fn_ghostty_sgr_next: ghostty_sgr_next
+
+    var _fn_ghostty_key_event_new: ghostty_key_event_new
+    var _fn_ghostty_key_event_free: ghostty_key_event_free
+    var _fn_ghostty_key_event_set_action: ghostty_key_event_set_action
+    var _fn_ghostty_key_event_get_action: ghostty_key_event_get_action
+    var _fn_ghostty_key_event_set_key: ghostty_key_event_set_key
+    var _fn_ghostty_key_event_get_key: ghostty_key_event_get_key
+    var _fn_ghostty_key_event_set_mods: ghostty_key_event_set_mods
+    var _fn_ghostty_key_event_get_mods: ghostty_key_event_get_mods
+    var _fn_ghostty_key_event_set_consumed_mods: ghostty_key_event_set_consumed_mods
+    var _fn_ghostty_key_event_get_consumed_mods: ghostty_key_event_get_consumed_mods
+    var _fn_ghostty_key_event_set_composing: ghostty_key_event_set_composing
+    var _fn_ghostty_key_event_get_composing: ghostty_key_event_get_composing
+    var _fn_ghostty_key_event_set_utf8: ghostty_key_event_set_utf8
+    var _fn_ghostty_key_event_get_utf8: ghostty_key_event_get_utf8
+    var _fn_ghostty_key_event_set_unshifted_codepoint: ghostty_key_event_set_unshifted_codepoint
+    var _fn_ghostty_key_event_get_unshifted_codepoint: ghostty_key_event_get_unshifted_codepoint
+
+    var _fn_ghostty_key_encoder_new: ghostty_key_encoder_new
+    var _fn_ghostty_key_encoder_free: ghostty_key_encoder_free
+    var _fn_ghostty_key_encoder_set: ghostty_key_encoder_set
+    var _fn_ghostty_key_encoder_encode: ghostty_key_encoder_encode
+
+    var _fn_ghostty_paste_is_safe: ghostty_paste_is_safe
+
+    def __init__(out self) raises:
+        """Load `libghostty-vt` and resolve every bound symbol.
+
+        Raises:
+            Error: If the library cannot be found or loaded, or lacks a bound symbol.
+        """
+        var defined_path = get_defined_string["GHOSTTY_VT_LIB_PATH", ""]()
+        try:
+            if defined_path != "":
+                self.lib = OwnedDLHandle(defined_path, RTLD.LAZY)
+            else:
+                self.lib = OwnedDLHandle(_find_libghostty_vt_library(), RTLD.LAZY)
+        except e:
+            raise Error(t"Error loading libghostty-vt: {e}")
+
+        self._fn_ghostty_osc_new = _load_symbol[ghostty_osc_new](self.lib, "ghostty_osc_new")
+        self._fn_ghostty_osc_free = _load_symbol[ghostty_osc_free](self.lib, "ghostty_osc_free")
+        self._fn_ghostty_osc_reset = _load_symbol[ghostty_osc_reset](self.lib, "ghostty_osc_reset")
+        self._fn_ghostty_osc_next = _load_symbol[ghostty_osc_next](self.lib, "ghostty_osc_next")
+        self._fn_ghostty_osc_end = _load_symbol[ghostty_osc_end](self.lib, "ghostty_osc_end")
+        self._fn_ghostty_osc_command_type = _load_symbol[ghostty_osc_command_type](self.lib, "ghostty_osc_command_type")
+        self._fn_ghostty_osc_command_data = _load_symbol[ghostty_osc_command_data](self.lib, "ghostty_osc_command_data")
+        self._fn_ghostty_sgr_new = _load_symbol[ghostty_sgr_new](self.lib, "ghostty_sgr_new")
+        self._fn_ghostty_sgr_free = _load_symbol[ghostty_sgr_free](self.lib, "ghostty_sgr_free")
+        self._fn_ghostty_sgr_reset = _load_symbol[ghostty_sgr_reset](self.lib, "ghostty_sgr_reset")
+        self._fn_ghostty_sgr_set_params = _load_symbol[ghostty_sgr_set_params](self.lib, "ghostty_sgr_set_params")
+        self._fn_ghostty_sgr_next = _load_symbol[ghostty_sgr_next](self.lib, "ghostty_sgr_next")
+        self._fn_ghostty_key_event_new = _load_symbol[ghostty_key_event_new](self.lib, "ghostty_key_event_new")
+        self._fn_ghostty_key_event_free = _load_symbol[ghostty_key_event_free](self.lib, "ghostty_key_event_free")
+        self._fn_ghostty_key_event_set_action = _load_symbol[ghostty_key_event_set_action](self.lib, "ghostty_key_event_set_action")
+        self._fn_ghostty_key_event_get_action = _load_symbol[ghostty_key_event_get_action](self.lib, "ghostty_key_event_get_action")
+        self._fn_ghostty_key_event_set_key = _load_symbol[ghostty_key_event_set_key](self.lib, "ghostty_key_event_set_key")
+        self._fn_ghostty_key_event_get_key = _load_symbol[ghostty_key_event_get_key](self.lib, "ghostty_key_event_get_key")
+        self._fn_ghostty_key_event_set_mods = _load_symbol[ghostty_key_event_set_mods](self.lib, "ghostty_key_event_set_mods")
+        self._fn_ghostty_key_event_get_mods = _load_symbol[ghostty_key_event_get_mods](self.lib, "ghostty_key_event_get_mods")
+        self._fn_ghostty_key_event_set_consumed_mods = _load_symbol[ghostty_key_event_set_consumed_mods](self.lib, "ghostty_key_event_set_consumed_mods")
+        self._fn_ghostty_key_event_get_consumed_mods = _load_symbol[ghostty_key_event_get_consumed_mods](self.lib, "ghostty_key_event_get_consumed_mods")
+        self._fn_ghostty_key_event_set_composing = _load_symbol[ghostty_key_event_set_composing](self.lib, "ghostty_key_event_set_composing")
+        self._fn_ghostty_key_event_get_composing = _load_symbol[ghostty_key_event_get_composing](self.lib, "ghostty_key_event_get_composing")
+        self._fn_ghostty_key_event_set_utf8 = _load_symbol[ghostty_key_event_set_utf8](self.lib, "ghostty_key_event_set_utf8")
+        self._fn_ghostty_key_event_get_utf8 = _load_symbol[ghostty_key_event_get_utf8](self.lib, "ghostty_key_event_get_utf8")
+        self._fn_ghostty_key_event_set_unshifted_codepoint = _load_symbol[ghostty_key_event_set_unshifted_codepoint](self.lib, "ghostty_key_event_set_unshifted_codepoint")
+        self._fn_ghostty_key_event_get_unshifted_codepoint = _load_symbol[ghostty_key_event_get_unshifted_codepoint](self.lib, "ghostty_key_event_get_unshifted_codepoint")
+        self._fn_ghostty_key_encoder_new = _load_symbol[ghostty_key_encoder_new](self.lib, "ghostty_key_encoder_new")
+        self._fn_ghostty_key_encoder_free = _load_symbol[ghostty_key_encoder_free](self.lib, "ghostty_key_encoder_free")
+        self._fn_ghostty_key_encoder_set = _load_symbol[ghostty_key_encoder_set](self.lib, "ghostty_key_encoder_set")
+        self._fn_ghostty_key_encoder_encode = _load_symbol[ghostty_key_encoder_encode](self.lib, "ghostty_key_encoder_encode")
+        self._fn_ghostty_paste_is_safe = _load_symbol[ghostty_paste_is_safe](self.lib, "ghostty_paste_is_safe")

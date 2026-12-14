@@ -1,0 +1,483 @@
+"""Safe wrapper layer around the raw `libghostty-vt` C bindings."""
+
+from std.ffi import c_char, c_int, c_size_t
+
+from libghostty_mojo.c.raw_bindings import _ghostty_vt
+from libghostty_mojo.c.types import (
+    GHOSTTY_INVALID_VALUE,
+    GHOSTTY_IO_ERROR,
+    GHOSTTY_LIMIT_EXCEEDED,
+    GHOSTTY_NO_VALUE,
+    GHOSTTY_OUT_OF_MEMORY,
+    GHOSTTY_OUT_OF_SPACE,
+    GHOSTTY_REJECTED,
+    GHOSTTY_SUCCESS,
+    GHOSTTY_UNSUPPORTED,
+    GhosttyKey,
+    GhosttyKeyAction,
+    GhosttyKeyEncoder,
+    GhosttyKeyEncoderOption,
+    GhosttyKeyEvent,
+    GhosttyMods,
+    GhosttyOscCommand,
+    GhosttyOscCommandData,
+    GhosttyOscCommandType,
+    GhosttyOscParser,
+    GhosttyResult,
+    GhosttySgrAttribute,
+    GhosttySgrParser,
+    GhosttyString,
+    ImmutExternalPointer,
+    MutExternalPointer,
+)
+
+
+def _check(code: GhosttyResult, operation: StaticString) raises:
+    """Raise if a `libghostty-vt` result code indicates failure.
+
+    Args:
+        code: The result code returned by the C API.
+        operation: The name of the operation, used in the error message.
+
+    Raises:
+        Error: If `code` is not `GHOSTTY_SUCCESS`.
+    """
+    if code == GHOSTTY_SUCCESS:
+        return
+    if code == GHOSTTY_OUT_OF_MEMORY:
+        raise Error(t"{operation} failed: out of memory")
+    if code == GHOSTTY_INVALID_VALUE:
+        raise Error(t"{operation} failed: invalid value")
+    if code == GHOSTTY_OUT_OF_SPACE:
+        raise Error(t"{operation} failed: buffer too small")
+    if code == GHOSTTY_NO_VALUE:
+        raise Error(t"{operation} failed: no value")
+    if code == GHOSTTY_IO_ERROR:
+        raise Error(t"{operation} failed: I/O error")
+    if code == GHOSTTY_LIMIT_EXCEEDED:
+        raise Error(t"{operation} failed: limit exceeded")
+    if code == GHOSTTY_REJECTED:
+        raise Error(t"{operation} failed: rejected by a safety check")
+    if code == GHOSTTY_UNSUPPORTED:
+        raise Error(t"{operation} failed: unsupported by this libghostty-vt build")
+    raise Error(t"{operation} failed: unknown result code {code}")
+
+
+@fieldwise_init
+struct ghostty_vt(Movable):
+    """The `libghostty-vt` library and its functions."""
+
+    var lib: _ghostty_vt
+    """The raw bindings. DO NOT USE THIS DIRECTLY. Use the safe wrappers instead."""
+
+    def __init__(out self) raises:
+        """Load the `libghostty-vt` library.
+
+        Raises:
+            Error: If the library fails to load.
+        """
+        self.lib = _ghostty_vt()
+
+    # --- OSC parser ---
+
+    def osc_new(self) raises -> GhosttyOscParser:
+        """Create a new OSC parser using the default allocator.
+
+        Returns:
+            The new parser. The caller owns it and must free it with `osc_free`.
+
+        Raises:
+            Error: If the parser could not be created.
+        """
+        var out: Optional[GhosttyOscParser] = None
+        var code = self.lib._fn_ghostty_osc_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_osc_new")
+        if not out:
+            raise Error("ghostty_osc_new succeeded but returned NULL")
+        return out.value()
+
+    def osc_free(self, parser: GhosttyOscParser):
+        """Free an OSC parser.
+
+        Args:
+            parser: The parser to free.
+        """
+        self.lib._fn_ghostty_osc_free(parser)
+
+    def osc_reset(self, parser: GhosttyOscParser):
+        """Reset an OSC parser to its initial state.
+
+        Args:
+            parser: The parser to reset.
+        """
+        self.lib._fn_ghostty_osc_reset(parser)
+
+    def osc_next(self, parser: GhosttyOscParser, byte: UInt8):
+        """Feed a single byte to an OSC parser.
+
+        Args:
+            parser: The parser to feed.
+            byte: The byte to feed.
+        """
+        self.lib._fn_ghostty_osc_next(parser, byte)
+
+    def osc_end(self, parser: GhosttyOscParser, terminator: UInt8) -> Optional[GhosttyOscCommand]:
+        """Finalize parsing and return the parsed command, if any.
+
+        Args:
+            parser: The parser to finalize.
+            terminator: The terminating byte (`0x07` for BEL, `0x5C` for ST, or `0` for none).
+
+        Returns:
+            The parsed command, owned by the parser, or `None` if no valid command was parsed.
+        """
+        return self.lib._fn_ghostty_osc_end(parser, terminator)
+
+    def osc_command_type(self, command: GhosttyOscCommand) -> GhosttyOscCommandType:
+        """Get the type of a parsed OSC command.
+
+        Args:
+            command: The command to inspect.
+
+        Returns:
+            One of the `GHOSTTY_OSC_COMMAND_*` constants.
+        """
+        return self.lib._fn_ghostty_osc_command_type(command)
+
+    def osc_command_data(
+        self, command: GhosttyOscCommand, data: GhosttyOscCommandData, out_ptr: MutExternalPointer[NoneType]
+    ) -> GhosttyResult:
+        """Extract data from a parsed OSC command.
+
+        Args:
+            command: The command to extract from.
+            data: Which piece of data to extract.
+            out_ptr: Where to write the extracted data. The pointee type depends on `data`.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if the data was written, `GHOSTTY_NO_VALUE` if the
+            command carries no data of this kind, or another error code.
+        """
+        return self.lib._fn_ghostty_osc_command_data(command, data, out_ptr)
+
+    # --- SGR parser ---
+
+    def sgr_new(self) raises -> GhosttySgrParser:
+        """Create a new SGR parser using the default allocator.
+
+        Returns:
+            The new parser. The caller owns it and must free it with `sgr_free`.
+
+        Raises:
+            Error: If the parser could not be created.
+        """
+        var out: Optional[GhosttySgrParser] = None
+        var code = self.lib._fn_ghostty_sgr_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_sgr_new")
+        if not out:
+            raise Error("ghostty_sgr_new succeeded but returned NULL")
+        return out.value()
+
+    def sgr_free(self, parser: GhosttySgrParser):
+        """Free an SGR parser.
+
+        Args:
+            parser: The parser to free.
+        """
+        self.lib._fn_ghostty_sgr_free(parser)
+
+    def sgr_reset(self, parser: GhosttySgrParser):
+        """Reset an SGR parser to its initial state.
+
+        Args:
+            parser: The parser to reset.
+        """
+        self.lib._fn_ghostty_sgr_reset(parser)
+
+    def sgr_set_params(
+        self,
+        parser: GhosttySgrParser,
+        params: ImmutExternalPointer[UInt16],
+        separators: ImmutExternalPointer[c_char],
+        length: c_size_t,
+    ) -> GhosttyResult:
+        """Load a parameter sequence into an SGR parser.
+
+        Args:
+            parser: The parser to load into.
+            params: The SGR parameters.
+            separators: One byte per parameter: 0 for `;`, 1 for `:`.
+            length: The number of parameters.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_sgr_set_params(parser, params, separators, length)
+
+    def sgr_next(self, parser: GhosttySgrParser, attr: MutExternalPointer[GhosttySgrAttribute]) -> Bool:
+        """Advance an SGR parser to the next attribute.
+
+        Args:
+            parser: The parser to advance.
+            attr: Where to write the next attribute.
+
+        Returns:
+            True if an attribute was written, False when the sequence is exhausted.
+        """
+        return self.lib._fn_ghostty_sgr_next(parser, attr) != 0
+
+    # --- Key events ---
+
+    def key_event_new(self) raises -> GhosttyKeyEvent:
+        """Create a new key event using the default allocator.
+
+        Returns:
+            The new event. The caller owns it and must free it with `key_event_free`.
+
+        Raises:
+            Error: If the event could not be created.
+        """
+        var out: Optional[GhosttyKeyEvent] = None
+        var code = self.lib._fn_ghostty_key_event_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_key_event_new")
+        if not out:
+            raise Error("ghostty_key_event_new succeeded but returned NULL")
+        return out.value()
+
+    def key_event_free(self, event: GhosttyKeyEvent):
+        """Free a key event.
+
+        Args:
+            event: The event to free.
+        """
+        self.lib._fn_ghostty_key_event_free(event)
+
+    def key_event_set_action(self, event: GhosttyKeyEvent, action: GhosttyKeyAction):
+        """Set the action of a key event.
+
+        Args:
+            event: The event to modify.
+            action: One of the `GHOSTTY_KEY_ACTION_*` constants.
+        """
+        self.lib._fn_ghostty_key_event_set_action(event, action)
+
+    def key_event_get_action(self, event: GhosttyKeyEvent) -> GhosttyKeyAction:
+        """Get the action of a key event.
+
+        Args:
+            event: The event to inspect.
+
+        Returns:
+            One of the `GHOSTTY_KEY_ACTION_*` constants.
+        """
+        return self.lib._fn_ghostty_key_event_get_action(event)
+
+    def key_event_set_key(self, event: GhosttyKeyEvent, key: GhosttyKey):
+        """Set the physical key of a key event.
+
+        Args:
+            event: The event to modify.
+            key: One of the `GHOSTTY_KEY_*` constants.
+        """
+        self.lib._fn_ghostty_key_event_set_key(event, key)
+
+    def key_event_get_key(self, event: GhosttyKeyEvent) -> GhosttyKey:
+        """Get the physical key of a key event.
+
+        Args:
+            event: The event to inspect.
+
+        Returns:
+            One of the `GHOSTTY_KEY_*` constants.
+        """
+        return self.lib._fn_ghostty_key_event_get_key(event)
+
+    def key_event_set_mods(self, event: GhosttyKeyEvent, mods: GhosttyMods):
+        """Set the modifiers held during a key event.
+
+        Args:
+            event: The event to modify.
+            mods: A bitmask of `GHOSTTY_MODS_*` constants.
+        """
+        self.lib._fn_ghostty_key_event_set_mods(event, mods)
+
+    def key_event_get_mods(self, event: GhosttyKeyEvent) -> GhosttyMods:
+        """Get the modifiers held during a key event.
+
+        Args:
+            event: The event to inspect.
+
+        Returns:
+            A bitmask of `GHOSTTY_MODS_*` constants.
+        """
+        return self.lib._fn_ghostty_key_event_get_mods(event)
+
+    def key_event_set_consumed_mods(self, event: GhosttyKeyEvent, mods: GhosttyMods):
+        """Set the modifiers consumed while translating a key event.
+
+        Args:
+            event: The event to modify.
+            mods: A bitmask of `GHOSTTY_MODS_*` constants.
+        """
+        self.lib._fn_ghostty_key_event_set_consumed_mods(event, mods)
+
+    def key_event_get_consumed_mods(self, event: GhosttyKeyEvent) -> GhosttyMods:
+        """Get the modifiers consumed while translating a key event.
+
+        Args:
+            event: The event to inspect.
+
+        Returns:
+            A bitmask of `GHOSTTY_MODS_*` constants.
+        """
+        return self.lib._fn_ghostty_key_event_get_consumed_mods(event)
+
+    def key_event_set_composing(self, event: GhosttyKeyEvent, composing: Bool):
+        """Set whether a key event occurred during IME composition.
+
+        Args:
+            event: The event to modify.
+            composing: True if the event occurred while composing.
+        """
+        self.lib._fn_ghostty_key_event_set_composing(event, UInt8(1) if composing else UInt8(0))
+
+    def key_event_get_composing(self, event: GhosttyKeyEvent) -> Bool:
+        """Get whether a key event occurred during IME composition.
+
+        Args:
+            event: The event to inspect.
+
+        Returns:
+            True if the event occurred while composing.
+        """
+        return self.lib._fn_ghostty_key_event_get_composing(event) != 0
+
+    def key_event_set_utf8(self, event: GhosttyKeyEvent, utf8: GhosttyString) -> GhosttyResult:
+        """Set the UTF-8 text associated with a key event.
+
+        The caller must keep the referenced bytes alive for as long as the event
+        uses them; `libghostty-vt` does not copy them. An empty string clears
+        the text.
+
+        Args:
+            event: The event to modify.
+            utf8: The UTF-8 bytes. They do not need to be null-terminated.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_key_event_set_utf8(event, utf8)
+
+    def key_event_get_utf8(self, event: GhosttyKeyEvent) -> GhosttyString:
+        """Get the UTF-8 text associated with a key event.
+
+        Args:
+            event: The event to inspect.
+
+        Returns:
+            The bytes, borrowed from the event: the same ones passed to
+            `key_event_set_utf8`. Zero-length if no text is set.
+        """
+        return self.lib._fn_ghostty_key_event_get_utf8(event)
+
+    def key_event_set_unshifted_codepoint(self, event: GhosttyKeyEvent, codepoint: UInt32):
+        """Set the unshifted Unicode codepoint of a key event.
+
+        Args:
+            event: The event to modify.
+            codepoint: The codepoint the key would produce without modifiers.
+        """
+        self.lib._fn_ghostty_key_event_set_unshifted_codepoint(event, codepoint)
+
+    def key_event_get_unshifted_codepoint(self, event: GhosttyKeyEvent) -> UInt32:
+        """Get the unshifted Unicode codepoint of a key event.
+
+        Args:
+            event: The event to inspect.
+
+        Returns:
+            The codepoint the key would produce without modifiers.
+        """
+        return self.lib._fn_ghostty_key_event_get_unshifted_codepoint(event)
+
+    # --- Key encoder ---
+
+    def key_encoder_new(self) raises -> GhosttyKeyEncoder:
+        """Create a new key encoder using the default allocator.
+
+        Returns:
+            The new encoder. The caller owns it and must free it with `key_encoder_free`.
+
+        Raises:
+            Error: If the encoder could not be created.
+        """
+        var out: Optional[GhosttyKeyEncoder] = None
+        var code = self.lib._fn_ghostty_key_encoder_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_key_encoder_new")
+        if not out:
+            raise Error("ghostty_key_encoder_new succeeded but returned NULL")
+        return out.value()
+
+    def key_encoder_free(self, encoder: GhosttyKeyEncoder):
+        """Free a key encoder.
+
+        Args:
+            encoder: The encoder to free.
+        """
+        self.lib._fn_ghostty_key_encoder_free(encoder)
+
+    def key_encoder_set(
+        self,
+        encoder: GhosttyKeyEncoder,
+        option: GhosttyKeyEncoderOption,
+        value: Optional[ImmutExternalPointer[NoneType]],
+    ) -> GhosttyResult:
+        """Set an encoder option.
+
+        Args:
+            encoder: The encoder to modify.
+            option: One of the `GHOSTTY_KEY_ENCODER_OPT_*` constants.
+            value: Pointer to the option value, whose pointee type depends on
+                `option`, or `None` to reset the option to its default.
+
+        Returns:
+            The result code. `GHOSTTY_INVALID_VALUE` for `GHOSTTY_KEY_ENCODER_OPT_INVALID`
+            or a bad value, `GHOSTTY_UNSUPPORTED` for an option newer than the library.
+        """
+        return self.lib._fn_ghostty_key_encoder_set(encoder, option, value)
+
+    def key_encoder_encode(
+        self,
+        encoder: GhosttyKeyEncoder,
+        event: GhosttyKeyEvent,
+        out_buf: MutExternalPointer[UInt8],
+        out_buf_size: c_size_t,
+        out_len: MutExternalPointer[c_size_t],
+    ) -> GhosttyResult:
+        """Encode a key event into a terminal escape sequence.
+
+        Args:
+            encoder: The encoder to use.
+            event: The event to encode.
+            out_buf: The destination buffer.
+            out_buf_size: The capacity of `out_buf`.
+            out_len: Receives the number of bytes written, or the required size if the buffer is too small.
+
+        Returns:
+            The result code. `GHOSTTY_OUT_OF_SPACE` means `out_buf` was too small.
+        """
+        return self.lib._fn_ghostty_key_encoder_encode(encoder, event, out_buf, out_buf_size, out_len)
+
+    # --- Paste ---
+
+    def paste_is_safe(self, data: ImmutExternalPointer[c_char], length: c_size_t) -> Bool:
+        """Check whether pasted data is safe to send to the terminal unbracketed.
+
+        Args:
+            data: Pointer to the pasted bytes.
+            length: The number of bytes.
+
+        Returns:
+            True if the data contains nothing that could trigger execution.
+        """
+        return self.lib._fn_ghostty_paste_is_safe(data, length) != 0

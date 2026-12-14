@@ -1,0 +1,69 @@
+name: build libghostty-vt
+
+on:
+  push:
+    paths:
+      - "recipe/**"
+      - "scripts/build-lib.sh"
+      - ".github/workflows/build-lib.yml"
+  pull_request:
+    paths:
+      - "recipe/**"
+      - "scripts/build-lib.sh"
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: osx-arm64, runner: macos-14 }
+          - { platform: linux-64, runner: ubuntu-latest }
+          - { platform: linux-aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+
+      # run-install is off: the default environment depends on libghostty-vt,
+      # which is exactly what this job builds, so it cannot resolve yet.
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          pixi-version: v0.70.2
+          run-install: false
+
+      - name: Install rattler-build
+        run: pixi global install rattler-build
+
+      - name: Build
+        run: ./scripts/build-lib.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libghostty-vt-${{ matrix.platform }}
+          path: output/**/*.conda
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: prefix-dev/setup-pixi@v0.8.1
+        with:
+          pixi-version: v0.70.2
+          run-install: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: output
+          merge-multiple: true
+
+      - name: Upload to mojo-community
+        env:
+          PREFIX_API_KEY: ${{ secrets.PREFIX_API_KEY }}
+        run: |
+          find output -name 'libghostty-vt-*.conda' \
+            | xargs -I{} pixi upload https://prefix.dev/api/v1/upload/mojo-community {}

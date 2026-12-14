@@ -10,3 +10,4 @@ from libghostty_mojo.osc import (
 )
 from libghostty_mojo.paste import is_paste_safe
 from libghostty_mojo.sgr import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
+from libghostty_mojo.terminal import Formatter, Terminal

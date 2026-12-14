@@ -12,7 +12,7 @@ that builds it into a conda package, and wraps it in a Mojo package.
 The bindings target `libghostty-vt` 1.1.0, which is released separately from the
 Ghostty app under its own `vt-X.Y.Z` tags. Since 1.0 the library is a full
 terminal (screen, render state, selection, search, Kitty graphics, …); these
-bindings currently cover the parser/encoder subset of it:
+bindings cover the parser/encoder subset plus the terminal and its formatter:
 
 | Module | What it does |
 | --- | --- |
@@ -20,9 +20,12 @@ bindings currently cover the parser/encoder subset of it:
 | `libghostty_mojo.sgr` | SGR attribute parsing (bold, italic, underline styles, 8/256/24-bit color) |
 | `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol |
 | `libghostty_mojo.paste` | Bracketed-paste safety checks |
+| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport) and `Formatter` (plain text, VT or HTML snapshots) |
 
-The terminal, render-state, mouse, formatter, selection, search, snapshot and
-Kitty graphics APIs are not bound yet. Some accessors are also left out on
+Not bound yet: the terminal's callback options (`WRITE_PTY`, bell, clipboard,
+…), grid refs and points, `ghostty_terminal_vt_write_until`, the writer-callback
+and allocating variants (`ghostty_formatter_format`, `_format_alloc`), and the
+render-state, mouse, selection, search, snapshot and Kitty graphics APIs. Some accessors are also left out on
 purpose: `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
@@ -30,12 +33,22 @@ and `GhosttySgrUnknown` in `libghostty_mojo/c/types.mojo`).
 
 Small C structs passed or returned by value, such as the 16-byte
 `GhosttyString`, work through Mojo's `abi("C")` lowering, as
-`ghostty_key_event_set_utf8`/`_get_utf8` show.
+`ghostty_key_event_set_utf8`/`_get_utf8` show; so does the 24-byte
+`GhosttyTerminalScrollViewport` passed to `ghostty_terminal_scroll_viewport`.
+
+One Mojo nightly pitfall to know when adding bindings: when a function declares
+a stack local, casts its address to an untracked origin and passes it straight
+to a raw C function pointer, Mojo may not see the C write and keeps the old
+value. Declare the local in the caller and pass its pointer into a wrapper
+method instead, as `Terminal._get` and `_read_buffer` in
+`libghostty_mojo/terminal.mojo` do. Avoid passing `None` for an
+`Optional[Pointer]` output buffer too; the buffer helpers start with a real
+buffer and grow it on `GHOSTTY_OUT_OF_SPACE` instead of doing a NULL size query.
 
 ## Usage
 
 ```mojo
-from libghostty_mojo import KeyEncoder, KeyEvent, OscParser, SgrParser, is_paste_safe, OSC_TERMINATOR_BEL
+from libghostty_mojo import KeyEncoder, KeyEvent, OscParser, SgrParser, Terminal, is_paste_safe, OSC_TERMINATOR_BEL
 from libghostty_mojo.c.keys import GHOSTTY_KEY_ARROW_UP
 from libghostty_mojo.c.types import GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
 
@@ -60,6 +73,12 @@ def main() raises:
 
     # Check paste safety.
     print(is_paste_safe("rm -rf /\n"))                  # False
+
+    # Emulate a terminal and snapshot its screen.
+    var term = Terminal(cols=80, rows=24)
+    term.write("hello\r\n\x1b[1mworld\x1b[0m")
+    print(repr(term.plain_text()))                      # 'hello\nworld'
+    print(term.cursor_x(), term.cursor_y())             # 5 1
 ```
 
 See `examples/` for more.
@@ -71,10 +90,12 @@ recipe/recipe.yaml     rattler-build recipe for the libghostty-vt conda package
 libghostty_mojo/
   c/types.mojo         C types, enums and constants
   c/keys.mojo          the 176-entry GhosttyKey enum (generated from event.h)
+  c/terminal.mojo      terminal and formatter types and constants (generated from terminal.h, formatter.h)
+  c/modes.mojo         GhosttyMode constants and helpers (generated from modes.h)
   c/raw_bindings.mojo  dlopen + raw C function pointers
   c/bindings.mojo      safe wrappers over the raw bindings
   c/api.mojo           process-wide library handle
-  osc.mojo sgr.mojo key.mojo paste.mojo    idiomatic Mojo API
+  osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo    idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/
 ```

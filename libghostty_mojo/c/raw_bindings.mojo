@@ -4,6 +4,16 @@ from std import os
 from std.ffi import OwnedDLHandle, RTLD, c_char, c_int, c_size_t
 from std.sys import CompilationTarget, get_defined_string
 
+from libghostty_mojo.c.terminal import (
+    GhosttyFormatter,
+    GhosttyFormatterOption,
+    GhosttyTerminal,
+    GhosttyTerminalCompressionMode,
+    GhosttyTerminalCompressionResult,
+    GhosttyTerminalData,
+    GhosttyTerminalOption,
+    GhosttyTerminalScrollViewport,
+)
 from libghostty_mojo.c.types import (
     GhosttyAllocator,
     GhosttyKey,
@@ -181,6 +191,66 @@ comptime ghostty_key_encoder_encode = def(
 comptime ghostty_paste_is_safe = def(ImmutExternalPointer[c_char], c_size_t) abi("C") thin -> c_bool
 """Raw bracketed-paste safety check."""
 
+# --- Terminal ---
+comptime ghostty_terminal_new = def(
+    Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyTerminal]], UInt16, UInt16
+) abi("C") thin -> GhosttyResult
+"""Raw terminal constructor."""
+comptime ghostty_terminal_free = def(GhosttyTerminal) abi("C") thin -> NoneType
+"""Raw terminal destructor."""
+comptime ghostty_terminal_reset = def(GhosttyTerminal) abi("C") thin -> NoneType
+"""Raw full terminal reset (RIS)."""
+comptime ghostty_terminal_resize = def(GhosttyTerminal, UInt16, UInt16, UInt32, UInt32) abi("C") thin -> GhosttyResult
+"""Raw terminal resize."""
+comptime ghostty_terminal_set = def(
+    GhosttyTerminal, GhosttyTerminalOption, Optional[ImmutExternalPointer[NoneType]]
+) abi("C") thin -> GhosttyResult
+"""Raw terminal option setter. A NULL value resets or clears the option."""
+comptime ghostty_terminal_vt_write = def(GhosttyTerminal, ImmutExternalPointer[UInt8], c_size_t) abi(
+    "C"
+) thin -> NoneType
+"""Raw VT byte stream write."""
+comptime ghostty_terminal_scroll_viewport = def(GhosttyTerminal, GhosttyTerminalScrollViewport) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw viewport scroll. Takes the 24-byte `GhosttyTerminalScrollViewport` by value."""
+comptime ghostty_terminal_get = def(GhosttyTerminal, GhosttyTerminalData, MutExternalPointer[NoneType]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw terminal data getter."""
+comptime ghostty_terminal_compression_activity = def(GhosttyTerminal, MutExternalPointer[UInt64]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw scrollback compression activity token getter."""
+comptime ghostty_terminal_compress = def(
+    GhosttyTerminal, GhosttyTerminalCompressionMode, MutExternalPointer[GhosttyTerminalCompressionResult]
+) abi("C") thin -> GhosttyResult
+"""Raw scrollback compression step."""
+comptime ghostty_terminal_continuation_buf = def(
+    GhosttyTerminal, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]
+) abi("C") thin -> GhosttyResult
+"""Raw replay-safe VT continuation copy into a caller buffer."""
+
+# --- Formatter ---
+comptime ghostty_formatter_terminal_new = def(
+    Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyFormatter]], GhosttyTerminal
+) abi("C") thin -> GhosttyResult
+"""Raw terminal formatter constructor."""
+comptime ghostty_formatter_free = def(GhosttyFormatter) abi("C") thin -> NoneType
+"""Raw formatter destructor."""
+comptime ghostty_formatter_set = def(
+    GhosttyFormatter, GhosttyFormatterOption, Optional[ImmutExternalPointer[NoneType]]
+) abi("C") thin -> GhosttyResult
+"""Raw formatter option setter. A NULL value resets the option to its default."""
+comptime ghostty_formatter_get = def(GhosttyFormatter, GhosttyFormatterOption, MutExternalPointer[NoneType]) abi(
+    "C"
+) thin -> GhosttyResult
+"""Raw formatter option getter."""
+comptime ghostty_formatter_format_buf = def(
+    GhosttyFormatter, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]
+) abi("C") thin -> GhosttyResult
+"""Raw format into a caller buffer."""
+
 
 struct _ghostty_vt(Movable):
     """Loaded `libghostty-vt` shared library and its function pointers.
@@ -228,6 +298,23 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_key_encoder_encode: ghostty_key_encoder_encode
 
     var _fn_ghostty_paste_is_safe: ghostty_paste_is_safe
+
+    var _fn_ghostty_terminal_new: ghostty_terminal_new
+    var _fn_ghostty_terminal_free: ghostty_terminal_free
+    var _fn_ghostty_terminal_reset: ghostty_terminal_reset
+    var _fn_ghostty_terminal_resize: ghostty_terminal_resize
+    var _fn_ghostty_terminal_set: ghostty_terminal_set
+    var _fn_ghostty_terminal_vt_write: ghostty_terminal_vt_write
+    var _fn_ghostty_terminal_scroll_viewport: ghostty_terminal_scroll_viewport
+    var _fn_ghostty_terminal_get: ghostty_terminal_get
+    var _fn_ghostty_terminal_compression_activity: ghostty_terminal_compression_activity
+    var _fn_ghostty_terminal_compress: ghostty_terminal_compress
+    var _fn_ghostty_terminal_continuation_buf: ghostty_terminal_continuation_buf
+    var _fn_ghostty_formatter_terminal_new: ghostty_formatter_terminal_new
+    var _fn_ghostty_formatter_free: ghostty_formatter_free
+    var _fn_ghostty_formatter_set: ghostty_formatter_set
+    var _fn_ghostty_formatter_get: ghostty_formatter_get
+    var _fn_ghostty_formatter_format_buf: ghostty_formatter_format_buf
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -277,3 +364,19 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_key_encoder_set = _load_symbol[ghostty_key_encoder_set](self.lib, "ghostty_key_encoder_set")
         self._fn_ghostty_key_encoder_encode = _load_symbol[ghostty_key_encoder_encode](self.lib, "ghostty_key_encoder_encode")
         self._fn_ghostty_paste_is_safe = _load_symbol[ghostty_paste_is_safe](self.lib, "ghostty_paste_is_safe")
+        self._fn_ghostty_terminal_new = _load_symbol[ghostty_terminal_new](self.lib, "ghostty_terminal_new")
+        self._fn_ghostty_terminal_free = _load_symbol[ghostty_terminal_free](self.lib, "ghostty_terminal_free")
+        self._fn_ghostty_terminal_reset = _load_symbol[ghostty_terminal_reset](self.lib, "ghostty_terminal_reset")
+        self._fn_ghostty_terminal_resize = _load_symbol[ghostty_terminal_resize](self.lib, "ghostty_terminal_resize")
+        self._fn_ghostty_terminal_set = _load_symbol[ghostty_terminal_set](self.lib, "ghostty_terminal_set")
+        self._fn_ghostty_terminal_vt_write = _load_symbol[ghostty_terminal_vt_write](self.lib, "ghostty_terminal_vt_write")
+        self._fn_ghostty_terminal_scroll_viewport = _load_symbol[ghostty_terminal_scroll_viewport](self.lib, "ghostty_terminal_scroll_viewport")
+        self._fn_ghostty_terminal_get = _load_symbol[ghostty_terminal_get](self.lib, "ghostty_terminal_get")
+        self._fn_ghostty_terminal_compression_activity = _load_symbol[ghostty_terminal_compression_activity](self.lib, "ghostty_terminal_compression_activity")
+        self._fn_ghostty_terminal_compress = _load_symbol[ghostty_terminal_compress](self.lib, "ghostty_terminal_compress")
+        self._fn_ghostty_terminal_continuation_buf = _load_symbol[ghostty_terminal_continuation_buf](self.lib, "ghostty_terminal_continuation_buf")
+        self._fn_ghostty_formatter_terminal_new = _load_symbol[ghostty_formatter_terminal_new](self.lib, "ghostty_formatter_terminal_new")
+        self._fn_ghostty_formatter_free = _load_symbol[ghostty_formatter_free](self.lib, "ghostty_formatter_free")
+        self._fn_ghostty_formatter_set = _load_symbol[ghostty_formatter_set](self.lib, "ghostty_formatter_set")
+        self._fn_ghostty_formatter_get = _load_symbol[ghostty_formatter_get](self.lib, "ghostty_formatter_get")
+        self._fn_ghostty_formatter_format_buf = _load_symbol[ghostty_formatter_format_buf](self.lib, "ghostty_formatter_format_buf")

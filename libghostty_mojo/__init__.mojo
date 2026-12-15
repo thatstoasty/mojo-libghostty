@@ -60,6 +60,14 @@ from libghostty_mojo.selection import (
     select_word_between,
 )
 from libghostty_mojo.sgr import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
+from libghostty_mojo.snapshot import (
+    SnapshotDecoder,
+    SnapshotProgress,
+    SnapshotReader,
+    SnapshotWriter,
+    encode_snapshot,
+    encode_snapshot_to,
+)
 from libghostty_mojo.sys import (
     LogHandler,
     LogLevel,

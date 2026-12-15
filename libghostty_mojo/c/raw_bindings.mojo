@@ -13,6 +13,7 @@ from libghostty_mojo.c.effects import (
     GhosttyPaste,
     GhosttySizeReportSize,
     GhosttySizeReportStyle,
+    GhosttyWriter,
 )
 from libghostty_mojo.c.kitty_graphics import (
     GhosttyKittyGraphics,
@@ -26,6 +27,12 @@ from libghostty_mojo.c.kitty_graphics import (
 )
 from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.sys import GhosttySysLogFn, GhosttySysOption
+from libghostty_mojo.c.snapshot import (
+    GhosttyReader,
+    GhosttySnapshotDecoder,
+    GhosttySnapshotDecoderData,
+    GhosttySnapshotDecoderOption,
+)
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
     GhosttyMouseButton,
@@ -581,6 +588,30 @@ comptime ghostty_alloc = def(Optional[GhosttyAllocator], c_size_t) abi("C") thin
 """Raw `ghostty_alloc`."""
 comptime ghostty_free = def(Optional[GhosttyAllocator], MutExternalPointer[UInt8], c_size_t) abi("C") thin -> None
 """Raw `ghostty_free`."""
+comptime ghostty_snapshot_encode = def(GhosttyTerminal, GhosttyWriter) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_encode`."""
+comptime ghostty_snapshot_encode_buf = def(GhosttyTerminal, Optional[MutExternalPointer[UInt8]], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_encode_buf`."""
+comptime ghostty_snapshot_encode_alloc = def(GhosttyTerminal, Optional[GhosttyAllocator], MutExternalPointer[Optional[MutExternalPointer[UInt8]]], MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_encode_alloc`."""
+comptime ghostty_snapshot_decoder_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttySnapshotDecoder]], GhosttyReader) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_new`."""
+comptime ghostty_snapshot_decoder_new_buf = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttySnapshotDecoder]], ImmutExternalPointer[UInt8], c_size_t) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_new_buf`."""
+comptime ghostty_snapshot_decoder_free = def(GhosttySnapshotDecoder) abi("C") thin -> None
+"""Raw `ghostty_snapshot_decoder_free`."""
+comptime ghostty_snapshot_decoder_set = def(GhosttySnapshotDecoder, GhosttySnapshotDecoderOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_set`."""
+comptime ghostty_snapshot_decoder_ready = def(GhosttySnapshotDecoder, MutExternalPointer[Optional[GhosttyTerminal]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_ready`."""
+comptime ghostty_snapshot_decoder_next = def(GhosttySnapshotDecoder) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_next`."""
+comptime ghostty_snapshot_decoder_decode = def(GhosttySnapshotDecoder, MutExternalPointer[Optional[GhosttyTerminal]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_decode`."""
+comptime ghostty_snapshot_decoder_get = def(GhosttySnapshotDecoder, GhosttySnapshotDecoderData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_get`."""
+comptime ghostty_snapshot_decoder_get_multi = def(GhosttySnapshotDecoder, c_size_t, ImmutExternalPointer[GhosttySnapshotDecoderData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_snapshot_decoder_get_multi`."""
 
 
 struct _ghostty_vt(Movable):
@@ -774,6 +805,18 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_alloc: ghostty_alloc
     var _fn_ghostty_free: ghostty_free
     var _fn_ghostty_sys_log_stderr: GhosttySysLogFn
+    var _fn_ghostty_snapshot_encode: ghostty_snapshot_encode
+    var _fn_ghostty_snapshot_encode_buf: ghostty_snapshot_encode_buf
+    var _fn_ghostty_snapshot_encode_alloc: ghostty_snapshot_encode_alloc
+    var _fn_ghostty_snapshot_decoder_new: ghostty_snapshot_decoder_new
+    var _fn_ghostty_snapshot_decoder_new_buf: ghostty_snapshot_decoder_new_buf
+    var _fn_ghostty_snapshot_decoder_free: ghostty_snapshot_decoder_free
+    var _fn_ghostty_snapshot_decoder_set: ghostty_snapshot_decoder_set
+    var _fn_ghostty_snapshot_decoder_ready: ghostty_snapshot_decoder_ready
+    var _fn_ghostty_snapshot_decoder_next: ghostty_snapshot_decoder_next
+    var _fn_ghostty_snapshot_decoder_decode: ghostty_snapshot_decoder_decode
+    var _fn_ghostty_snapshot_decoder_get: ghostty_snapshot_decoder_get
+    var _fn_ghostty_snapshot_decoder_get_multi: ghostty_snapshot_decoder_get_multi
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -966,3 +1009,15 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_alloc = _load_symbol[ghostty_alloc](self.lib, "ghostty_alloc")
         self._fn_ghostty_free = _load_symbol[ghostty_free](self.lib, "ghostty_free")
         self._fn_ghostty_sys_log_stderr = _load_symbol[GhosttySysLogFn](self.lib, "ghostty_sys_log_stderr")
+        self._fn_ghostty_snapshot_encode = _load_symbol[ghostty_snapshot_encode](self.lib, "ghostty_snapshot_encode")
+        self._fn_ghostty_snapshot_encode_buf = _load_symbol[ghostty_snapshot_encode_buf](self.lib, "ghostty_snapshot_encode_buf")
+        self._fn_ghostty_snapshot_encode_alloc = _load_symbol[ghostty_snapshot_encode_alloc](self.lib, "ghostty_snapshot_encode_alloc")
+        self._fn_ghostty_snapshot_decoder_new = _load_symbol[ghostty_snapshot_decoder_new](self.lib, "ghostty_snapshot_decoder_new")
+        self._fn_ghostty_snapshot_decoder_new_buf = _load_symbol[ghostty_snapshot_decoder_new_buf](self.lib, "ghostty_snapshot_decoder_new_buf")
+        self._fn_ghostty_snapshot_decoder_free = _load_symbol[ghostty_snapshot_decoder_free](self.lib, "ghostty_snapshot_decoder_free")
+        self._fn_ghostty_snapshot_decoder_set = _load_symbol[ghostty_snapshot_decoder_set](self.lib, "ghostty_snapshot_decoder_set")
+        self._fn_ghostty_snapshot_decoder_ready = _load_symbol[ghostty_snapshot_decoder_ready](self.lib, "ghostty_snapshot_decoder_ready")
+        self._fn_ghostty_snapshot_decoder_next = _load_symbol[ghostty_snapshot_decoder_next](self.lib, "ghostty_snapshot_decoder_next")
+        self._fn_ghostty_snapshot_decoder_decode = _load_symbol[ghostty_snapshot_decoder_decode](self.lib, "ghostty_snapshot_decoder_decode")
+        self._fn_ghostty_snapshot_decoder_get = _load_symbol[ghostty_snapshot_decoder_get](self.lib, "ghostty_snapshot_decoder_get")
+        self._fn_ghostty_snapshot_decoder_get_multi = _load_symbol[ghostty_snapshot_decoder_get_multi](self.lib, "ghostty_snapshot_decoder_get_multi")

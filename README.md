@@ -16,8 +16,8 @@ bindings cover the parser/encoder subset plus the terminal, its formatter, the
 render state, mouse encoding, cell access, selection, search, the terminal's
 callbacks (effects), the standalone report encoders, Ghostty's color rules,
 Unicode width measurement, the library's build info, Kitty graphics images
-with the render state's image list, and the process-wide hooks for PNG
-decoding, logging and secure random bytes:
+with the render state's image list, the process-wide hooks for PNG
+decoding, logging and secure random bytes, and terminal snapshots:
 
 | Module | What it does |
 | --- | --- |
@@ -34,17 +34,21 @@ decoding, logging and secure random bytes:
 | `libghostty_mojo.effects` | `TerminalEffects`: the trait whose methods the terminal calls when the program writes back to its pty, rings the bell, sets the title or working directory, queries size, colors, version or device attributes, holds rendering, asks to resize the window, posts notifications, progress or prompt marks, sends unknown sequences, or uses the clipboard |
 | `libghostty_mojo.encode` | `encode_focus`, `encode_size_report`, `encode_mode_report` and `encode_color_scheme_report`: reports an app sends to the program on its own |
 | `libghostty_mojo.kitty` | `KittyGraphics`: the Kitty graphics images a program stored, as `KittyImage` (size, format, decoded pixels, generation for texture caching) and `KittyPlacements` (stored placements with their IDs, z-index, geometry and covered cells) |
+| `libghostty_mojo.snapshot` | `encode_snapshot`/`encode_snapshot_to` (save a terminal's complete state, in memory or streamed through a `SnapshotWriter`) and `SnapshotDecoder` (restore it from bytes or a `SnapshotReader`, in one `decode` call or as `ready` then `next` with `SnapshotProgress` for each history page and image's pixels; continuation, history compression and image storage options) |
 | `libghostty_mojo.sys` | Process-wide hooks: `enable_png_decoding`/`disable_png_decoding` (lets Kitty graphics accept PNG images), `set_log_handler` with a `LogHandler`, `log_to_stderr` and `disable_logging`, and `set_secure_random` with a `SecureRandom` source / `reset_secure_random` |
 | `libghostty_mojo.png` | `decode_png` and `png_size`: a PNG decoder to 8-bit RGBA (every color type and bit depth, `tRNS` transparency, Adam7 interlacing), inflating with zlib loaded at run time |
 | `libghostty_mojo.color` | `parse_color` (X11 names, hex, `rgb:`/`rgbi:`), `parse_x11_color`, `parse_palette_entry` (`N=COLOR` config lines), `default_palette`, `generate_palette` (fill the 256-color cube and gray ramp around a theme), `luminance`, `perceived_luminance`, `contrast_ratio` and `x11_colors` |
 | `libghostty_mojo.unicode` | `codepoint_width`, `first_grapheme` and `text_width`: cell widths with the terminal's own width table and grapheme cluster rules (mode 2027 on or off) |
 | `libghostty_mojo.build_info` | `version()` and `build_info()`: the loaded library's version, optimization mode and which features it was built with |
 
-Not bound yet: snapshots (encode/decode), `ghostty_terminal_vt_write_until` and the continuation API,
+Not bound yet: `ghostty_terminal_vt_write_until`, `ghostty_terminal_continuation_alloc`
+and `_continuation_write` (`Terminal.continuation` covers reading it),
 the writer-callback and allocating formatter variants
 (`ghostty_formatter_format`, `_format_alloc`), the bulk `CELLS_RAW` row view,
 the `*_get_multi` batch getters other than those for images (the render state's
-image list uses `ghostty_render_state_image_get_multi`), the win32 key event fields,
+image list uses `ghostty_render_state_image_get_multi`; the snapshot decoder's
+`ghostty_snapshot_decoder_get_multi` and `ghostty_snapshot_encode_alloc` are
+bound at the raw layer only), the win32 key event fields,
 `ghostty_osc_set`, the `GHOSTTY_SYS_OPT_USERDATA` option (the hooks take static
 handlers instead), and custom allocators (`ghostty_alloc`/`ghostty_free` are
 bound at the raw layer for the PNG decoder, always with the allocator the
@@ -177,6 +181,7 @@ libghostty_mojo/
   c/selection.mojo     selection, option and gesture types and constants (generated from selection.h)
   c/search.mojo        search constants (generated from search.h)
   c/kitty_graphics.mojo  Kitty graphics handles, render-info struct and constants (generated from kitty_graphics.h)
+  c/snapshot.mojo      snapshot decoder handle, reader struct and constants (generated from snapshot.h)
   c/sys.mojo           system hook types, callback signatures and constants (generated from sys.h)
   c/color.mojo         palette mask, X11 table entry and named color constants (color.h)
   c/build_info.mojo    build info keys and optimization modes (generated from build_info.h)
@@ -187,7 +192,7 @@ libghostty_mojo/
   _ptr.mojo            helpers for handing Mojo values to C (see the pitfalls above)
   osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
   screen.mojo selection.mojo search.mojo effects.mojo encode.mojo color.mojo
-  unicode.mojo build_info.mojo kitty.mojo sys.mojo png.mojo
+  unicode.mojo build_info.mojo kitty.mojo sys.mojo png.mojo snapshot.mojo
                        idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/

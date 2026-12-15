@@ -13,6 +13,7 @@ from libghostty_mojo.c.effects import (
     GhosttyPaste,
     GhosttySizeReportSize,
     GhosttySizeReportStyle,
+    GhosttyWriter,
 )
 from libghostty_mojo.c.kitty_graphics import (
     GhosttyKittyGraphics,
@@ -26,6 +27,12 @@ from libghostty_mojo.c.kitty_graphics import (
 )
 from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.sys import GhosttySysLogFn, GhosttySysOption
+from libghostty_mojo.c.snapshot import (
+    GhosttyReader,
+    GhosttySnapshotDecoder,
+    GhosttySnapshotDecoderData,
+    GhosttySnapshotDecoderOption,
+)
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
     GhosttyMouseButton,
@@ -2416,3 +2423,201 @@ struct ghostty_vt(Movable):
             length: Its length in bytes, as allocated.
         """
         self.lib._fn_ghostty_free(allocator, ptr, length)
+
+    # --- Snapshots ---
+
+    def snapshot_encode(self, terminal: GhosttyTerminal, writer: GhosttyWriter) -> GhosttyResult:
+        """Encode a complete terminal snapshot through a writer callback.
+
+        Args:
+            terminal: The terminal. Nothing may change it during the call.
+            writer: Receives the snapshot bytes, in order.
+
+        Returns:
+            The result code. `GHOSTTY_IO_ERROR` if the writer refused bytes;
+            `GHOSTTY_INVALID_VALUE` if the parser is mid-sequence and
+            continuation tracking was off when that input was written.
+        """
+        return self.lib._fn_ghostty_snapshot_encode(terminal, writer)
+
+    def snapshot_encode_buf(
+        self,
+        terminal: GhosttyTerminal,
+        buf: Optional[MutExternalPointer[UInt8]],
+        buf_len: c_size_t,
+        out_written: MutExternalPointer[c_size_t],
+    ) -> GhosttyResult:
+        """Encode a complete terminal snapshot into a buffer.
+
+        Args:
+            terminal: The terminal.
+            buf: The buffer, or None with `buf_len` 0 to ask for the size.
+            buf_len: The buffer's capacity.
+            out_written: Receives the bytes written, or the size needed when
+                the result is `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_snapshot_encode_buf(terminal, buf, buf_len, out_written)
+
+    def snapshot_encode_alloc(
+        self,
+        terminal: GhosttyTerminal,
+        allocator: Optional[GhosttyAllocator],
+        out_ptr: MutExternalPointer[Optional[MutExternalPointer[UInt8]]],
+        out_len: MutExternalPointer[c_size_t],
+    ) -> GhosttyResult:
+        """Encode a complete terminal snapshot into memory the library allocates.
+
+        Free the bytes with `free` and the same allocator.
+
+        Args:
+            terminal: The terminal.
+            allocator: The allocator, or None for the default.
+            out_ptr: Receives the snapshot bytes.
+            out_len: Receives their length.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_snapshot_encode_alloc(terminal, allocator, out_ptr, out_len)
+
+    def snapshot_decoder_new(self, reader: GhosttyReader) raises -> GhosttySnapshotDecoder:
+        """Create a snapshot decoder that pulls bytes from a reader callback.
+
+        Args:
+            reader: The source. It must stay valid until the decoder finishes or is freed.
+
+        Returns:
+            The decoder. Free it with `snapshot_decoder_free`.
+
+        Raises:
+            Error: If the decoder could not be created.
+        """
+        var out = _Out(Optional[GhosttySnapshotDecoder](None))
+        _check(self.lib._fn_ghostty_snapshot_decoder_new(None, out.ptr(), reader), "ghostty_snapshot_decoder_new")
+        return out.value().value()
+
+    def snapshot_decoder_new_buf(self, data: ImmutExternalPointer[UInt8], length: c_size_t) raises -> GhosttySnapshotDecoder:
+        """Create a snapshot decoder over bytes in memory, which are not copied.
+
+        Args:
+            data: The snapshot. It must stay valid and unchanged until the decoder finishes or is freed.
+            length: Its length in bytes.
+
+        Returns:
+            The decoder. Free it with `snapshot_decoder_free`.
+
+        Raises:
+            Error: If the decoder could not be created.
+        """
+        var out = _Out(Optional[GhosttySnapshotDecoder](None))
+        _check(
+            self.lib._fn_ghostty_snapshot_decoder_new_buf(None, out.ptr(), data, length),
+            "ghostty_snapshot_decoder_new_buf",
+        )
+        return out.value().value()
+
+    def snapshot_decoder_free(self, decoder: GhosttySnapshotDecoder):
+        """Free a snapshot decoder. A terminal it returned stays yours and usable.
+
+        Args:
+            decoder: The decoder.
+        """
+        self.lib._fn_ghostty_snapshot_decoder_free(decoder)
+
+    def snapshot_decoder_set(
+        self,
+        decoder: GhosttySnapshotDecoder,
+        option: GhosttySnapshotDecoderOption,
+        value: Optional[ImmutExternalPointer[NoneType]],
+    ) -> GhosttyResult:
+        """Set a decoder option before decoding starts.
+
+        Args:
+            decoder: The decoder.
+            option: One of the `GHOSTTY_SNAPSHOT_DECODER_OPT_*` constants.
+            value: A pointer to the value, or None for the default.
+
+        Returns:
+            The result code. `GHOSTTY_INVALID_VALUE` once decoding has started.
+        """
+        return self.lib._fn_ghostty_snapshot_decoder_set(decoder, option, value)
+
+    def snapshot_decoder_ready(
+        self, decoder: GhosttySnapshotDecoder, out_terminal: MutExternalPointer[Optional[GhosttyTerminal]]
+    ) -> GhosttyResult:
+        """Decode the snapshot up to the point where its terminal can be shown.
+
+        Args:
+            decoder: The decoder.
+            out_terminal: Receives the terminal, which you own. Keep it alive
+                until decoding finishes or the decoder is freed.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_snapshot_decoder_ready(decoder, out_terminal)
+
+    def snapshot_decoder_next(self, decoder: GhosttySnapshotDecoder) -> GhosttyResult:
+        """Decode one more history page or image's pixels into the terminal from `ready`.
+
+        Args:
+            decoder: The decoder.
+
+        Returns:
+            `GHOSTTY_SUCCESS` for one record, `GHOSTTY_NO_VALUE` once the snapshot is complete, or an error.
+        """
+        return self.lib._fn_ghostty_snapshot_decoder_next(decoder)
+
+    def snapshot_decoder_decode(
+        self, decoder: GhosttySnapshotDecoder, out_terminal: MutExternalPointer[Optional[GhosttyTerminal]]
+    ) -> GhosttyResult:
+        """Decode a whole snapshot in one call.
+
+        Args:
+            decoder: The decoder.
+            out_terminal: Receives the terminal, which you own.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_snapshot_decoder_decode(decoder, out_terminal)
+
+    def snapshot_decoder_get(
+        self, decoder: GhosttySnapshotDecoder, data: GhosttySnapshotDecoderData, out_ptr: MutExternalPointer[NoneType]
+    ) -> GhosttyResult:
+        """Read a value from a snapshot decoder.
+
+        Args:
+            decoder: The decoder.
+            data: One of the `GHOSTTY_SNAPSHOT_DECODER_DATA_*` constants.
+            out_ptr: Receives the value, of the type the constant documents.
+
+        Returns:
+            The result code. `GHOSTTY_NO_VALUE` if the value is not available now.
+        """
+        return self.lib._fn_ghostty_snapshot_decoder_get(decoder, data, out_ptr)
+
+    def snapshot_decoder_get_multi(
+        self,
+        decoder: GhosttySnapshotDecoder,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttySnapshotDecoderData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from a snapshot decoder in one call.
+
+        Args:
+            decoder: The decoder.
+            count: How many keys there are.
+            keys: The `GHOSTTY_SNAPSHOT_DECODER_DATA_*` constants to read.
+            values: One output pointer per key.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            The result of the first key that failed, or `GHOSTTY_SUCCESS`.
+        """
+        return self.lib._fn_ghostty_snapshot_decoder_get_multi(decoder, count, keys, values, out_written)

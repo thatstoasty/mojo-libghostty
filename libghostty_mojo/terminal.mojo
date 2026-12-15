@@ -232,6 +232,16 @@ struct Terminal(Movable):
         self._ptr = ghostty_ffi()[].terminal_new(_as_u16(cols, "cols"), _as_u16(rows, "rows"))
         self._effects_id = 0
 
+    @doc_hidden
+    def __init__(out self, *, unsafe_handle: GhosttyTerminal):
+        """Take ownership of a terminal handle the library created, such as a restored snapshot.
+
+        Args:
+            unsafe_handle: The handle. This value frees it.
+        """
+        self._ptr = unsafe_handle
+        self._effects_id = 0
+
     def __deinit__(deinit self):
         """Free the terminal."""
         ghostty_ffi()[].terminal_free(self._ptr)

@@ -1,5 +1,6 @@
 """Safe wrapper layer around the raw `libghostty-vt` C bindings."""
 
+from libghostty_mojo._ptr import _Out
 from std.ffi import c_char, c_int, c_size_t
 
 from libghostty_mojo.c.raw_bindings import _ghostty_vt, c_bool
@@ -20,6 +21,32 @@ from libghostty_mojo.c.render import (
     GhosttyRenderStateRowData,
     GhosttyRenderStateRowIterator,
     GhosttyRenderStateRowOption,
+)
+from libghostty_mojo.c.screen import (
+    GhosttyCell,
+    GhosttyCellData,
+    GhosttyGridRef,
+    GhosttyPoint,
+    GhosttyPointCoordinate,
+    GhosttyPointTag,
+    GhosttyRow,
+    GhosttyRowData,
+    GhosttyStyle,
+    GhosttyTrackedGridRef,
+)
+from libghostty_mojo.c.search import GhosttySearch, GhosttySearchData, GhosttySearchOption, GhosttySearchStatus
+from libghostty_mojo.c.selection import (
+    GhosttySelection,
+    GhosttySelectionAdjust,
+    GhosttySelectionGesture,
+    GhosttySelectionGestureData,
+    GhosttySelectionGestureEvent,
+    GhosttySelectionGestureEventOption,
+    GhosttySelectionGestureEventType,
+    GhosttySelectionOrder,
+    GhosttyTerminalSelectLineOptions,
+    GhosttyTerminalSelectWordBetweenOptions,
+    GhosttyTerminalSelectWordOptions,
 )
 from libghostty_mojo.c.terminal import (
     GhosttyFormatter,
@@ -117,12 +144,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If the parser could not be created.
         """
-        var out: Optional[GhosttyOscParser] = None
-        var code = self.lib._fn_ghostty_osc_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyOscParser](None))
+        var code = self.lib._fn_ghostty_osc_new(None, out.ptr())
         _check(code, "ghostty_osc_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_osc_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def osc_free(self, parser: GhosttyOscParser):
         """Free an OSC parser.
@@ -199,12 +226,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If the parser could not be created.
         """
-        var out: Optional[GhosttySgrParser] = None
-        var code = self.lib._fn_ghostty_sgr_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttySgrParser](None))
+        var code = self.lib._fn_ghostty_sgr_new(None, out.ptr())
         _check(code, "ghostty_sgr_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_sgr_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def sgr_free(self, parser: GhosttySgrParser):
         """Free an SGR parser.
@@ -265,12 +292,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If the event could not be created.
         """
-        var out: Optional[GhosttyKeyEvent] = None
-        var code = self.lib._fn_ghostty_key_event_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyKeyEvent](None))
+        var code = self.lib._fn_ghostty_key_event_new(None, out.ptr())
         _check(code, "ghostty_key_event_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_key_event_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def key_event_free(self, event: GhosttyKeyEvent):
         """Free a key event.
@@ -439,12 +466,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If the encoder could not be created.
         """
-        var out: Optional[GhosttyKeyEncoder] = None
-        var code = self.lib._fn_ghostty_key_encoder_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyKeyEncoder](None))
+        var code = self.lib._fn_ghostty_key_encoder_new(None, out.ptr())
         _check(code, "ghostty_key_encoder_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_key_encoder_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def key_encoder_free(self, encoder: GhosttyKeyEncoder):
         """Free a key encoder.
@@ -525,14 +552,14 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If the terminal could not be created.
         """
-        var out: Optional[GhosttyTerminal] = None
+        var out = _Out(Optional[GhosttyTerminal](None))
         var code = self.lib._fn_ghostty_terminal_new(
-            None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin](), cols, rows
+            None, out.ptr(), cols, rows
         )
         _check(code, "ghostty_terminal_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_terminal_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def terminal_free(self, terminal: GhosttyTerminal):
         """Free a terminal.
@@ -695,14 +722,14 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If the formatter could not be created.
         """
-        var out: Optional[GhosttyFormatter] = None
+        var out = _Out(Optional[GhosttyFormatter](None))
         var code = self.lib._fn_ghostty_formatter_terminal_new(
-            None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin](), terminal
+            None, out.ptr(), terminal
         )
         _check(code, "ghostty_formatter_terminal_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_formatter_terminal_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def formatter_free(self, formatter: GhosttyFormatter):
         """Free a formatter.
@@ -777,12 +804,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If it could not be created.
         """
-        var out: Optional[GhosttyMouseEvent] = None
-        var code = self.lib._fn_ghostty_mouse_event_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyMouseEvent](None))
+        var code = self.lib._fn_ghostty_mouse_event_new(None, out.ptr())
         _check(code, "ghostty_mouse_event_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_mouse_event_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def mouse_encoder_new(self) raises -> GhosttyMouseEncoder:
         """Create a mouse encoder using the default allocator.
@@ -793,12 +820,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If it could not be created.
         """
-        var out: Optional[GhosttyMouseEncoder] = None
-        var code = self.lib._fn_ghostty_mouse_encoder_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyMouseEncoder](None))
+        var code = self.lib._fn_ghostty_mouse_encoder_new(None, out.ptr())
         _check(code, "ghostty_mouse_encoder_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_mouse_encoder_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def mouse_event_free(self, event: GhosttyMouseEvent):
         """Free a mouse event.
@@ -982,12 +1009,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If it could not be created.
         """
-        var out: Optional[GhosttyRenderState] = None
-        var code = self.lib._fn_ghostty_render_state_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyRenderState](None))
+        var code = self.lib._fn_ghostty_render_state_new(None, out.ptr())
         _check(code, "ghostty_render_state_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_render_state_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def render_state_row_iterator_new(self) raises -> GhosttyRenderStateRowIterator:
         """Create an empty row iterator. Populate it with `GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR`.
@@ -998,12 +1025,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If it could not be created.
         """
-        var out: Optional[GhosttyRenderStateRowIterator] = None
-        var code = self.lib._fn_ghostty_render_state_row_iterator_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyRenderStateRowIterator](None))
+        var code = self.lib._fn_ghostty_render_state_row_iterator_new(None, out.ptr())
         _check(code, "ghostty_render_state_row_iterator_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_render_state_row_iterator_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def render_state_row_cells_new(self) raises -> GhosttyRenderStateRowCells:
         """Create an empty row cells iterator. Populate it with `GHOSTTY_RENDER_STATE_ROW_DATA_CELLS`.
@@ -1014,12 +1041,12 @@ struct ghostty_vt(Movable):
         Raises:
             Error: If it could not be created.
         """
-        var out: Optional[GhosttyRenderStateRowCells] = None
-        var code = self.lib._fn_ghostty_render_state_row_cells_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        var out = _Out(Optional[GhosttyRenderStateRowCells](None))
+        var code = self.lib._fn_ghostty_render_state_row_cells_new(None, out.ptr())
         _check(code, "ghostty_render_state_row_cells_new")
-        if not out:
+        if not out.value():
             raise Error("ghostty_render_state_row_cells_new succeeded but returned NULL")
-        return out.value()
+        return out.value().value()
 
     def render_state_free(self, state: GhosttyRenderState):
         """Free a render state.
@@ -1201,3 +1228,565 @@ struct ghostty_vt(Movable):
             The result code. `GHOSTTY_NO_VALUE` if the value is unset.
         """
         return self.lib._fn_ghostty_render_state_row_cells_get(cells, data, out_ptr)
+
+    # --- Screen, grid references and styles ---
+
+    def cell_get(self, cell: GhosttyCell, data: GhosttyCellData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read a field of a packed cell value.
+
+        Args:
+            cell: The cell value.
+            data: One of the `GHOSTTY_CELL_DATA_*` constants.
+            out_ptr: Where to write the value. Its type is listed on the data key.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_cell_get(cell, data, out_ptr)
+
+    def row_get(self, row: GhosttyRow, data: GhosttyRowData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read a field of a row value.
+
+        Args:
+            row: The row value.
+            data: One of the `GHOSTTY_ROW_DATA_*` constants.
+            out_ptr: Where to write the value. Its type is listed on the data key.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_row_get(row, data, out_ptr)
+
+    def grid_ref_cell(self, grid_ref: ImmutExternalPointer[GhosttyGridRef], out_cell: MutExternalPointer[GhosttyCell]) -> GhosttyResult:
+        """Get the cell a grid reference points at.
+
+        Args:
+            grid_ref: The grid reference.
+            out_cell: Where to write the cell.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_grid_ref_cell(grid_ref, out_cell)
+
+    def grid_ref_row(self, grid_ref: ImmutExternalPointer[GhosttyGridRef], out_row: MutExternalPointer[GhosttyRow]) -> GhosttyResult:
+        """Get the row of the cell a grid reference points at.
+
+        Args:
+            grid_ref: The grid reference.
+            out_row: Where to write the row.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_grid_ref_row(grid_ref, out_row)
+
+    def grid_ref_graphemes(self, grid_ref: ImmutExternalPointer[GhosttyGridRef], buf: MutExternalPointer[UInt32], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Copy the codepoints of the cell's grapheme cluster.
+
+        Args:
+            grid_ref: The grid reference.
+            buf: Where to write the codepoints.
+            buf_len: Capacity of `buf` in codepoints.
+            out_written: Receives the number written, or needed on `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_grid_ref_graphemes(grid_ref, buf, buf_len, out_written)
+
+    def grid_ref_hyperlink_uri(self, grid_ref: ImmutExternalPointer[GhosttyGridRef], buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Copy the cell's hyperlink URI. A cell without a link writes 0 bytes.
+
+        Args:
+            grid_ref: The grid reference.
+            buf: Where to write the URI bytes.
+            buf_len: Capacity of `buf` in bytes.
+            out_written: Receives the number written, or needed on `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_grid_ref_hyperlink_uri(grid_ref, buf, buf_len, out_written)
+
+    def grid_ref_style(self, grid_ref: ImmutExternalPointer[GhosttyGridRef], out_style: MutExternalPointer[GhosttyStyle]) -> GhosttyResult:
+        """Get the style of the cell a grid reference points at.
+
+        Args:
+            grid_ref: The grid reference.
+            out_style: Where to write the style.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_grid_ref_style(grid_ref, out_style)
+
+    def style_default(self, style: MutExternalPointer[GhosttyStyle]):
+        """Reset a style to the default: no colors and no attributes.
+
+        Args:
+            style: The style to reset.
+        """
+        self.lib._fn_ghostty_style_default(style)
+
+    def style_is_default(self, style: ImmutExternalPointer[GhosttyStyle]) -> Bool:
+        """Check whether a style is the default style.
+
+        Args:
+            style: The style to check.
+
+        Returns:
+            The result.
+        """
+        return self.lib._fn_ghostty_style_is_default(style) != 0
+
+    def tracked_grid_ref_free(self, grid_ref: GhosttyTrackedGridRef):
+        """Free a tracked grid reference.
+
+        Args:
+            grid_ref: The tracked reference.
+        """
+        self.lib._fn_ghostty_tracked_grid_ref_free(grid_ref)
+
+    def tracked_grid_ref_has_value(self, grid_ref: GhosttyTrackedGridRef) -> Bool:
+        """Check whether a tracked grid reference still points at a cell.
+
+        Args:
+            grid_ref: The tracked reference.
+
+        Returns:
+            The result.
+        """
+        return self.lib._fn_ghostty_tracked_grid_ref_has_value(grid_ref) != 0
+
+    def tracked_grid_ref_point(self, grid_ref: GhosttyTrackedGridRef, tag: GhosttyPointTag, out_point: MutExternalPointer[GhosttyPointCoordinate]) -> GhosttyResult:
+        """Get the position of a tracked grid reference.
+
+        Args:
+            grid_ref: The tracked reference.
+            tag: The coordinate system, one of the `GHOSTTY_POINT_TAG_*` constants.
+            out_point: Where to write the coordinate.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_tracked_grid_ref_point(grid_ref, tag, out_point)
+
+    def tracked_grid_ref_set(self, grid_ref: GhosttyTrackedGridRef, terminal: GhosttyTerminal, point: GhosttyPoint) -> GhosttyResult:
+        """Move a tracked grid reference to a new point.
+
+        Args:
+            grid_ref: The tracked reference.
+            terminal: The terminal that created it.
+            point: The new point to track.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_tracked_grid_ref_set(grid_ref, terminal, point)
+
+    def tracked_grid_ref_snapshot(self, grid_ref: GhosttyTrackedGridRef, out_ref: MutExternalPointer[GhosttyGridRef]) -> GhosttyResult:
+        """Snapshot a tracked grid reference into an untracked one.
+
+        Args:
+            grid_ref: The tracked reference.
+            out_ref: Where to write the untracked snapshot.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_tracked_grid_ref_snapshot(grid_ref, out_ref)
+
+    def terminal_grid_ref(self, terminal: GhosttyTerminal, point: GhosttyPoint, out_ref: MutExternalPointer[GhosttyGridRef]) -> GhosttyResult:
+        """Resolve a point to a grid reference.
+
+        Args:
+            terminal: The terminal.
+            point: The point to resolve.
+            out_ref: Where to write the reference.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_grid_ref(terminal, point, out_ref)
+
+    def terminal_grid_ref_track(self, terminal: GhosttyTerminal, point: GhosttyPoint) raises -> GhosttyTrackedGridRef:
+        """Create a tracked grid reference that follows its cell.
+
+        Args:
+            terminal: The terminal.
+            point: The point to track.
+
+        Returns:
+            The new handle. The caller owns it and must free it.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out = _Out(Optional[GhosttyTrackedGridRef](None))
+        var code = self.lib._fn_ghostty_terminal_grid_ref_track(terminal, point, out.ptr())
+        _check(code, "ghostty_terminal_grid_ref_track")
+        if not out.value():
+            raise Error("ghostty_terminal_grid_ref_track succeeded but returned NULL")
+        return out.value().value()
+
+    def terminal_point_from_grid_ref(self, terminal: GhosttyTerminal, grid_ref: ImmutExternalPointer[GhosttyGridRef], tag: GhosttyPointTag, out_point: MutExternalPointer[GhosttyPointCoordinate]) -> GhosttyResult:
+        """Convert a grid reference to a point.
+
+        Args:
+            terminal: The terminal.
+            grid_ref: The grid reference.
+            tag: The coordinate system, one of the `GHOSTTY_POINT_TAG_*` constants.
+            out_point: Where to write the coordinate.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_point_from_grid_ref(terminal, grid_ref, tag, out_point)
+
+    # --- Selection ---
+
+    def selection_gesture_event_new(self, type: GhosttySelectionGestureEventType) raises -> GhosttySelectionGestureEvent:
+        """Create a reusable selection gesture event of a fixed type.
+
+        Args:
+            type: One of the `GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_*` constants.
+
+        Returns:
+            The new handle. The caller owns it and must free it.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out = _Out(Optional[GhosttySelectionGestureEvent](None))
+        var code = self.lib._fn_ghostty_selection_gesture_event_new(None, out.ptr(), type)
+        _check(code, "ghostty_selection_gesture_event_new")
+        if not out.value():
+            raise Error("ghostty_selection_gesture_event_new succeeded but returned NULL")
+        return out.value().value()
+
+    def selection_gesture_event_free(self, event: GhosttySelectionGestureEvent):
+        """Free a selection gesture event.
+
+        Args:
+            event: The event.
+        """
+        self.lib._fn_ghostty_selection_gesture_event_free(event)
+
+    def selection_gesture_event_set(self, event: GhosttySelectionGestureEvent, option: GhosttySelectionGestureEventOption, value: Optional[ImmutExternalPointer[NoneType]]) -> GhosttyResult:
+        """Set or clear an option on a selection gesture event.
+
+        Args:
+            event: The event.
+            option: One of the `GHOSTTY_SELECTION_GESTURE_EVENT_OPT_*` constants.
+            value: Pointer to the value, or `None` to clear the option.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_selection_gesture_event_set(event, option, value)
+
+    def selection_gesture_event(self, gesture: GhosttySelectionGesture, terminal: GhosttyTerminal, event: GhosttySelectionGestureEvent, out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Apply a gesture event and get the resulting selection.
+
+        Args:
+            gesture: The gesture.
+            terminal: The terminal.
+            event: The event.
+            out_selection: Where to write the resulting selection.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_selection_gesture_event(gesture, terminal, event, out_selection)
+
+    def selection_gesture_new(self) raises -> GhosttySelectionGesture:
+        """Create selection gesture state.
+
+        Returns:
+            The new handle. The caller owns it and must free it.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out = _Out(Optional[GhosttySelectionGesture](None))
+        var code = self.lib._fn_ghostty_selection_gesture_new(None, out.ptr())
+        _check(code, "ghostty_selection_gesture_new")
+        if not out.value():
+            raise Error("ghostty_selection_gesture_new succeeded but returned NULL")
+        return out.value().value()
+
+    def selection_gesture_free(self, gesture: GhosttySelectionGesture, terminal: Optional[GhosttyTerminal]):
+        """Free selection gesture state.
+
+        Args:
+            gesture: The gesture.
+            terminal: The terminal last used with it, or `None` if it was freed.
+        """
+        self.lib._fn_ghostty_selection_gesture_free(gesture, terminal)
+
+    def selection_gesture_reset(self, gesture: GhosttySelectionGesture, terminal: GhosttyTerminal):
+        """Cancel any active click sequence.
+
+        Args:
+            gesture: The gesture.
+            terminal: The terminal last used with it.
+        """
+        self.lib._fn_ghostty_selection_gesture_reset(gesture, terminal)
+
+    def selection_gesture_get(self, gesture: GhosttySelectionGesture, terminal: GhosttyTerminal, data: GhosttySelectionGestureData, value: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read gesture state.
+
+        Args:
+            gesture: The gesture.
+            terminal: The terminal.
+            data: One of the `GHOSTTY_SELECTION_GESTURE_DATA_*` constants.
+            value: Where to write the value. Its type is listed on the data key.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_selection_gesture_get(gesture, terminal, data, value)
+
+    def terminal_select_word(self, terminal: GhosttyTerminal, options: ImmutExternalPointer[GhosttyTerminalSelectWordOptions], out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Select the word under a cell.
+
+        Args:
+            terminal: The terminal.
+            options: The options.
+            out_selection: Where to write the selection.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_select_word(terminal, options, out_selection)
+
+    def terminal_select_word_between(self, terminal: GhosttyTerminal, options: ImmutExternalPointer[GhosttyTerminalSelectWordBetweenOptions], out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Select the first word found between two cells.
+
+        Args:
+            terminal: The terminal.
+            options: The options.
+            out_selection: Where to write the selection.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_select_word_between(terminal, options, out_selection)
+
+    def terminal_select_line(self, terminal: GhosttyTerminal, options: ImmutExternalPointer[GhosttyTerminalSelectLineOptions], out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Select the line under a cell.
+
+        Args:
+            terminal: The terminal.
+            options: The options.
+            out_selection: Where to write the selection.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_select_line(terminal, options, out_selection)
+
+    def terminal_select_all(self, terminal: GhosttyTerminal, out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Select all selectable content.
+
+        Args:
+            terminal: The terminal.
+            out_selection: Where to write the selection.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_select_all(terminal, out_selection)
+
+    def terminal_select_output(self, terminal: GhosttyTerminal, grid_ref: ImmutExternalPointer[GhosttyGridRef], out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Select the command output around a cell.
+
+        Args:
+            terminal: The terminal.
+            grid_ref: A cell inside the command output.
+            out_selection: Where to write the selection.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_select_output(terminal, grid_ref, out_selection)
+
+    def terminal_selection_adjust(self, terminal: GhosttyTerminal, selection: MutExternalPointer[GhosttySelection], adjustment: GhosttySelectionAdjust) -> GhosttyResult:
+        """Move a selection's logical end.
+
+        Args:
+            terminal: The terminal.
+            selection: The selection to adjust in place.
+            adjustment: One of the `GHOSTTY_SELECTION_ADJUST_*` constants.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_selection_adjust(terminal, selection, adjustment)
+
+    def terminal_selection_order(self, terminal: GhosttyTerminal, selection: ImmutExternalPointer[GhosttySelection], out_order: MutExternalPointer[GhosttySelectionOrder]) -> GhosttyResult:
+        """Get the order of a selection's ends.
+
+        Args:
+            terminal: The terminal.
+            selection: The selection.
+            out_order: Where to write the order.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_selection_order(terminal, selection, out_order)
+
+    def terminal_selection_ordered(self, terminal: GhosttyTerminal, selection: ImmutExternalPointer[GhosttySelection], desired: GhosttySelectionOrder, out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Get a copy of a selection with its ends in the requested order.
+
+        Args:
+            terminal: The terminal.
+            selection: The selection.
+            desired: One of the `GHOSTTY_SELECTION_ORDER_*` constants.
+            out_selection: Where to write the reordered selection.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_selection_ordered(terminal, selection, desired, out_selection)
+
+    def terminal_selection_contains(self, terminal: GhosttyTerminal, selection: ImmutExternalPointer[GhosttySelection], point: GhosttyPoint, out_contains: MutExternalPointer[c_bool]) -> GhosttyResult:
+        """Test whether a point is inside a selection.
+
+        Args:
+            terminal: The terminal.
+            selection: The selection.
+            point: The point to test.
+            out_contains: Where to write the result.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_selection_contains(terminal, selection, point, out_contains)
+
+    def terminal_selection_equal(self, terminal: GhosttyTerminal, a: ImmutExternalPointer[GhosttySelection], b: ImmutExternalPointer[GhosttySelection], out_equal: MutExternalPointer[c_bool]) -> GhosttyResult:
+        """Test whether two selections are equal.
+
+        Args:
+            terminal: The terminal.
+            a: The first selection.
+            b: The second selection.
+            out_equal: Where to write the result.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_selection_equal(terminal, a, b, out_equal)
+
+    # --- Search ---
+
+    def search_new(self, terminal: GhosttyTerminal) raises -> GhosttySearch:
+        """Create a search bound to a terminal.
+
+        Args:
+            terminal: The terminal to search.
+
+        Returns:
+            The new handle. The caller owns it and must free it.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out = _Out(Optional[GhosttySearch](None))
+        var code = self.lib._fn_ghostty_search_new(None, out.ptr(), terminal)
+        _check(code, "ghostty_search_new")
+        if not out.value():
+            raise Error("ghostty_search_new succeeded but returned NULL")
+        return out.value().value()
+
+    def search_free(self, search: GhosttySearch):
+        """Free a search.
+
+        Args:
+            search: The search.
+        """
+        self.lib._fn_ghostty_search_free(search)
+
+    def search_tick(self, search: GhosttySearch, out_status: MutExternalPointer[GhosttySearchStatus]) -> GhosttyResult:
+        """Make a bounded amount of search progress without reading the terminal.
+
+        Args:
+            search: The search.
+            out_status: Where to write the status.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_search_tick(search, out_status)
+
+    def search_feed(self, search: GhosttySearch) -> GhosttyResult:
+        """Read the terminal to update the search.
+
+        Args:
+            search: The search.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_search_feed(search)
+
+    def search_run(self, search: GhosttySearch) -> GhosttyResult:
+        """Feed and tick until the search is caught up with the terminal.
+
+        Args:
+            search: The search.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_search_run(search)
+
+    def search_select_next(self, search: GhosttySearch) -> GhosttyResult:
+        """Select the next match, toward older content.
+
+        Args:
+            search: The search.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_search_select_next(search)
+
+    def search_select_prev(self, search: GhosttySearch) -> GhosttyResult:
+        """Select the previous match, toward newer content.
+
+        Args:
+            search: The search.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_search_select_prev(search)
+
+    def search_set(self, search: GhosttySearch, option: GhosttySearchOption, value: Optional[ImmutExternalPointer[NoneType]]) -> GhosttyResult:
+        """Set a search option.
+
+        Args:
+            search: The search.
+            option: One of the `GHOSTTY_SEARCH_OPT_*` constants.
+            value: Pointer to the value, or `None` where the option allows.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_search_set(search, option, value)
+
+    def search_get(self, search: GhosttySearch, data: GhosttySearchData, value: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read search state.
+
+        Args:
+            search: The search.
+            data: One of the `GHOSTTY_SEARCH_DATA_*` constants.
+            value: Where to write the value. Its type is listed on the data key.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_search_get(search, data, value)

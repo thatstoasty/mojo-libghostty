@@ -2,6 +2,7 @@
 
 from std.ffi import c_char, c_size_t
 
+from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.types import (
@@ -109,11 +110,11 @@ struct SgrParser(Movable):
             For `GHOSTTY_SGR_ATTR_UNKNOWN` the value union holds pointers into
             the parser, so it is only valid until the next call.
         """
-        var attr = GhosttySgrAttribute()
-        var has_next = ghostty_ffi()[].sgr_next(self._ptr, Pointer(to=attr).unsafe_origin_cast[MutUntrackedOrigin]())
+        var attr = _Out(GhosttySgrAttribute())
+        var has_next = ghostty_ffi()[].sgr_next(self._ptr, attr.ptr())
         if not has_next:
             return None
-        return attr^
+        return attr.value()
 
     def parse(mut self, var params: List[UInt16]) raises -> List[GhosttySgrAttribute]:
         """Load a `;`-separated parameter sequence and collect every attribute.

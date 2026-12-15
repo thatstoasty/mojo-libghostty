@@ -22,6 +22,32 @@ from libghostty_mojo.c.render import (
     GhosttyRenderStateRowIterator,
     GhosttyRenderStateRowOption,
 )
+from libghostty_mojo.c.screen import (
+    GhosttyCell,
+    GhosttyCellData,
+    GhosttyGridRef,
+    GhosttyPoint,
+    GhosttyPointCoordinate,
+    GhosttyPointTag,
+    GhosttyRow,
+    GhosttyRowData,
+    GhosttyStyle,
+    GhosttyTrackedGridRef,
+)
+from libghostty_mojo.c.search import GhosttySearch, GhosttySearchData, GhosttySearchOption, GhosttySearchStatus
+from libghostty_mojo.c.selection import (
+    GhosttySelection,
+    GhosttySelectionAdjust,
+    GhosttySelectionGesture,
+    GhosttySelectionGestureData,
+    GhosttySelectionGestureEvent,
+    GhosttySelectionGestureEventOption,
+    GhosttySelectionGestureEventType,
+    GhosttySelectionOrder,
+    GhosttyTerminalSelectLineOptions,
+    GhosttyTerminalSelectWordBetweenOptions,
+    GhosttyTerminalSelectWordOptions,
+)
 from libghostty_mojo.c.terminal import (
     GhosttyFormatter,
     GhosttyFormatterOption,
@@ -345,6 +371,100 @@ comptime ghostty_render_state_row_cells_select = def(GhosttyRenderStateRowCells,
 comptime ghostty_render_state_row_cells_get = def(GhosttyRenderStateRowCells, GhosttyRenderStateRowCellsData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
 """Raw `ghostty_render_state_row_cells_get`."""
 
+# --- Screen, grid references and styles ---
+comptime ghostty_cell_get = def(GhosttyCell, GhosttyCellData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_cell_get`."""
+comptime ghostty_row_get = def(GhosttyRow, GhosttyRowData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_row_get`."""
+comptime ghostty_grid_ref_cell = def(ImmutExternalPointer[GhosttyGridRef], MutExternalPointer[GhosttyCell]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_grid_ref_cell`."""
+comptime ghostty_grid_ref_row = def(ImmutExternalPointer[GhosttyGridRef], MutExternalPointer[GhosttyRow]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_grid_ref_row`."""
+comptime ghostty_grid_ref_graphemes = def(ImmutExternalPointer[GhosttyGridRef], MutExternalPointer[UInt32], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_grid_ref_graphemes`."""
+comptime ghostty_grid_ref_hyperlink_uri = def(ImmutExternalPointer[GhosttyGridRef], MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_grid_ref_hyperlink_uri`."""
+comptime ghostty_grid_ref_style = def(ImmutExternalPointer[GhosttyGridRef], MutExternalPointer[GhosttyStyle]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_grid_ref_style`."""
+comptime ghostty_style_default = def(MutExternalPointer[GhosttyStyle]) abi("C") thin -> NoneType
+"""Raw `ghostty_style_default`."""
+comptime ghostty_style_is_default = def(ImmutExternalPointer[GhosttyStyle]) abi("C") thin -> c_bool
+"""Raw `ghostty_style_is_default`."""
+comptime ghostty_tracked_grid_ref_free = def(GhosttyTrackedGridRef) abi("C") thin -> NoneType
+"""Raw `ghostty_tracked_grid_ref_free`."""
+comptime ghostty_tracked_grid_ref_has_value = def(GhosttyTrackedGridRef) abi("C") thin -> c_bool
+"""Raw `ghostty_tracked_grid_ref_has_value`."""
+comptime ghostty_tracked_grid_ref_point = def(GhosttyTrackedGridRef, GhosttyPointTag, MutExternalPointer[GhosttyPointCoordinate]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_tracked_grid_ref_point`."""
+comptime ghostty_tracked_grid_ref_set = def(GhosttyTrackedGridRef, GhosttyTerminal, GhosttyPoint) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_tracked_grid_ref_set`."""
+comptime ghostty_tracked_grid_ref_snapshot = def(GhosttyTrackedGridRef, MutExternalPointer[GhosttyGridRef]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_tracked_grid_ref_snapshot`."""
+comptime ghostty_terminal_grid_ref = def(GhosttyTerminal, GhosttyPoint, MutExternalPointer[GhosttyGridRef]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_grid_ref`."""
+comptime ghostty_terminal_grid_ref_track = def(GhosttyTerminal, GhosttyPoint, MutExternalPointer[Optional[GhosttyTrackedGridRef]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_grid_ref_track`."""
+comptime ghostty_terminal_point_from_grid_ref = def(GhosttyTerminal, ImmutExternalPointer[GhosttyGridRef], GhosttyPointTag, MutExternalPointer[GhosttyPointCoordinate]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_point_from_grid_ref`."""
+
+# --- Selection ---
+comptime ghostty_selection_gesture_event_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttySelectionGestureEvent]], GhosttySelectionGestureEventType) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_selection_gesture_event_new`."""
+comptime ghostty_selection_gesture_event_free = def(GhosttySelectionGestureEvent) abi("C") thin -> NoneType
+"""Raw `ghostty_selection_gesture_event_free`."""
+comptime ghostty_selection_gesture_event_set = def(GhosttySelectionGestureEvent, GhosttySelectionGestureEventOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_selection_gesture_event_set`."""
+comptime ghostty_selection_gesture_event = def(GhosttySelectionGesture, GhosttyTerminal, GhosttySelectionGestureEvent, MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_selection_gesture_event`."""
+comptime ghostty_selection_gesture_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttySelectionGesture]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_selection_gesture_new`."""
+comptime ghostty_selection_gesture_free = def(GhosttySelectionGesture, Optional[GhosttyTerminal]) abi("C") thin -> NoneType
+"""Raw `ghostty_selection_gesture_free`."""
+comptime ghostty_selection_gesture_reset = def(GhosttySelectionGesture, GhosttyTerminal) abi("C") thin -> NoneType
+"""Raw `ghostty_selection_gesture_reset`."""
+comptime ghostty_selection_gesture_get = def(GhosttySelectionGesture, GhosttyTerminal, GhosttySelectionGestureData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_selection_gesture_get`."""
+comptime ghostty_terminal_select_word = def(GhosttyTerminal, ImmutExternalPointer[GhosttyTerminalSelectWordOptions], MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_select_word`."""
+comptime ghostty_terminal_select_word_between = def(GhosttyTerminal, ImmutExternalPointer[GhosttyTerminalSelectWordBetweenOptions], MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_select_word_between`."""
+comptime ghostty_terminal_select_line = def(GhosttyTerminal, ImmutExternalPointer[GhosttyTerminalSelectLineOptions], MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_select_line`."""
+comptime ghostty_terminal_select_all = def(GhosttyTerminal, MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_select_all`."""
+comptime ghostty_terminal_select_output = def(GhosttyTerminal, ImmutExternalPointer[GhosttyGridRef], MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_select_output`."""
+comptime ghostty_terminal_selection_adjust = def(GhosttyTerminal, MutExternalPointer[GhosttySelection], GhosttySelectionAdjust) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_selection_adjust`."""
+comptime ghostty_terminal_selection_order = def(GhosttyTerminal, ImmutExternalPointer[GhosttySelection], MutExternalPointer[GhosttySelectionOrder]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_selection_order`."""
+comptime ghostty_terminal_selection_ordered = def(GhosttyTerminal, ImmutExternalPointer[GhosttySelection], GhosttySelectionOrder, MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_selection_ordered`."""
+comptime ghostty_terminal_selection_contains = def(GhosttyTerminal, ImmutExternalPointer[GhosttySelection], GhosttyPoint, MutExternalPointer[c_bool]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_selection_contains`."""
+comptime ghostty_terminal_selection_equal = def(GhosttyTerminal, ImmutExternalPointer[GhosttySelection], ImmutExternalPointer[GhosttySelection], MutExternalPointer[c_bool]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_selection_equal`."""
+
+# --- Search ---
+comptime ghostty_search_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttySearch]], GhosttyTerminal) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_new`."""
+comptime ghostty_search_free = def(GhosttySearch) abi("C") thin -> NoneType
+"""Raw `ghostty_search_free`."""
+comptime ghostty_search_tick = def(GhosttySearch, MutExternalPointer[GhosttySearchStatus]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_tick`."""
+comptime ghostty_search_feed = def(GhosttySearch) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_feed`."""
+comptime ghostty_search_run = def(GhosttySearch) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_run`."""
+comptime ghostty_search_select_next = def(GhosttySearch) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_select_next`."""
+comptime ghostty_search_select_prev = def(GhosttySearch) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_select_prev`."""
+comptime ghostty_search_set = def(GhosttySearch, GhosttySearchOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_set`."""
+comptime ghostty_search_get = def(GhosttySearch, GhosttySearchData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_get`."""
+
 
 struct _ghostty_vt(Movable):
     """Loaded `libghostty-vt` shared library and its function pointers.
@@ -446,6 +566,50 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_render_state_row_cells_next: ghostty_render_state_row_cells_next
     var _fn_ghostty_render_state_row_cells_select: ghostty_render_state_row_cells_select
     var _fn_ghostty_render_state_row_cells_get: ghostty_render_state_row_cells_get
+    var _fn_ghostty_cell_get: ghostty_cell_get
+    var _fn_ghostty_row_get: ghostty_row_get
+    var _fn_ghostty_grid_ref_cell: ghostty_grid_ref_cell
+    var _fn_ghostty_grid_ref_row: ghostty_grid_ref_row
+    var _fn_ghostty_grid_ref_graphemes: ghostty_grid_ref_graphemes
+    var _fn_ghostty_grid_ref_hyperlink_uri: ghostty_grid_ref_hyperlink_uri
+    var _fn_ghostty_grid_ref_style: ghostty_grid_ref_style
+    var _fn_ghostty_style_default: ghostty_style_default
+    var _fn_ghostty_style_is_default: ghostty_style_is_default
+    var _fn_ghostty_tracked_grid_ref_free: ghostty_tracked_grid_ref_free
+    var _fn_ghostty_tracked_grid_ref_has_value: ghostty_tracked_grid_ref_has_value
+    var _fn_ghostty_tracked_grid_ref_point: ghostty_tracked_grid_ref_point
+    var _fn_ghostty_tracked_grid_ref_set: ghostty_tracked_grid_ref_set
+    var _fn_ghostty_tracked_grid_ref_snapshot: ghostty_tracked_grid_ref_snapshot
+    var _fn_ghostty_terminal_grid_ref: ghostty_terminal_grid_ref
+    var _fn_ghostty_terminal_grid_ref_track: ghostty_terminal_grid_ref_track
+    var _fn_ghostty_terminal_point_from_grid_ref: ghostty_terminal_point_from_grid_ref
+    var _fn_ghostty_selection_gesture_event_new: ghostty_selection_gesture_event_new
+    var _fn_ghostty_selection_gesture_event_free: ghostty_selection_gesture_event_free
+    var _fn_ghostty_selection_gesture_event_set: ghostty_selection_gesture_event_set
+    var _fn_ghostty_selection_gesture_event: ghostty_selection_gesture_event
+    var _fn_ghostty_selection_gesture_new: ghostty_selection_gesture_new
+    var _fn_ghostty_selection_gesture_free: ghostty_selection_gesture_free
+    var _fn_ghostty_selection_gesture_reset: ghostty_selection_gesture_reset
+    var _fn_ghostty_selection_gesture_get: ghostty_selection_gesture_get
+    var _fn_ghostty_terminal_select_word: ghostty_terminal_select_word
+    var _fn_ghostty_terminal_select_word_between: ghostty_terminal_select_word_between
+    var _fn_ghostty_terminal_select_line: ghostty_terminal_select_line
+    var _fn_ghostty_terminal_select_all: ghostty_terminal_select_all
+    var _fn_ghostty_terminal_select_output: ghostty_terminal_select_output
+    var _fn_ghostty_terminal_selection_adjust: ghostty_terminal_selection_adjust
+    var _fn_ghostty_terminal_selection_order: ghostty_terminal_selection_order
+    var _fn_ghostty_terminal_selection_ordered: ghostty_terminal_selection_ordered
+    var _fn_ghostty_terminal_selection_contains: ghostty_terminal_selection_contains
+    var _fn_ghostty_terminal_selection_equal: ghostty_terminal_selection_equal
+    var _fn_ghostty_search_new: ghostty_search_new
+    var _fn_ghostty_search_free: ghostty_search_free
+    var _fn_ghostty_search_tick: ghostty_search_tick
+    var _fn_ghostty_search_feed: ghostty_search_feed
+    var _fn_ghostty_search_run: ghostty_search_run
+    var _fn_ghostty_search_select_next: ghostty_search_select_next
+    var _fn_ghostty_search_select_prev: ghostty_search_select_prev
+    var _fn_ghostty_search_set: ghostty_search_set
+    var _fn_ghostty_search_get: ghostty_search_get
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -547,3 +711,47 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_render_state_row_cells_next = _load_symbol[ghostty_render_state_row_cells_next](self.lib, "ghostty_render_state_row_cells_next")
         self._fn_ghostty_render_state_row_cells_select = _load_symbol[ghostty_render_state_row_cells_select](self.lib, "ghostty_render_state_row_cells_select")
         self._fn_ghostty_render_state_row_cells_get = _load_symbol[ghostty_render_state_row_cells_get](self.lib, "ghostty_render_state_row_cells_get")
+        self._fn_ghostty_cell_get = _load_symbol[ghostty_cell_get](self.lib, "ghostty_cell_get")
+        self._fn_ghostty_row_get = _load_symbol[ghostty_row_get](self.lib, "ghostty_row_get")
+        self._fn_ghostty_grid_ref_cell = _load_symbol[ghostty_grid_ref_cell](self.lib, "ghostty_grid_ref_cell")
+        self._fn_ghostty_grid_ref_row = _load_symbol[ghostty_grid_ref_row](self.lib, "ghostty_grid_ref_row")
+        self._fn_ghostty_grid_ref_graphemes = _load_symbol[ghostty_grid_ref_graphemes](self.lib, "ghostty_grid_ref_graphemes")
+        self._fn_ghostty_grid_ref_hyperlink_uri = _load_symbol[ghostty_grid_ref_hyperlink_uri](self.lib, "ghostty_grid_ref_hyperlink_uri")
+        self._fn_ghostty_grid_ref_style = _load_symbol[ghostty_grid_ref_style](self.lib, "ghostty_grid_ref_style")
+        self._fn_ghostty_style_default = _load_symbol[ghostty_style_default](self.lib, "ghostty_style_default")
+        self._fn_ghostty_style_is_default = _load_symbol[ghostty_style_is_default](self.lib, "ghostty_style_is_default")
+        self._fn_ghostty_tracked_grid_ref_free = _load_symbol[ghostty_tracked_grid_ref_free](self.lib, "ghostty_tracked_grid_ref_free")
+        self._fn_ghostty_tracked_grid_ref_has_value = _load_symbol[ghostty_tracked_grid_ref_has_value](self.lib, "ghostty_tracked_grid_ref_has_value")
+        self._fn_ghostty_tracked_grid_ref_point = _load_symbol[ghostty_tracked_grid_ref_point](self.lib, "ghostty_tracked_grid_ref_point")
+        self._fn_ghostty_tracked_grid_ref_set = _load_symbol[ghostty_tracked_grid_ref_set](self.lib, "ghostty_tracked_grid_ref_set")
+        self._fn_ghostty_tracked_grid_ref_snapshot = _load_symbol[ghostty_tracked_grid_ref_snapshot](self.lib, "ghostty_tracked_grid_ref_snapshot")
+        self._fn_ghostty_terminal_grid_ref = _load_symbol[ghostty_terminal_grid_ref](self.lib, "ghostty_terminal_grid_ref")
+        self._fn_ghostty_terminal_grid_ref_track = _load_symbol[ghostty_terminal_grid_ref_track](self.lib, "ghostty_terminal_grid_ref_track")
+        self._fn_ghostty_terminal_point_from_grid_ref = _load_symbol[ghostty_terminal_point_from_grid_ref](self.lib, "ghostty_terminal_point_from_grid_ref")
+        self._fn_ghostty_selection_gesture_event_new = _load_symbol[ghostty_selection_gesture_event_new](self.lib, "ghostty_selection_gesture_event_new")
+        self._fn_ghostty_selection_gesture_event_free = _load_symbol[ghostty_selection_gesture_event_free](self.lib, "ghostty_selection_gesture_event_free")
+        self._fn_ghostty_selection_gesture_event_set = _load_symbol[ghostty_selection_gesture_event_set](self.lib, "ghostty_selection_gesture_event_set")
+        self._fn_ghostty_selection_gesture_event = _load_symbol[ghostty_selection_gesture_event](self.lib, "ghostty_selection_gesture_event")
+        self._fn_ghostty_selection_gesture_new = _load_symbol[ghostty_selection_gesture_new](self.lib, "ghostty_selection_gesture_new")
+        self._fn_ghostty_selection_gesture_free = _load_symbol[ghostty_selection_gesture_free](self.lib, "ghostty_selection_gesture_free")
+        self._fn_ghostty_selection_gesture_reset = _load_symbol[ghostty_selection_gesture_reset](self.lib, "ghostty_selection_gesture_reset")
+        self._fn_ghostty_selection_gesture_get = _load_symbol[ghostty_selection_gesture_get](self.lib, "ghostty_selection_gesture_get")
+        self._fn_ghostty_terminal_select_word = _load_symbol[ghostty_terminal_select_word](self.lib, "ghostty_terminal_select_word")
+        self._fn_ghostty_terminal_select_word_between = _load_symbol[ghostty_terminal_select_word_between](self.lib, "ghostty_terminal_select_word_between")
+        self._fn_ghostty_terminal_select_line = _load_symbol[ghostty_terminal_select_line](self.lib, "ghostty_terminal_select_line")
+        self._fn_ghostty_terminal_select_all = _load_symbol[ghostty_terminal_select_all](self.lib, "ghostty_terminal_select_all")
+        self._fn_ghostty_terminal_select_output = _load_symbol[ghostty_terminal_select_output](self.lib, "ghostty_terminal_select_output")
+        self._fn_ghostty_terminal_selection_adjust = _load_symbol[ghostty_terminal_selection_adjust](self.lib, "ghostty_terminal_selection_adjust")
+        self._fn_ghostty_terminal_selection_order = _load_symbol[ghostty_terminal_selection_order](self.lib, "ghostty_terminal_selection_order")
+        self._fn_ghostty_terminal_selection_ordered = _load_symbol[ghostty_terminal_selection_ordered](self.lib, "ghostty_terminal_selection_ordered")
+        self._fn_ghostty_terminal_selection_contains = _load_symbol[ghostty_terminal_selection_contains](self.lib, "ghostty_terminal_selection_contains")
+        self._fn_ghostty_terminal_selection_equal = _load_symbol[ghostty_terminal_selection_equal](self.lib, "ghostty_terminal_selection_equal")
+        self._fn_ghostty_search_new = _load_symbol[ghostty_search_new](self.lib, "ghostty_search_new")
+        self._fn_ghostty_search_free = _load_symbol[ghostty_search_free](self.lib, "ghostty_search_free")
+        self._fn_ghostty_search_tick = _load_symbol[ghostty_search_tick](self.lib, "ghostty_search_tick")
+        self._fn_ghostty_search_feed = _load_symbol[ghostty_search_feed](self.lib, "ghostty_search_feed")
+        self._fn_ghostty_search_run = _load_symbol[ghostty_search_run](self.lib, "ghostty_search_run")
+        self._fn_ghostty_search_select_next = _load_symbol[ghostty_search_select_next](self.lib, "ghostty_search_select_next")
+        self._fn_ghostty_search_select_prev = _load_symbol[ghostty_search_select_prev](self.lib, "ghostty_search_select_prev")
+        self._fn_ghostty_search_set = _load_symbol[ghostty_search_set](self.lib, "ghostty_search_set")
+        self._fn_ghostty_search_get = _load_symbol[ghostty_search_get](self.lib, "ghostty_search_get")

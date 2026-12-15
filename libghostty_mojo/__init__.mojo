@@ -11,5 +11,19 @@ from libghostty_mojo.osc import (
 )
 from libghostty_mojo.paste import is_paste_safe
 from libghostty_mojo.render import RenderState, RowCells, RowIterator
+from libghostty_mojo.screen import Cell, GridRef, Point, Row, TrackedGridRef
+from libghostty_mojo.search import Search
+from libghostty_mojo.selection import (
+    Selection,
+    SelectionGesture,
+    SelectionGestureEvent,
+    active_selection,
+    clear_selection,
+    select_all,
+    select_line,
+    select_output,
+    select_word,
+    select_word_between,
+)
 from libghostty_mojo.sgr import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
 from libghostty_mojo.terminal import Formatter, Terminal

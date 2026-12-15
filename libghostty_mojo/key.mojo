@@ -2,6 +2,7 @@
 
 from std.ffi import c_size_t
 
+from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.keys import GHOSTTY_KEY_UNIDENTIFIED
@@ -387,20 +388,20 @@ struct KeyEncoder(Movable):
         """
         var buf = List[UInt8](length=_ENCODE_INITIAL_CAPACITY, fill=0)
         while True:
-            var written: c_size_t = 0
+            var written = _Out(c_size_t(0))
             var code = ghostty_ffi()[].key_encoder_encode(
                 self._ptr,
                 event._ptr,
                 buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
                 c_size_t(len(buf)),
-                Pointer(to=written).unsafe_origin_cast[MutUntrackedOrigin](),
+                written.ptr(),
             )
 
             # A too-small buffer is reported as OUT_OF_SPACE, with `written` set
             # to the size actually required. Grow and retry.
-            if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
-                buf = List[UInt8](length=Int(written), fill=0)
+            if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
+                buf = List[UInt8](length=Int(written.value()), fill=0)
                 continue
 
             _check(code, "ghostty_key_encoder_encode")
-            return String(unsafe_from_utf8=Span(buf)[0 : Int(written)])
+            return String(unsafe_from_utf8=Span(buf)[0 : Int(written.value())])

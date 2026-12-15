@@ -2,6 +2,7 @@
 
 from std.ffi import c_size_t
 
+from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.mouse import (
@@ -105,14 +106,14 @@ struct MouseEvent(Movable):
         Raises:
             Error: If the button could not be read.
         """
-        var button: GhosttyMouseButton = 0
+        var button = _Out(GhosttyMouseButton(0))
         var code = ghostty_ffi()[].mouse_event_get_button(
-            self._ptr, Pointer(to=button).unsafe_origin_cast[MutUntrackedOrigin]()
+            self._ptr, button.ptr()
         )
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_mouse_event_get_button")
-        return button
+        return button.value()
 
     def set_mods(mut self, mods: GhosttyMods) raises:
         """Set the keyboard modifiers held during the event.
@@ -332,16 +333,16 @@ struct MouseEncoder(Movable):
         """
         var buf = List[UInt8](length=_ENCODE_INITIAL_CAPACITY, fill=0)
         while True:
-            var written: c_size_t = 0
+            var written = _Out(c_size_t(0))
             var code = ghostty_ffi()[].mouse_encoder_encode(
                 self._ptr,
                 event._ptr,
                 buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
                 c_size_t(len(buf)),
-                Pointer(to=written).unsafe_origin_cast[MutUntrackedOrigin](),
+                written.ptr(),
             )
-            if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
-                buf = List[UInt8](length=Int(written), fill=0)
+            if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
+                buf = List[UInt8](length=Int(written.value()), fill=0)
                 continue
             _check(code, "ghostty_mouse_encoder_encode")
-            return String(unsafe_from_utf8=Span(buf)[0 : Int(written)])
+            return String(unsafe_from_utf8=Span(buf)[0 : Int(written.value())])

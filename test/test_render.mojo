@@ -9,7 +9,8 @@ from libghostty_mojo.c.render import (
     GHOSTTY_RENDER_STATE_DIRTY_PARTIAL,
     GhosttyRenderStateOverscan,
 )
-from libghostty_mojo.c.types import GhosttyColorRgb
+from libghostty_mojo.c.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GHOSTTY_CELL_WIDE_WIDE
+from libghostty_mojo.c.types import GHOSTTY_SGR_UNDERLINE_SINGLE, GhosttyColorRgb
 
 
 def _rows_text(state: RenderState) raises -> List[String]:
@@ -246,6 +247,53 @@ def test_overscan() raises -> None:
     with assert_raises(contains="overscan"):
         state.set_overscan(above=-1, below=0)
 
+
+
+def test_wide_character_covers_two_columns() raises -> None:
+    var term = Terminal(cols=6, rows=2)
+    term.write("中ab")
+    var state = RenderState()
+    state.update(term)
+    # The spacer after the wide character is skipped: 5 entries cover 6 columns.
+    assert_equal(_rows_text(state)[0], "中ab  ")
+    var rows = state.row_iterator()
+    _ = rows.next()
+    var cells = rows.cells()
+    _ = cells.next()
+    assert_equal(cells.cell().wide(), GHOSTTY_CELL_WIDE_WIDE)
+    assert_equal(cells.cell().codepoint(), 0x4E2D)
+    _ = cells.next()
+    assert_equal(cells.cell().wide(), GHOSTTY_CELL_WIDE_SPACER_TAIL)
+
+
+def test_cell_style() raises -> None:
+    var term = Terminal(cols=6, rows=2)
+    term.write("\x1b[3;4;32mX\x1b[0mY")
+    var state = RenderState()
+    state.update(term)
+    var rows = state.row_iterator()
+    _ = rows.next()
+    var cells = rows.cells()
+    _ = cells.next()
+    var style = cells.style()
+    assert_true(style.italic())
+    assert_equal(style.underline(), GHOSTTY_SGR_UNDERLINE_SINGLE)
+    assert_equal(style.fg_color.palette().value(), 2)
+    _ = cells.next()
+    assert_true(cells.style().is_default())
+
+
+def test_row_wrap_flags() raises -> None:
+    var term = Terminal(cols=4, rows=3)
+    term.write("abcdef")
+    var state = RenderState()
+    state.update(term)
+    var rows = state.row_iterator()
+    _ = rows.next()
+    assert_true(rows.row().wrapped())
+    _ = rows.next()
+    assert_true(rows.row().wrap_continuation())
+    assert_false(rows.row().wrapped())
 
 def main() raises -> None:
     TestSuite.discover_tests[__functions_in_module()]().run()

@@ -13,7 +13,7 @@ The bindings target `libghostty-vt` 1.1.0, which is released separately from the
 Ghostty app under its own `vt-X.Y.Z` tags. Since 1.0 the library is a full
 terminal (screen, render state, selection, search, Kitty graphics, …); these
 bindings cover the parser/encoder subset plus the terminal, its formatter, the
-render state and mouse encoding:
+render state, mouse encoding, cell access, selection and search:
 
 | Module | What it does |
 | --- | --- |
@@ -24,14 +24,16 @@ render state and mouse encoding:
 | `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport) and `Formatter` (plain text, VT or HTML snapshots) |
 | `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors) |
 | `libghostty_mojo.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
+| `libghostty_mojo.screen` | `Point` (active, viewport, screen and history coordinates), `GridRef` (one cell: text, grapheme codepoints, style, hyperlink, position), `TrackedGridRef` (follows its cell as the terminal scrolls and reflows), and `Cell`/`Row` values (width, content, semantic prompt marks, wrap flags) |
+| `libghostty_mojo.selection` | `Selection` (ranges and blocks: order, contains, adjust, copy out as text, make active) and `select_word`/`_line`/`_all`/`_output`/`_word_between`, plus `SelectionGesture` and `SelectionGestureEvent` for click counting, drag and autoscroll |
+| `libghostty_mojo.search` | `Search`: case-insensitive search of the screen and scrollback, with match lists, viewport matches and next/previous selection |
 
 Not bound yet: the terminal's callback options (`WRITE_PTY`, bell, clipboard,
-…), grid refs and points, `ghostty_terminal_vt_write_until`, the writer-callback
-and allocating variants (`ghostty_formatter_format`, `_format_alloc`), the
-render state's image iterator, raw `GhosttyRow`/`GhosttyCell` values and full
-cell styles (these belong with the screen API), the `*_get_multi` batch getters,
-and the selection, search, snapshot and Kitty graphics APIs. Some accessors are also left out on
-purpose: `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
+…), `ghostty_terminal_vt_write_until`, the writer-callback and allocating
+variants (`ghostty_formatter_format`, `_format_alloc`), the render state's image
+iterator and bulk `CELLS_RAW` row view, the `*_get_multi` batch getters, and the
+snapshot and Kitty graphics APIs. Some accessors are also left out on purpose:
+`ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
 and `GhosttySgrUnknown` in `libghostty_mojo/c/types.mojo`).
@@ -39,24 +41,39 @@ and `GhosttySgrUnknown` in `libghostty_mojo/c/types.mojo`).
 Small C structs passed or returned by value, such as the 16-byte
 `GhosttyString`, work through Mojo's `abi("C")` lowering, as
 `ghostty_key_event_set_utf8`/`_get_utf8` show; so does the 24-byte
-`GhosttyTerminalScrollViewport` passed to `ghostty_terminal_scroll_viewport`
-and the two-float `GhosttyMousePosition`, passed and returned by value.
+`GhosttyTerminalScrollViewport` passed to `ghostty_terminal_scroll_viewport`,
+the 24-byte `GhosttyPoint` passed to `ghostty_terminal_grid_ref` and the
+selection calls, and the two-float `GhosttyMousePosition`, passed and returned
+by value.
 
-One Mojo nightly pitfall to know when adding bindings: when a function declares
-a stack local, casts its address to an untracked origin and passes it straight
-to a raw C function pointer, Mojo may not see the C write and keeps the old
-value. Declare the local in the caller and pass its pointer into a wrapper
-method instead, as `Terminal._get` and `_read_buffer` in
-`libghostty_mojo/terminal.mojo` do. Avoid passing `None` for an
-`Optional[Pointer]` output buffer too; the buffer helpers start with a real
-buffer and grow it on `GHOSTTY_OUT_OF_SPACE` instead of doing a NULL size query.
-The reverse holds for inputs: a local that only C reads through such a pointer
-needs `_ = local` after the call, or its store can be dropped.
+Grid references, selections and search matches are snapshots that point into
+the terminal's memory and are only valid until the terminal next changes. The
+Mojo types holding them (`GridRef`, `Selection`, `Search`, …) keep an immutable
+`Pointer` to their `Terminal`, so the terminal outlives them, but they cannot
+stop you from writing to it and then reading a stale reference.
+
+Two Mojo nightly pitfalls to know when adding bindings, both caused by C
+reading or writing a Mojo stack local through a pointer cast to an untracked
+origin:
+
+- Outputs: Mojo may keep using the old value of the local instead of what C
+  wrote. Declaring the local in a caller of the function that makes the C
+  call avoids this only some of the time (a loop in `Search` still read a
+  stale length that way), so every value C writes, including the handles the
+  `*_new` constructors return, goes through an `_Out` heap slot
+  (`libghostty_mojo/_ptr.mojo`) and is read back with `value()`.
+- Inputs: a local that only C reads needs `_ = local` after the call, or its
+  store can be dropped. That includes a field of a register-passable `self`:
+  copy it to a local first, as `GridRef` does.
+
+Avoid passing `None` for an `Optional[Pointer]` output buffer too; the buffer
+helpers start with a real buffer and grow it on `GHOSTTY_OUT_OF_SPACE` instead
+of doing a NULL size query.
 
 ## Usage
 
 ```mojo
-from libghostty_mojo import KeyEncoder, KeyEvent, OscParser, SgrParser, Terminal, is_paste_safe, OSC_TERMINATOR_BEL
+from libghostty_mojo import GridRef, KeyEncoder, KeyEvent, OscParser, Point, Search, SgrParser, Terminal, is_paste_safe, select_word, OSC_TERMINATOR_BEL
 from libghostty_mojo.c.keys import GHOSTTY_KEY_ARROW_UP
 from libghostty_mojo.c.types import GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
 
@@ -87,6 +104,15 @@ def main() raises:
     term.write("hello\r\n\x1b[1mworld\x1b[0m")
     print(repr(term.plain_text()))                      # 'hello\nworld'
     print(term.cursor_x(), term.cursor_y())             # 5 1
+
+    # Read one cell, select a word and search the scrollback.
+    var cell = GridRef(term, Point.active(0, 1))
+    print(cell.text(), cell.style().bold())             # w True
+    print(select_word(term, Point.active(2, 1)).value().text())   # world
+    var search = Search(term)
+    search.set_needle("WORLD")
+    search.run()
+    print(search.total_matches())                       # 1
 ```
 
 See `examples/` for more.
@@ -102,10 +128,15 @@ libghostty_mojo/
   c/modes.mojo         GhosttyMode constants and helpers (generated from modes.h)
   c/render.mojo        render state types and constants (generated from render.h)
   c/mouse.mojo         mouse event and encoder types and constants (generated from mouse/*.h)
+  c/screen.mojo        cell, row, point, grid ref and style types and constants (generated from screen.h, point.h, style.h)
+  c/selection.mojo     selection, option and gesture types and constants (generated from selection.h)
+  c/search.mojo        search constants (generated from search.h)
   c/raw_bindings.mojo  dlopen + raw C function pointers
   c/bindings.mojo      safe wrappers over the raw bindings
   c/api.mojo           process-wide library handle
+  _ptr.mojo            helpers for handing Mojo values to C (see the pitfalls above)
   osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
+  screen.mojo selection.mojo search.mojo
                        idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/

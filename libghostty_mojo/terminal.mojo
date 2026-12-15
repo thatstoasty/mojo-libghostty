@@ -2,15 +2,18 @@
 
 from std.ffi import c_size_t
 
+from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.modes import GhosttyMode
+from libghostty_mojo.c.selection import GhosttySelection
 from libghostty_mojo.c.terminal import (
     GHOSTTY_FORMATTER_FORMAT_HTML,
     GHOSTTY_FORMATTER_FORMAT_PLAIN,
     GHOSTTY_FORMATTER_FORMAT_VT,
     GHOSTTY_FORMATTER_OPT_EMIT,
     GHOSTTY_FORMATTER_OPT_EXTRAS,
+    GHOSTTY_FORMATTER_OPT_SELECTION,
     GHOSTTY_FORMATTER_OPT_TRIM,
     GHOSTTY_FORMATTER_OPT_UNWRAP,
     GHOSTTY_TERMINAL_COMPRESSION_MODE_FULL,
@@ -147,18 +150,18 @@ def _read_buffer[
     """
     var buf = List[UInt8](length=256, fill=0)
     while True:
-        var written: c_size_t = 0
+        var written = _Out(c_size_t(0))
         var code = fill(
             handle,
             buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
             c_size_t(len(buf)),
-            Pointer(to=written).unsafe_origin_cast[MutUntrackedOrigin](),
+            written.ptr(),
         )
-        if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
-            buf = List[UInt8](length=Int(written), fill=0)
+        if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
+            buf = List[UInt8](length=Int(written.value()), fill=0)
             continue
         _check(code, "write into buffer")
-        buf.resize(Int(written), 0)
+        buf.resize(Int(written.value()), 0)
         return buf^
 
 
@@ -275,14 +278,14 @@ struct Terminal(Movable):
         Raises:
             Error: If the read failed.
         """
-        var out = initial
+        var out = _Out(initial)
         var code = ghostty_ffi()[].terminal_get(
-            self._ptr, data, Pointer(to=out).unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUntrackedOrigin]()
+            self._ptr, data, out.any()
         )
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_terminal_get")
-        return out
+        return out.value()
 
     def _get_value[T: TrivialRegisterPassable](self, data: GhosttyTerminalData, var initial: T) raises -> T:
         """Read a data key that always has a value.
@@ -659,14 +662,14 @@ struct Terminal(Movable):
         Raises:
             Error: If the read failed.
         """
-        var rgb = SIMD[DType.uint8, 4](0)
+        var rgb = _Out(SIMD[DType.uint8, 4](0))
         var code = ghostty_ffi()[].terminal_get(
-            self._ptr, data, Pointer(to=rgb).unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUntrackedOrigin]()
+            self._ptr, data, rgb.any()
         )
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_terminal_get")
-        return GhosttyColorRgb(rgb[0], rgb[1], rgb[2])
+        return GhosttyColorRgb(rgb.value()[0], rgb.value()[1], rgb.value()[2])
 
     def _set_color(mut self, option: GhosttyTerminalOption, color: Optional[GhosttyColorRgb]) raises:
         """Set an option whose C input type is `GhosttyColorRgb`.
@@ -829,12 +832,12 @@ struct Terminal(Movable):
         Raises:
             Error: If the token could not be read.
         """
-        var activity: UInt64 = 0
+        var activity = _Out(UInt64(0))
         var code = ghostty_ffi()[].terminal_compression_activity(
-            self._ptr, Pointer(to=activity).unsafe_origin_cast[MutUntrackedOrigin]()
+            self._ptr, activity.ptr()
         )
         _check(code, "ghostty_terminal_compression_activity")
-        return activity
+        return activity.value()
 
     def compress(mut self, full: Bool = False) raises -> GhosttyTerminalCompressionResult:
         """Compress eligible scrollback. The logical contents never change.
@@ -853,12 +856,12 @@ struct Terminal(Movable):
         var mode = GhosttyTerminalCompressionMode(
             GHOSTTY_TERMINAL_COMPRESSION_MODE_FULL if full else GHOSTTY_TERMINAL_COMPRESSION_MODE_INCREMENTAL
         )
-        var result: GhosttyTerminalCompressionResult = 0
+        var result = _Out(GhosttyTerminalCompressionResult(0))
         var code = ghostty_ffi()[].terminal_compress(
-            self._ptr, mode, Pointer(to=result).unsafe_origin_cast[MutUntrackedOrigin]()
+            self._ptr, mode, result.ptr()
         )
         _check(code, "ghostty_terminal_compress")
-        return result
+        return result.value()
 
     # --- Continuation ---
 
@@ -1002,12 +1005,12 @@ struct Formatter[origin: Origin](Movable):
         Raises:
             Error: If the read failed.
         """
-        var out = initial
+        var out = _Out(initial)
         var code = ghostty_ffi()[].formatter_get(
-            self._ptr, option, Pointer(to=out).unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUntrackedOrigin]()
+            self._ptr, option, out.any()
         )
         _check(code, "ghostty_formatter_get")
-        return out
+        return out.value()
 
     def reset_option(mut self, option: GhosttyFormatterOption) raises:
         """Reset an option to the default a new formatter starts with.
@@ -1041,6 +1044,28 @@ struct Formatter[origin: Origin](Movable):
             Error: If the value could not be read.
         """
         return self._get(GHOSTTY_FORMATTER_OPT_EMIT, GhosttyFormatterFormat(0))
+
+    def set_selection(mut self, selection: GhosttySelection) raises:
+        """Format only a selection instead of the whole screen.
+
+        The formatter copies the selection, which must be valid for the
+        terminal's current state. `Selection.text` is usually simpler.
+
+        Args:
+            selection: The selection.
+
+        Raises:
+            Error: If the library rejected the selection.
+        """
+        self._set(GHOSTTY_FORMATTER_OPT_SELECTION, selection)
+
+    def clear_selection(mut self) raises:
+        """Go back to formatting the whole screen.
+
+        Raises:
+            Error: If the library rejected the change.
+        """
+        self.reset_option(GHOSTTY_FORMATTER_OPT_SELECTION)
 
     def set_unwrap(mut self, value: Bool) raises:
         """Set whether soft-wrapped lines are joined back into one line. The default is False.

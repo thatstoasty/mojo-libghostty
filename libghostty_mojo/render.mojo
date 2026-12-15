@@ -1,5 +1,6 @@
 """Render state: a snapshot of a terminal's rows, cells, cursor and colors for drawing a frame."""
 
+from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.render import (
@@ -21,10 +22,13 @@ from libghostty_mojo.c.render import (
     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN,
     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8,
     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_HAS_STYLING,
+    GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW,
     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_SELECTED,
+    GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE,
     GHOSTTY_RENDER_STATE_ROW_DATA_CELLS,
     GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY,
     GHOSTTY_RENDER_STATE_ROW_DATA_ID,
+    GHOSTTY_RENDER_STATE_ROW_DATA_RAW,
     GHOSTTY_RENDER_STATE_ROW_DATA_SELECTION,
     GHOSTTY_RENDER_STATE_ROW_DATA_VIEWPORT_Y,
     GHOSTTY_RENDER_STATE_ROW_OPT_DIRTY,
@@ -41,6 +45,7 @@ from libghostty_mojo.c.render import (
     GhosttyRenderStateRowIterator,
     GhosttyRenderStateRowSelection,
 )
+from libghostty_mojo.c.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GhosttyCell, GhosttyRow, GhosttyStyle
 from libghostty_mojo.c.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_OUT_OF_SPACE,
@@ -49,19 +54,22 @@ from libghostty_mojo.c.types import (
     ImmutExternalPointer,
     MutExternalPointer,
 )
+from libghostty_mojo.screen import Cell, Row
 from libghostty_mojo.terminal import Terminal
 
 
-def _out[T: AnyType](mut value: T) -> MutExternalPointer[NoneType]:
-    """Point C at a value for it to write into.
+def _handle_ptr[T: AnyType](mut value: T) -> MutExternalPointer[NoneType]:
+    """Point C at an existing handle that it reads and fills in.
+
+    Only for the row iterator and row cells handles, which C reads through
+    the pointer: keep the local alive past the call with `_ = value`. Values
+    that C writes go through an `_Out` slot instead.
 
     Parameters:
-        T: The value's type.
+        T: The handle's type.
 
     Args:
-        value: The value. It must be declared by the caller of the wrapper
-            that takes this pointer, not in the same function as the raw
-            C call, or Mojo may miss the write.
+        value: The handle.
 
     Returns:
         An untyped pointer to `value`.
@@ -213,9 +221,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: GhosttyRenderStateDirty = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_DIRTY, _out(value))
-        return value
+        var value = _Out(GhosttyRenderStateDirty(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_DIRTY, value.any())
+        return value.value()
 
     def set_dirty(mut self, value: GhosttyRenderStateDirty) raises:
         """Set the global dirty state, for consumers that draw part of a frame.
@@ -240,9 +248,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: UInt16 = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_COLS, _out(value))
-        return Int(value)
+        var value = _Out(UInt16(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_COLS, value.any())
+        return Int(value.value())
 
     def rows(self) raises -> Int:
         """Get the viewport height in cells, not counting overscan rows.
@@ -253,9 +261,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: UInt16 = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_ROWS, _out(value))
-        return Int(value)
+        var value = _Out(UInt16(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_ROWS, value.any())
+        return Int(value.value())
 
     def cursor(self) raises -> GhosttyRenderStateCursor:
         """Get all cursor state: position in the viewport, visibility, blinking and style.
@@ -266,9 +274,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value = GhosttyRenderStateCursor.sized()
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_CURSOR, _out(value))
-        return value
+        var value = _Out(GhosttyRenderStateCursor.sized())
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_CURSOR, value.any())
+        return value.value()
 
     def background_color(self) raises -> GhosttyColorRgb:
         """Get the default background color.
@@ -279,9 +287,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var rgb = SIMD[DType.uint8, 4](0)
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_COLOR_BACKGROUND, _out(rgb))
-        return _rgb(rgb)
+        var rgb = _Out(SIMD[DType.uint8, 4](0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_COLOR_BACKGROUND, rgb.any())
+        return _rgb(rgb.value())
 
     def foreground_color(self) raises -> GhosttyColorRgb:
         """Get the default foreground color.
@@ -292,9 +300,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var rgb = SIMD[DType.uint8, 4](0)
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_COLOR_FOREGROUND, _out(rgb))
-        return _rgb(rgb)
+        var rgb = _Out(SIMD[DType.uint8, 4](0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_COLOR_FOREGROUND, rgb.any())
+        return _rgb(rgb.value())
 
     def cursor_color(self) raises -> Optional[GhosttyColorRgb]:
         """Get the cursor color, if the terminal set one explicitly.
@@ -305,10 +313,10 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var rgb = SIMD[DType.uint8, 4](0)
-        if not self._get(GHOSTTY_RENDER_STATE_DATA_COLOR_CURSOR, _out(rgb)):
+        var rgb = _Out(SIMD[DType.uint8, 4](0))
+        if not self._get(GHOSTTY_RENDER_STATE_DATA_COLOR_CURSOR, rgb.any()):
             return None
-        return _rgb(rgb)
+        return _rgb(rgb.value())
 
     def palette(self) raises -> List[GhosttyColorRgb]:
         """Get the active 256-color palette.
@@ -338,9 +346,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value = GhosttyRenderStateOverscan(0, 0)
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_OVERSCAN, _out(value))
-        return value
+        var value = _Out(GhosttyRenderStateOverscan(0, 0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_OVERSCAN, value.any())
+        return value.value()
 
     def overscan_request(self) raises -> GhosttyRenderStateOverscan:
         """Get the overscan request the next update will use.
@@ -351,9 +359,9 @@ struct RenderState(Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value = GhosttyRenderStateOverscan(0, 0)
-        _ = self._get(GHOSTTY_RENDER_STATE_DATA_OVERSCAN_REQUEST, _out(value))
-        return value
+        var value = _Out(GhosttyRenderStateOverscan(0, 0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_OVERSCAN_REQUEST, value.any())
+        return value.value()
 
     def set_overscan(mut self, above: Int, below: Int) raises:
         """Request extra rows above and below the viewport, for smooth scrolling.
@@ -420,7 +428,7 @@ struct RowIterator[origin: Origin](Movable):
         # C reads the handle through this pointer and fills in the iterator.
         # `_ = handle` keeps the store alive: Mojo cannot see C's read.
         var handle = self._ptr
-        _ = state[]._get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, _out(handle))
+        _ = state[]._get(GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, _handle_ptr(handle))
         _ = handle
 
     def __deinit__(deinit self):
@@ -445,13 +453,13 @@ struct RowIterator[origin: Origin](Movable):
             The row's position in the iterator, or `None` at the end. Without
             overscan this is the viewport y; with it, use `viewport_y`.
         """
-        var y: UInt16 = 0
+        var y = _Out(UInt16(0))
         var moved = ghostty_ffi()[].render_state_row_iterator_next_dirty(
-            self._ptr, Pointer(to=y).unsafe_origin_cast[MutUntrackedOrigin]()
+            self._ptr, y.ptr()
         )
         if moved == 0:
             return None
-        return Int(y)
+        return Int(y.value())
 
     def _get(self, data: GhosttyRenderStateRowData, out_ptr: MutExternalPointer[NoneType]) raises -> Bool:
         """Read a row data key into memory the caller owns.
@@ -481,9 +489,9 @@ struct RowIterator[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: UInt8 = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY, _out(value))
-        return value != 0
+        var value = _Out(UInt8(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY, value.any())
+        return value.value() != 0
 
     def set_dirty(mut self, value: Bool) raises:
         """Set the current row's dirty flag, for consumers that draw part of a frame.
@@ -509,9 +517,9 @@ struct RowIterator[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: Int32 = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_VIEWPORT_Y, _out(value))
-        return Int(value)
+        var value = _Out(Int32(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_VIEWPORT_Y, value.any())
+        return Int(value.value())
 
     def id(self) raises -> GhosttyRenderStateRowId:
         """Get the row's identity across updates, for caching per-row work.
@@ -522,9 +530,9 @@ struct RowIterator[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value = GhosttyRenderStateRowId(0, 0)
-        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_ID, _out(value))
-        return value
+        var value = _Out(GhosttyRenderStateRowId(0, 0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_ID, value.any())
+        return value.value()
 
     def selection(self) raises -> Optional[Tuple[Int, Int]]:
         """Get the selected column range in this row.
@@ -536,10 +544,10 @@ struct RowIterator[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value = GhosttyRenderStateRowSelection.sized()
-        if not self._get(GHOSTTY_RENDER_STATE_ROW_DATA_SELECTION, _out(value)):
+        var value = _Out(GhosttyRenderStateRowSelection.sized())
+        if not self._get(GHOSTTY_RENDER_STATE_ROW_DATA_SELECTION, value.any()):
             return None
-        return (Int(value.start_x), Int(value.end_x))
+        return (Int(value.value().start_x), Int(value.value().end_x))
 
     def cells(self) raises -> RowCells[Self.origin]:
         """Get a cursor over the current row's cells.
@@ -554,16 +562,29 @@ struct RowIterator[origin: Origin](Movable):
         var cells = RowCells[Self.origin](self._state)
         # As in `__init__`: C reads the handle, so keep the store alive.
         var handle = cells._ptr
-        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, _out(handle))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, _handle_ptr(handle))
         _ = handle
         return cells^
 
-    def text(self) raises -> String:
-        """Get the current row's text, one entry per cell.
+    def row(self) raises -> Row:
+        """Copy out the current row's flags, such as whether it soft-wraps.
 
-        Cells with no text become spaces. That includes the spacer cell after
-        a wide character, so wide characters are followed by a space; use a
-        `Formatter` for text that matches what a user would copy.
+        Returns:
+            The row.
+
+        Raises:
+            Error: If the value could not be read.
+        """
+        var value = _Out(GhosttyRow(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_RAW, value.any())
+        return Row(value.value())
+
+    def text(self) raises -> String:
+        """Get the current row's text as drawn: one entry per column.
+
+        Cells with no text become spaces. The spacer cell after a wide
+        character is skipped, since the wide character covers both columns.
+        Use a `Formatter` for text that matches what a user would copy.
 
         Returns:
             The row's text, with trailing spaces kept.
@@ -574,6 +595,8 @@ struct RowIterator[origin: Origin](Movable):
         var result = String()
         var cells = self.cells()
         while cells.next():
+            if cells.cell().wide() == GHOSTTY_CELL_WIDE_SPACER_TAIL:
+                continue
             var text = cells.text()
             if text.byte_length() == 0:
                 result += " "
@@ -662,9 +685,9 @@ struct RowCells[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: UInt32 = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN, _out(value))
-        return Int(value)
+        var value = _Out(UInt32(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN, value.any())
+        return Int(value.value())
 
     def text(self) raises -> String:
         """Get the cell's full grapheme cluster as text.
@@ -677,14 +700,15 @@ struct RowCells[origin: Origin](Movable):
         """
         var bytes = List[UInt8](length=16, fill=0)
         while True:
-            var buffer = GhosttyBuffer(
-                bytes.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), UInt(len(bytes)), 0
+            var buffer = _Out(
+                GhosttyBuffer(bytes.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), UInt(len(bytes)), 0)
             )
-            var code = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, _out(buffer))
-            if code == GHOSTTY_OUT_OF_SPACE and Int(buffer.len) > len(bytes):
-                bytes = List[UInt8](length=Int(buffer.len), fill=0)
+            var code = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, buffer.any())
+            var count = Int(buffer.value().len)
+            if code == GHOSTTY_OUT_OF_SPACE and count > len(bytes):
+                bytes = List[UInt8](length=count, fill=0)
                 continue
-            return String(unsafe_from_utf8=Span(bytes)[0 : Int(buffer.len)])
+            return String(unsafe_from_utf8=Span(bytes)[0:count])
 
     def foreground_color(self) raises -> Optional[GhosttyColorRgb]:
         """Get the cell's resolved foreground color. Bold brightening is not applied.
@@ -695,10 +719,10 @@ struct RowCells[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var rgb = SIMD[DType.uint8, 4](0)
-        if self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR, _out(rgb)) == GHOSTTY_NO_VALUE:
+        var rgb = _Out(SIMD[DType.uint8, 4](0))
+        if self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR, rgb.any()) == GHOSTTY_NO_VALUE:
             return None
-        return _rgb(rgb)
+        return _rgb(rgb.value())
 
     def background_color(self) raises -> Optional[GhosttyColorRgb]:
         """Get the cell's resolved background color.
@@ -709,10 +733,10 @@ struct RowCells[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var rgb = SIMD[DType.uint8, 4](0)
-        if self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR, _out(rgb)) == GHOSTTY_NO_VALUE:
+        var rgb = _Out(SIMD[DType.uint8, 4](0))
+        if self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR, rgb.any()) == GHOSTTY_NO_VALUE:
             return None
-        return _rgb(rgb)
+        return _rgb(rgb.value())
 
     def selected(self) raises -> Bool:
         """Check whether the cell is inside the current selection.
@@ -723,9 +747,35 @@ struct RowCells[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: UInt8 = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_SELECTED, _out(value))
-        return value != 0
+        var value = _Out(UInt8(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_SELECTED, value.any())
+        return value.value() != 0
+
+    def cell(self) raises -> Cell:
+        """Copy out the current cell, for its codepoint, width and other details.
+
+        Returns:
+            The cell.
+
+        Raises:
+            Error: If the value could not be read.
+        """
+        var value = _Out(GhosttyCell(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, value.any())
+        return Cell(value.value())
+
+    def style(self) raises -> GhosttyStyle:
+        """Get the current cell's full style: colors as set (not resolved), attributes and underline.
+
+        Returns:
+            The style.
+
+        Raises:
+            Error: If the value could not be read.
+        """
+        var value = _Out(GhosttyStyle.default())
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE, value.any())
+        return value.value()
 
     def has_styling(self) raises -> Bool:
         """Check whether the cell has any explicit styling, such as bold or a color.
@@ -736,6 +786,6 @@ struct RowCells[origin: Origin](Movable):
         Raises:
             Error: If the value could not be read.
         """
-        var value: UInt8 = 0
-        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_HAS_STYLING, _out(value))
-        return value != 0
+        var value = _Out(UInt8(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_HAS_STYLING, value.any())
+        return value.value() != 0

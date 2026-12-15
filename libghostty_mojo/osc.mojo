@@ -1,5 +1,6 @@
 """OSC (Operating System Command) sequence parsing."""
 
+from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.types import (
@@ -65,16 +66,16 @@ struct OscCommand[origin: Origin](Copyable, Movable):
         # The library fills in a `GhosttyString` pointing at memory the parser
         # owns. The bytes are not null-terminated, and they are only valid until
         # the next call on the parser, so they are copied out immediately.
-        var title = GhosttyString.empty()
+        var title = _Out(GhosttyString.empty())
         var code = ghostty_ffi()[].osc_command_data(
             self._ptr,
             GHOSTTY_OSC_DATA_CHANGE_WINDOW_TITLE_STR,
-            Pointer(to=title).unsafe_bitcast[NoneType]().unsafe_origin_cast[MutUntrackedOrigin](),
+            title.any(),
         )
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_osc_command_data")
-        return title.to_string()
+        return title.value().to_string()
 
 
 struct OscParser(Movable):

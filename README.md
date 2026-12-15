@@ -12,7 +12,8 @@ that builds it into a conda package, and wraps it in a Mojo package.
 The bindings target `libghostty-vt` 1.1.0, which is released separately from the
 Ghostty app under its own `vt-X.Y.Z` tags. Since 1.0 the library is a full
 terminal (screen, render state, selection, search, Kitty graphics, …); these
-bindings cover the parser/encoder subset plus the terminal and its formatter:
+bindings cover the parser/encoder subset plus the terminal, its formatter, the
+render state and mouse encoding:
 
 | Module | What it does |
 | --- | --- |
@@ -21,11 +22,15 @@ bindings cover the parser/encoder subset plus the terminal and its formatter:
 | `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol |
 | `libghostty_mojo.paste` | Bracketed-paste safety checks |
 | `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport) and `Formatter` (plain text, VT or HTML snapshots) |
+| `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors) |
+| `libghostty_mojo.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
 
 Not bound yet: the terminal's callback options (`WRITE_PTY`, bell, clipboard,
 …), grid refs and points, `ghostty_terminal_vt_write_until`, the writer-callback
-and allocating variants (`ghostty_formatter_format`, `_format_alloc`), and the
-render-state, mouse, selection, search, snapshot and Kitty graphics APIs. Some accessors are also left out on
+and allocating variants (`ghostty_formatter_format`, `_format_alloc`), the
+render state's image iterator, raw `GhosttyRow`/`GhosttyCell` values and full
+cell styles (these belong with the screen API), the `*_get_multi` batch getters,
+and the selection, search, snapshot and Kitty graphics APIs. Some accessors are also left out on
 purpose: `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
@@ -34,7 +39,8 @@ and `GhosttySgrUnknown` in `libghostty_mojo/c/types.mojo`).
 Small C structs passed or returned by value, such as the 16-byte
 `GhosttyString`, work through Mojo's `abi("C")` lowering, as
 `ghostty_key_event_set_utf8`/`_get_utf8` show; so does the 24-byte
-`GhosttyTerminalScrollViewport` passed to `ghostty_terminal_scroll_viewport`.
+`GhosttyTerminalScrollViewport` passed to `ghostty_terminal_scroll_viewport`
+and the two-float `GhosttyMousePosition`, passed and returned by value.
 
 One Mojo nightly pitfall to know when adding bindings: when a function declares
 a stack local, casts its address to an untracked origin and passes it straight
@@ -44,6 +50,8 @@ method instead, as `Terminal._get` and `_read_buffer` in
 `libghostty_mojo/terminal.mojo` do. Avoid passing `None` for an
 `Optional[Pointer]` output buffer too; the buffer helpers start with a real
 buffer and grow it on `GHOSTTY_OUT_OF_SPACE` instead of doing a NULL size query.
+The reverse holds for inputs: a local that only C reads through such a pointer
+needs `_ = local` after the call, or its store can be dropped.
 
 ## Usage
 
@@ -92,10 +100,13 @@ libghostty_mojo/
   c/keys.mojo          the 176-entry GhosttyKey enum (generated from event.h)
   c/terminal.mojo      terminal and formatter types and constants (generated from terminal.h, formatter.h)
   c/modes.mojo         GhosttyMode constants and helpers (generated from modes.h)
+  c/render.mojo        render state types and constants (generated from render.h)
+  c/mouse.mojo         mouse event and encoder types and constants (generated from mouse/*.h)
   c/raw_bindings.mojo  dlopen + raw C function pointers
   c/bindings.mojo      safe wrappers over the raw bindings
   c/api.mojo           process-wide library handle
-  osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo    idiomatic Mojo API
+  osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
+                       idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/
 ```

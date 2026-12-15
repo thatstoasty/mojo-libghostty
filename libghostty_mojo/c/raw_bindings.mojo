@@ -4,6 +4,24 @@ from std import os
 from std.ffi import OwnedDLHandle, RTLD, c_char, c_int, c_size_t
 from std.sys import CompilationTarget, get_defined_string
 
+from libghostty_mojo.c.mouse import (
+    GhosttyMouseAction,
+    GhosttyMouseButton,
+    GhosttyMouseEncoder,
+    GhosttyMouseEncoderOption,
+    GhosttyMouseEvent,
+    GhosttyMousePosition,
+)
+from libghostty_mojo.c.render import (
+    GhosttyRenderState,
+    GhosttyRenderStateData,
+    GhosttyRenderStateOption,
+    GhosttyRenderStateRowCells,
+    GhosttyRenderStateRowCellsData,
+    GhosttyRenderStateRowData,
+    GhosttyRenderStateRowIterator,
+    GhosttyRenderStateRowOption,
+)
 from libghostty_mojo.c.terminal import (
     GhosttyFormatter,
     GhosttyFormatterOption,
@@ -251,6 +269,82 @@ comptime ghostty_formatter_format_buf = def(
 ) abi("C") thin -> GhosttyResult
 """Raw format into a caller buffer."""
 
+# --- Mouse ---
+comptime ghostty_mouse_event_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyMouseEvent]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_event_new`."""
+comptime ghostty_mouse_encoder_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyMouseEncoder]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_encoder_new`."""
+
+# --- Render state ---
+comptime ghostty_render_state_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyRenderState]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_new`."""
+comptime ghostty_render_state_row_iterator_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyRenderStateRowIterator]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_iterator_new`."""
+comptime ghostty_render_state_row_cells_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyRenderStateRowCells]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_cells_new`."""
+comptime ghostty_mouse_event_free = def(GhosttyMouseEvent) abi("C") thin -> NoneType
+"""Raw `ghostty_mouse_event_free`."""
+comptime ghostty_mouse_event_set_action = def(GhosttyMouseEvent, GhosttyMouseAction) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_event_set_action`."""
+comptime ghostty_mouse_event_get_action = def(GhosttyMouseEvent) abi("C") thin -> GhosttyMouseAction
+"""Raw `ghostty_mouse_event_get_action`."""
+comptime ghostty_mouse_event_set_button = def(GhosttyMouseEvent, GhosttyMouseButton) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_event_set_button`."""
+comptime ghostty_mouse_event_clear_button = def(GhosttyMouseEvent) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_event_clear_button`."""
+comptime ghostty_mouse_event_get_button = def(GhosttyMouseEvent, MutExternalPointer[GhosttyMouseButton]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_event_get_button`."""
+comptime ghostty_mouse_event_set_mods = def(GhosttyMouseEvent, GhosttyMods) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_event_set_mods`."""
+comptime ghostty_mouse_event_get_mods = def(GhosttyMouseEvent) abi("C") thin -> GhosttyMods
+"""Raw `ghostty_mouse_event_get_mods`."""
+comptime ghostty_mouse_event_set_position = def(GhosttyMouseEvent, GhosttyMousePosition) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_event_set_position`."""
+comptime ghostty_mouse_event_get_position = def(GhosttyMouseEvent) abi("C") thin -> GhosttyMousePosition
+"""Raw `ghostty_mouse_event_get_position`."""
+comptime ghostty_mouse_encoder_free = def(GhosttyMouseEncoder) abi("C") thin -> NoneType
+"""Raw `ghostty_mouse_encoder_free`."""
+comptime ghostty_mouse_encoder_set = def(GhosttyMouseEncoder, GhosttyMouseEncoderOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_encoder_set`."""
+comptime ghostty_mouse_encoder_set_from_terminal = def(GhosttyMouseEncoder, GhosttyTerminal) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_encoder_set_from_terminal`."""
+comptime ghostty_mouse_encoder_reset = def(GhosttyMouseEncoder) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_encoder_reset`."""
+comptime ghostty_mouse_encoder_encode = def(GhosttyMouseEncoder, GhosttyMouseEvent, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mouse_encoder_encode`."""
+comptime ghostty_render_state_free = def(GhosttyRenderState) abi("C") thin -> NoneType
+"""Raw `ghostty_render_state_free`."""
+comptime ghostty_render_state_update = def(GhosttyRenderState, GhosttyTerminal) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_update`."""
+comptime ghostty_render_state_begin_update = def(GhosttyRenderState, GhosttyTerminal) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_begin_update`."""
+comptime ghostty_render_state_end_update = def(GhosttyRenderState) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_end_update`."""
+comptime ghostty_render_state_clean = def(GhosttyRenderState) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_clean`."""
+comptime ghostty_render_state_get = def(GhosttyRenderState, GhosttyRenderStateData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_get`."""
+comptime ghostty_render_state_set = def(GhosttyRenderState, GhosttyRenderStateOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_set`."""
+comptime ghostty_render_state_row_iterator_free = def(GhosttyRenderStateRowIterator) abi("C") thin -> NoneType
+"""Raw `ghostty_render_state_row_iterator_free`."""
+comptime ghostty_render_state_row_iterator_next = def(GhosttyRenderStateRowIterator) abi("C") thin -> c_bool
+"""Raw `ghostty_render_state_row_iterator_next`."""
+comptime ghostty_render_state_row_iterator_next_dirty = def(GhosttyRenderStateRowIterator, MutExternalPointer[UInt16]) abi("C") thin -> c_bool
+"""Raw `ghostty_render_state_row_iterator_next_dirty`."""
+comptime ghostty_render_state_row_get = def(GhosttyRenderStateRowIterator, GhosttyRenderStateRowData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_get`."""
+comptime ghostty_render_state_row_set = def(GhosttyRenderStateRowIterator, GhosttyRenderStateRowOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_set`."""
+comptime ghostty_render_state_row_cells_free = def(GhosttyRenderStateRowCells) abi("C") thin -> NoneType
+"""Raw `ghostty_render_state_row_cells_free`."""
+comptime ghostty_render_state_row_cells_next = def(GhosttyRenderStateRowCells) abi("C") thin -> c_bool
+"""Raw `ghostty_render_state_row_cells_next`."""
+comptime ghostty_render_state_row_cells_select = def(GhosttyRenderStateRowCells, UInt16) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_cells_select`."""
+comptime ghostty_render_state_row_cells_get = def(GhosttyRenderStateRowCells, GhosttyRenderStateRowCellsData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_cells_get`."""
+
 
 struct _ghostty_vt(Movable):
     """Loaded `libghostty-vt` shared library and its function pointers.
@@ -316,6 +410,43 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_formatter_get: ghostty_formatter_get
     var _fn_ghostty_formatter_format_buf: ghostty_formatter_format_buf
 
+    var _fn_ghostty_mouse_event_new: ghostty_mouse_event_new
+    var _fn_ghostty_mouse_encoder_new: ghostty_mouse_encoder_new
+    var _fn_ghostty_render_state_new: ghostty_render_state_new
+    var _fn_ghostty_render_state_row_iterator_new: ghostty_render_state_row_iterator_new
+    var _fn_ghostty_render_state_row_cells_new: ghostty_render_state_row_cells_new
+    var _fn_ghostty_mouse_event_free: ghostty_mouse_event_free
+    var _fn_ghostty_mouse_event_set_action: ghostty_mouse_event_set_action
+    var _fn_ghostty_mouse_event_get_action: ghostty_mouse_event_get_action
+    var _fn_ghostty_mouse_event_set_button: ghostty_mouse_event_set_button
+    var _fn_ghostty_mouse_event_clear_button: ghostty_mouse_event_clear_button
+    var _fn_ghostty_mouse_event_get_button: ghostty_mouse_event_get_button
+    var _fn_ghostty_mouse_event_set_mods: ghostty_mouse_event_set_mods
+    var _fn_ghostty_mouse_event_get_mods: ghostty_mouse_event_get_mods
+    var _fn_ghostty_mouse_event_set_position: ghostty_mouse_event_set_position
+    var _fn_ghostty_mouse_event_get_position: ghostty_mouse_event_get_position
+    var _fn_ghostty_mouse_encoder_free: ghostty_mouse_encoder_free
+    var _fn_ghostty_mouse_encoder_set: ghostty_mouse_encoder_set
+    var _fn_ghostty_mouse_encoder_set_from_terminal: ghostty_mouse_encoder_set_from_terminal
+    var _fn_ghostty_mouse_encoder_reset: ghostty_mouse_encoder_reset
+    var _fn_ghostty_mouse_encoder_encode: ghostty_mouse_encoder_encode
+    var _fn_ghostty_render_state_free: ghostty_render_state_free
+    var _fn_ghostty_render_state_update: ghostty_render_state_update
+    var _fn_ghostty_render_state_begin_update: ghostty_render_state_begin_update
+    var _fn_ghostty_render_state_end_update: ghostty_render_state_end_update
+    var _fn_ghostty_render_state_clean: ghostty_render_state_clean
+    var _fn_ghostty_render_state_get: ghostty_render_state_get
+    var _fn_ghostty_render_state_set: ghostty_render_state_set
+    var _fn_ghostty_render_state_row_iterator_free: ghostty_render_state_row_iterator_free
+    var _fn_ghostty_render_state_row_iterator_next: ghostty_render_state_row_iterator_next
+    var _fn_ghostty_render_state_row_iterator_next_dirty: ghostty_render_state_row_iterator_next_dirty
+    var _fn_ghostty_render_state_row_get: ghostty_render_state_row_get
+    var _fn_ghostty_render_state_row_set: ghostty_render_state_row_set
+    var _fn_ghostty_render_state_row_cells_free: ghostty_render_state_row_cells_free
+    var _fn_ghostty_render_state_row_cells_next: ghostty_render_state_row_cells_next
+    var _fn_ghostty_render_state_row_cells_select: ghostty_render_state_row_cells_select
+    var _fn_ghostty_render_state_row_cells_get: ghostty_render_state_row_cells_get
+
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
 
@@ -380,3 +511,39 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_formatter_set = _load_symbol[ghostty_formatter_set](self.lib, "ghostty_formatter_set")
         self._fn_ghostty_formatter_get = _load_symbol[ghostty_formatter_get](self.lib, "ghostty_formatter_get")
         self._fn_ghostty_formatter_format_buf = _load_symbol[ghostty_formatter_format_buf](self.lib, "ghostty_formatter_format_buf")
+        self._fn_ghostty_mouse_event_new = _load_symbol[ghostty_mouse_event_new](self.lib, "ghostty_mouse_event_new")
+        self._fn_ghostty_mouse_encoder_new = _load_symbol[ghostty_mouse_encoder_new](self.lib, "ghostty_mouse_encoder_new")
+        self._fn_ghostty_render_state_new = _load_symbol[ghostty_render_state_new](self.lib, "ghostty_render_state_new")
+        self._fn_ghostty_render_state_row_iterator_new = _load_symbol[ghostty_render_state_row_iterator_new](self.lib, "ghostty_render_state_row_iterator_new")
+        self._fn_ghostty_render_state_row_cells_new = _load_symbol[ghostty_render_state_row_cells_new](self.lib, "ghostty_render_state_row_cells_new")
+        self._fn_ghostty_mouse_event_free = _load_symbol[ghostty_mouse_event_free](self.lib, "ghostty_mouse_event_free")
+        self._fn_ghostty_mouse_event_set_action = _load_symbol[ghostty_mouse_event_set_action](self.lib, "ghostty_mouse_event_set_action")
+        self._fn_ghostty_mouse_event_get_action = _load_symbol[ghostty_mouse_event_get_action](self.lib, "ghostty_mouse_event_get_action")
+        self._fn_ghostty_mouse_event_set_button = _load_symbol[ghostty_mouse_event_set_button](self.lib, "ghostty_mouse_event_set_button")
+        self._fn_ghostty_mouse_event_clear_button = _load_symbol[ghostty_mouse_event_clear_button](self.lib, "ghostty_mouse_event_clear_button")
+        self._fn_ghostty_mouse_event_get_button = _load_symbol[ghostty_mouse_event_get_button](self.lib, "ghostty_mouse_event_get_button")
+        self._fn_ghostty_mouse_event_set_mods = _load_symbol[ghostty_mouse_event_set_mods](self.lib, "ghostty_mouse_event_set_mods")
+        self._fn_ghostty_mouse_event_get_mods = _load_symbol[ghostty_mouse_event_get_mods](self.lib, "ghostty_mouse_event_get_mods")
+        self._fn_ghostty_mouse_event_set_position = _load_symbol[ghostty_mouse_event_set_position](self.lib, "ghostty_mouse_event_set_position")
+        self._fn_ghostty_mouse_event_get_position = _load_symbol[ghostty_mouse_event_get_position](self.lib, "ghostty_mouse_event_get_position")
+        self._fn_ghostty_mouse_encoder_free = _load_symbol[ghostty_mouse_encoder_free](self.lib, "ghostty_mouse_encoder_free")
+        self._fn_ghostty_mouse_encoder_set = _load_symbol[ghostty_mouse_encoder_set](self.lib, "ghostty_mouse_encoder_set")
+        self._fn_ghostty_mouse_encoder_set_from_terminal = _load_symbol[ghostty_mouse_encoder_set_from_terminal](self.lib, "ghostty_mouse_encoder_set_from_terminal")
+        self._fn_ghostty_mouse_encoder_reset = _load_symbol[ghostty_mouse_encoder_reset](self.lib, "ghostty_mouse_encoder_reset")
+        self._fn_ghostty_mouse_encoder_encode = _load_symbol[ghostty_mouse_encoder_encode](self.lib, "ghostty_mouse_encoder_encode")
+        self._fn_ghostty_render_state_free = _load_symbol[ghostty_render_state_free](self.lib, "ghostty_render_state_free")
+        self._fn_ghostty_render_state_update = _load_symbol[ghostty_render_state_update](self.lib, "ghostty_render_state_update")
+        self._fn_ghostty_render_state_begin_update = _load_symbol[ghostty_render_state_begin_update](self.lib, "ghostty_render_state_begin_update")
+        self._fn_ghostty_render_state_end_update = _load_symbol[ghostty_render_state_end_update](self.lib, "ghostty_render_state_end_update")
+        self._fn_ghostty_render_state_clean = _load_symbol[ghostty_render_state_clean](self.lib, "ghostty_render_state_clean")
+        self._fn_ghostty_render_state_get = _load_symbol[ghostty_render_state_get](self.lib, "ghostty_render_state_get")
+        self._fn_ghostty_render_state_set = _load_symbol[ghostty_render_state_set](self.lib, "ghostty_render_state_set")
+        self._fn_ghostty_render_state_row_iterator_free = _load_symbol[ghostty_render_state_row_iterator_free](self.lib, "ghostty_render_state_row_iterator_free")
+        self._fn_ghostty_render_state_row_iterator_next = _load_symbol[ghostty_render_state_row_iterator_next](self.lib, "ghostty_render_state_row_iterator_next")
+        self._fn_ghostty_render_state_row_iterator_next_dirty = _load_symbol[ghostty_render_state_row_iterator_next_dirty](self.lib, "ghostty_render_state_row_iterator_next_dirty")
+        self._fn_ghostty_render_state_row_get = _load_symbol[ghostty_render_state_row_get](self.lib, "ghostty_render_state_row_get")
+        self._fn_ghostty_render_state_row_set = _load_symbol[ghostty_render_state_row_set](self.lib, "ghostty_render_state_row_set")
+        self._fn_ghostty_render_state_row_cells_free = _load_symbol[ghostty_render_state_row_cells_free](self.lib, "ghostty_render_state_row_cells_free")
+        self._fn_ghostty_render_state_row_cells_next = _load_symbol[ghostty_render_state_row_cells_next](self.lib, "ghostty_render_state_row_cells_next")
+        self._fn_ghostty_render_state_row_cells_select = _load_symbol[ghostty_render_state_row_cells_select](self.lib, "ghostty_render_state_row_cells_select")
+        self._fn_ghostty_render_state_row_cells_get = _load_symbol[ghostty_render_state_row_cells_get](self.lib, "ghostty_render_state_row_cells_get")

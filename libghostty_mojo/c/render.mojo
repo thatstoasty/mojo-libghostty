@@ -1,0 +1,258 @@
+"""C types and constants for the `libghostty-vt` render state API.
+
+The enum constants are generated from `ghostty/vt/render.h` and
+`ghostty/vt/types.h` (libghostty-vt 1.1.0). Data keys note their C output type
+in parentheses.
+"""
+
+from std.ffi import c_int, c_size_t
+
+from libghostty_mojo.c.types import MutExternalPointer
+
+comptime GhosttyRenderState = MutExternalPointer[NoneType]
+"""Opaque handle to a render state."""
+comptime GhosttyRenderStateRowIterator = MutExternalPointer[NoneType]
+"""Opaque handle to a render state row iterator."""
+comptime GhosttyRenderStateRowCells = MutExternalPointer[NoneType]
+"""Opaque handle to a render state row cells iterator."""
+
+comptime GhosttyRenderStateDirty = c_int
+"""Type alias for the render state dirty enumeration."""
+comptime GhosttyRenderStateData = c_int
+"""Type alias for the render state data key enumeration."""
+comptime GhosttyRenderStateOption = c_int
+"""Type alias for the render state option enumeration."""
+comptime GhosttyRenderStateRowData = c_int
+"""Type alias for the row data key enumeration."""
+comptime GhosttyRenderStateRowOption = c_int
+"""Type alias for the row option enumeration."""
+comptime GhosttyRenderStateRowCellsData = c_int
+"""Type alias for the row cell data key enumeration."""
+comptime GhosttyCursorStyle = c_int
+"""Type alias for the cursor visual style enumeration."""
+
+
+@fieldwise_init
+struct GhosttyRenderStateOverscan(Equatable, TrivialRegisterPassable, Writable):
+    """Rows above and below the viewport. Mirrors the C `GhosttyRenderStateOverscan`."""
+
+    var above: UInt16
+    """Rows above the top of the viewport."""
+    var below: UInt16
+    """Rows below the bottom of the viewport."""
+
+
+@fieldwise_init
+struct GhosttyRenderStateRowId(Equatable, TrivialRegisterPassable):
+    """The identity of a row across updates. Mirrors the C `GhosttyRenderStateRowId`.
+
+    Treat it as opaque: only equality is meaningful. An all-zero id is never
+    valid, so it can mean "no row".
+    """
+
+    var bits0: UInt64
+    """First opaque word."""
+    var bits1: UInt64
+    """Second opaque word."""
+
+
+@fieldwise_init
+struct GhosttyRenderStateRowSelection(TrivialRegisterPassable):
+    """A row's selected cell range. Mirrors the sized C struct `GhosttyRenderStateRowSelection`."""
+
+    var size: c_size_t
+    """Size of this struct in bytes: always 16."""
+    var start_x: UInt16
+    """First selected column."""
+    var end_x: UInt16
+    """Last selected column, inclusive."""
+    var _padding: UInt32
+    """Tail padding, matching the C layout."""
+
+    @staticmethod
+    def sized() -> Self:
+        """Build an empty selection with `size` set, as `GHOSTTY_INIT_SIZED` does.
+
+        Returns:
+            The selection, ready to pass to a getter.
+        """
+        return Self(16, 0, 0, 0)
+
+
+@fieldwise_init
+struct GhosttyRenderStateCursor(TrivialRegisterPassable):
+    """All cursor state. Mirrors the sized C struct `GhosttyRenderStateCursor` (24 bytes).
+
+    The C `bool` fields are `UInt8` here: 1 for true, 0 for false.
+    """
+
+    var size: c_size_t
+    """Size of this struct in bytes: always 24."""
+    var viewport_has_value: UInt8
+    """Whether the cursor is inside the viewport. The viewport fields are only valid if so."""
+    var _pad0: UInt8
+    """Padding, matching the C layout."""
+    var viewport_x: UInt16
+    """Cursor column in the viewport."""
+    var viewport_y: UInt16
+    """Cursor row in the viewport."""
+    var wide_tail: UInt8
+    """Whether the cursor is on the tail of a wide character."""
+    var visible: UInt8
+    """Whether the cursor is visible based on terminal modes."""
+    var blinking: UInt8
+    """Whether the cursor should blink based on terminal modes."""
+    var password_input: UInt8
+    """Whether the cursor is at a password input field."""
+    var _pad1: UInt16
+    """Padding, matching the C layout."""
+    var visual_style: GhosttyCursorStyle
+    """One of the `GHOSTTY_CURSOR_STYLE_*` constants."""
+
+    @staticmethod
+    def sized() -> Self:
+        """Build an empty cursor with `size` set, as `GHOSTTY_INIT_SIZED` does.
+
+        Returns:
+            The cursor, ready to pass to a getter.
+        """
+        return Self(24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+
+@fieldwise_init
+struct GhosttyBuffer(TrivialRegisterPassable):
+    """A caller-provided byte buffer. Mirrors the C `GhosttyBuffer`.
+
+    On `GHOSTTY_SUCCESS`, `len` is the number of bytes written; on
+    `GHOSTTY_OUT_OF_SPACE` it is the capacity needed.
+    """
+
+    var ptr: MutExternalPointer[UInt8]
+    """Destination for the bytes."""
+    var cap: c_size_t
+    """Capacity of `ptr` in bytes."""
+    var len: c_size_t
+    """Bytes written, or the capacity needed."""
+
+
+# GhosttyRenderStateDirty.
+comptime GHOSTTY_RENDER_STATE_DIRTY_FALSE = 0
+"""Not dirty at all; rendering can be skipped."""
+comptime GHOSTTY_RENDER_STATE_DIRTY_PARTIAL = 1
+"""Some rows changed; renderer can redraw incrementally."""
+comptime GHOSTTY_RENDER_STATE_DIRTY_FULL = 2
+"""Global state changed; renderer should redraw everything."""
+
+# GhosttyRenderStateData.
+comptime GHOSTTY_RENDER_STATE_DATA_INVALID = 0
+"""Invalid / sentinel value."""
+comptime GHOSTTY_RENDER_STATE_DATA_COLS = 1
+"""Viewport width in cells (uint16_t)."""
+comptime GHOSTTY_RENDER_STATE_DATA_ROWS = 2
+"""Viewport height in cells (uint16_t)."""
+comptime GHOSTTY_RENDER_STATE_DATA_DIRTY = 3
+"""Current dirty state (GhosttyRenderStateDirty)."""
+comptime GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR = 4
+"""Populate a pre-allocated GhosttyRenderStateRowIterator with row data from the render state (GhosttyRenderStateRowIterator)."""
+comptime GHOSTTY_RENDER_STATE_DATA_COLOR_BACKGROUND = 5
+"""Default/current background color (GhosttyColorRgb)."""
+comptime GHOSTTY_RENDER_STATE_DATA_COLOR_FOREGROUND = 6
+"""Default/current foreground color (GhosttyColorRgb)."""
+comptime GHOSTTY_RENDER_STATE_DATA_COLOR_CURSOR = 7
+"""Cursor color when explicitly set by terminal state (GhosttyColorRgb)."""
+comptime GHOSTTY_RENDER_STATE_DATA_COLOR_CURSOR_HAS_VALUE = 8
+"""Whether an explicit cursor color is set (bool)."""
+comptime GHOSTTY_RENDER_STATE_DATA_COLOR_PALETTE = 9
+"""The active 256-color palette (GhosttyColorRgb[256])."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_VISUAL_STYLE = 10
+"""The visual style of the cursor (GhosttyCursorStyle)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_VISIBLE = 11
+"""Whether the cursor is visible based on terminal modes (bool)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_BLINKING = 12
+"""Whether the cursor should blink based on terminal modes (bool)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_PASSWORD_INPUT = 13
+"""Whether the cursor is at a password input field (bool)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_VIEWPORT_HAS_VALUE = 14
+"""Whether the cursor is visible within the viewport (bool)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_VIEWPORT_X = 15
+"""Cursor viewport x position in cells (uint16_t)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_VIEWPORT_Y = 16
+"""Cursor viewport y position in cells (uint16_t)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR_VIEWPORT_WIDE_TAIL = 17
+"""Whether the cursor is on the tail of a wide character (bool)."""
+comptime GHOSTTY_RENDER_STATE_DATA_CURSOR = 18
+"""All cursor state in one sized struct (GhosttyRenderStateCursor)."""
+comptime GHOSTTY_RENDER_STATE_DATA_COLORS = 19
+"""All render-state colors in one sized struct (GhosttyRenderStateColors)."""
+comptime GHOSTTY_RENDER_STATE_DATA_OVERSCAN = 20
+"""How many overscan rows the last update captured on each side (GhosttyRenderStateOverscan)."""
+comptime GHOSTTY_RENDER_STATE_DATA_OVERSCAN_REQUEST = 21
+"""The overscan request most recently set with GHOSTTY_RENDER_STATE_OPT_OVERSCAN (GhosttyRenderStateOverscan)."""
+comptime GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR = 22
+"""Populate an existing GhosttyRenderStateImageIterator with the image placements found by the last update."""
+comptime GHOSTTY_RENDER_STATE_DATA_IMAGE_PLACEMENTS_GENERATION = 23
+"""A value (uint64_t) that changes whenever an update changes the placements that GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR returns."""
+
+# GhosttyRenderStateOption.
+comptime GHOSTTY_RENDER_STATE_OPT_INVALID = 0
+"""Not a real option. ghostty_render_state_set() returns GHOSTTY_INVALID_VALUE for it."""
+comptime GHOSTTY_RENDER_STATE_OPT_DIRTY = 1
+"""Set dirty state (GhosttyRenderStateDirty)."""
+comptime GHOSTTY_RENDER_STATE_OPT_OVERSCAN = 2
+"""Request overscan rows above and below the viewport (GhosttyRenderStateOverscan)."""
+
+# GhosttyRenderStateRowData.
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_INVALID = 0
+"""Invalid / sentinel value."""
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY = 1
+"""Whether the current row is dirty (bool)."""
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_RAW = 2
+"""The raw row value (GhosttyRow)."""
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_CELLS = 3
+"""Populate a pre-allocated GhosttyRenderStateRowCells with cell data for the current row (GhosttyRenderStateRowCells)."""
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_SELECTION = 4
+"""Row-local selected cell range (GhosttyRenderStateRowSelection)."""
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_CELLS_RAW = 5
+"""A borrowed view of the raw cell values for the current row (GhosttyCellsView)."""
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_VIEWPORT_Y = 6
+"""The row's position relative to the top of the viewport (int32_t)."""
+comptime GHOSTTY_RENDER_STATE_ROW_DATA_ID = 7
+"""The row's identity across updates (GhosttyRenderStateRowId)."""
+
+# GhosttyRenderStateRowOption.
+comptime GHOSTTY_RENDER_STATE_ROW_OPT_INVALID = 0
+"""Not a real option. ghostty_render_state_row_set() returns GHOSTTY_INVALID_VALUE for it."""
+comptime GHOSTTY_RENDER_STATE_ROW_OPT_DIRTY = 1
+"""Set dirty state for the current row (bool)."""
+
+# GhosttyRenderStateRowCellsData.
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_INVALID = 0
+"""Invalid / sentinel value."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW = 1
+"""The raw cell value (GhosttyCell)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE = 2
+"""The style for the current cell (GhosttyStyle)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN = 3
+"""The total number of grapheme codepoints including the base codepoint (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_BUF = 4
+"""Copy the cell's grapheme codepoints into a buffer you provide (GhosttyCodepointBuffer)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR = 5
+"""The resolved background color of the cell (GhosttyColorRgb)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR = 6
+"""The resolved foreground color of the cell (GhosttyColorRgb)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_SELECTED = 7
+"""Whether the cell is contained within the current selection (bool)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_HAS_STYLING = 8
+"""Whether the cell has any explicit styling (bool)."""
+comptime GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8 = 9
+"""Encode the current cell's full grapheme cluster as UTF-8 into a caller-provided buffer (GhosttyBuffer)."""
+
+# GhosttyCursorStyle.
+comptime GHOSTTY_CURSOR_STYLE_BAR = 0
+"""Bar cursor (DECSCUSR 5, 6)."""
+comptime GHOSTTY_CURSOR_STYLE_BLOCK = 1
+"""Block cursor (DECSCUSR 1, 2)."""
+comptime GHOSTTY_CURSOR_STYLE_UNDERLINE = 2
+"""Underline cursor (DECSCUSR 3, 4)."""
+comptime GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW = 3
+"""Hollow block cursor."""

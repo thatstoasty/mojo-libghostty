@@ -2,7 +2,25 @@
 
 from std.ffi import c_char, c_int, c_size_t
 
-from libghostty_mojo.c.raw_bindings import _ghostty_vt
+from libghostty_mojo.c.raw_bindings import _ghostty_vt, c_bool
+from libghostty_mojo.c.mouse import (
+    GhosttyMouseAction,
+    GhosttyMouseButton,
+    GhosttyMouseEncoder,
+    GhosttyMouseEncoderOption,
+    GhosttyMouseEvent,
+    GhosttyMousePosition,
+)
+from libghostty_mojo.c.render import (
+    GhosttyRenderState,
+    GhosttyRenderStateData,
+    GhosttyRenderStateOption,
+    GhosttyRenderStateRowCells,
+    GhosttyRenderStateRowCellsData,
+    GhosttyRenderStateRowData,
+    GhosttyRenderStateRowIterator,
+    GhosttyRenderStateRowOption,
+)
 from libghostty_mojo.c.terminal import (
     GhosttyFormatter,
     GhosttyFormatterOption,
@@ -747,3 +765,439 @@ struct ghostty_vt(Movable):
             The result code.
         """
         return self.lib._fn_ghostty_formatter_format_buf(formatter, buf, buf_len, out_written)
+
+    # --- Mouse ---
+
+    def mouse_event_new(self) raises -> GhosttyMouseEvent:
+        """Create a mouse event using the default allocator.
+
+        Returns:
+            The new handle. The caller owns it and must free it with `mouse_event_free`.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out: Optional[GhosttyMouseEvent] = None
+        var code = self.lib._fn_ghostty_mouse_event_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_mouse_event_new")
+        if not out:
+            raise Error("ghostty_mouse_event_new succeeded but returned NULL")
+        return out.value()
+
+    def mouse_encoder_new(self) raises -> GhosttyMouseEncoder:
+        """Create a mouse encoder using the default allocator.
+
+        Returns:
+            The new handle. The caller owns it and must free it with `mouse_encoder_free`.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out: Optional[GhosttyMouseEncoder] = None
+        var code = self.lib._fn_ghostty_mouse_encoder_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_mouse_encoder_new")
+        if not out:
+            raise Error("ghostty_mouse_encoder_new succeeded but returned NULL")
+        return out.value()
+
+    def mouse_event_free(self, event: GhosttyMouseEvent):
+        """Free a mouse event.
+
+        Args:
+            event: The event to free.
+        """
+        self.lib._fn_ghostty_mouse_event_free(event)
+
+    def mouse_event_set_action(self, event: GhosttyMouseEvent, action: GhosttyMouseAction) -> GhosttyResult:
+        """Set the event action.
+
+        Args:
+            event: The event.
+            action: One of the `GHOSTTY_MOUSE_ACTION_*` constants.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_event_set_action(event, action)
+
+    def mouse_event_get_action(self, event: GhosttyMouseEvent) -> GhosttyMouseAction:
+        """Get the event action.
+
+        Args:
+            event: The event.
+
+        Returns:
+            One of the `GHOSTTY_MOUSE_ACTION_*` constants.
+        """
+        return self.lib._fn_ghostty_mouse_event_get_action(event)
+
+    def mouse_event_set_button(self, event: GhosttyMouseEvent, button: GhosttyMouseButton) -> GhosttyResult:
+        """Set the event button.
+
+        Args:
+            event: The event.
+            button: One of the `GHOSTTY_MOUSE_BUTTON_*` constants.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_event_set_button(event, button)
+
+    def mouse_event_clear_button(self, event: GhosttyMouseEvent) -> GhosttyResult:
+        """Set the event button to none, as for motion with no button held.
+
+        Args:
+            event: The event.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_event_clear_button(event)
+
+    def mouse_event_get_button(self, event: GhosttyMouseEvent, out_button: MutExternalPointer[GhosttyMouseButton]) -> GhosttyResult:
+        """Get the event button.
+
+        Args:
+            event: The event.
+            out_button: Receives the button, written only on success.
+
+        Returns:
+            The result code: `GHOSTTY_NO_VALUE` if the event has no button.
+        """
+        return self.lib._fn_ghostty_mouse_event_get_button(event, out_button)
+
+    def mouse_event_set_mods(self, event: GhosttyMouseEvent, mods: GhosttyMods) -> GhosttyResult:
+        """Set the modifiers held during the event.
+
+        Args:
+            event: The event.
+            mods: A bitmask of `GHOSTTY_MODS_*` values.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_event_set_mods(event, mods)
+
+    def mouse_event_get_mods(self, event: GhosttyMouseEvent) -> GhosttyMods:
+        """Get the modifiers held during the event.
+
+        Args:
+            event: The event.
+
+        Returns:
+            A bitmask of `GHOSTTY_MODS_*` values.
+        """
+        return self.lib._fn_ghostty_mouse_event_get_mods(event)
+
+    def mouse_event_set_position(self, event: GhosttyMouseEvent, position: GhosttyMousePosition) -> GhosttyResult:
+        """Set the event position.
+
+        Args:
+            event: The event.
+            position: The position in surface pixels.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_event_set_position(event, position)
+
+    def mouse_event_get_position(self, event: GhosttyMouseEvent) -> GhosttyMousePosition:
+        """Get the event position.
+
+        Args:
+            event: The event.
+
+        Returns:
+            The position in surface pixels.
+        """
+        return self.lib._fn_ghostty_mouse_event_get_position(event)
+
+    def mouse_encoder_free(self, encoder: GhosttyMouseEncoder):
+        """Free a mouse encoder.
+
+        Args:
+            encoder: The encoder to free.
+        """
+        self.lib._fn_ghostty_mouse_encoder_free(encoder)
+
+    def mouse_encoder_set(self, encoder: GhosttyMouseEncoder, option: GhosttyMouseEncoderOption, value: Optional[ImmutExternalPointer[NoneType]]) -> GhosttyResult:
+        """Set a mouse encoder option.
+
+        Args:
+            encoder: The encoder.
+            option: One of the `GHOSTTY_MOUSE_ENCODER_OPT_*` constants.
+            value: Pointer to the value, or `None` to reset the option to its default.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_encoder_set(encoder, option, value)
+
+    def mouse_encoder_set_from_terminal(self, encoder: GhosttyMouseEncoder, terminal: GhosttyTerminal) -> GhosttyResult:
+        """Set the tracking mode and format from a terminal's current modes.
+
+        Args:
+            encoder: The encoder.
+            terminal: The terminal to copy the tracking mode and format from.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_encoder_set_from_terminal(encoder, terminal)
+
+    def mouse_encoder_reset(self, encoder: GhosttyMouseEncoder) -> GhosttyResult:
+        """Forget the last tracked cell used to skip repeated motion.
+
+        Args:
+            encoder: The encoder.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mouse_encoder_reset(encoder)
+
+    def mouse_encoder_encode(self, encoder: GhosttyMouseEncoder, event: GhosttyMouseEvent, buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Encode a mouse event into a terminal escape sequence.
+
+        Args:
+            encoder: The encoder.
+            event: The event to encode.
+            buf: The buffer to write into.
+            buf_len: The size of `buf` in bytes.
+            out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code. Events that produce no output succeed with zero bytes written.
+        """
+        return self.lib._fn_ghostty_mouse_encoder_encode(encoder, event, buf, buf_len, out_written)
+
+    # --- Render state ---
+
+    def render_state_new(self) raises -> GhosttyRenderState:
+        """Create a render state using the default allocator.
+
+        Returns:
+            The new handle. The caller owns it and must free it with `render_state_free`.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out: Optional[GhosttyRenderState] = None
+        var code = self.lib._fn_ghostty_render_state_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_render_state_new")
+        if not out:
+            raise Error("ghostty_render_state_new succeeded but returned NULL")
+        return out.value()
+
+    def render_state_row_iterator_new(self) raises -> GhosttyRenderStateRowIterator:
+        """Create an empty row iterator. Populate it with `GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR`.
+
+        Returns:
+            The new handle. The caller owns it and must free it with `render_state_row_iterator_free`.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out: Optional[GhosttyRenderStateRowIterator] = None
+        var code = self.lib._fn_ghostty_render_state_row_iterator_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_render_state_row_iterator_new")
+        if not out:
+            raise Error("ghostty_render_state_row_iterator_new succeeded but returned NULL")
+        return out.value()
+
+    def render_state_row_cells_new(self) raises -> GhosttyRenderStateRowCells:
+        """Create an empty row cells iterator. Populate it with `GHOSTTY_RENDER_STATE_ROW_DATA_CELLS`.
+
+        Returns:
+            The new handle. The caller owns it and must free it with `render_state_row_cells_free`.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out: Optional[GhosttyRenderStateRowCells] = None
+        var code = self.lib._fn_ghostty_render_state_row_cells_new(None, Pointer(to=out).unsafe_origin_cast[MutUntrackedOrigin]())
+        _check(code, "ghostty_render_state_row_cells_new")
+        if not out:
+            raise Error("ghostty_render_state_row_cells_new succeeded but returned NULL")
+        return out.value()
+
+    def render_state_free(self, state: GhosttyRenderState):
+        """Free a render state.
+
+        Args:
+            state: The render state to free.
+        """
+        self.lib._fn_ghostty_render_state_free(state)
+
+    def render_state_update(self, state: GhosttyRenderState, terminal: GhosttyTerminal) -> GhosttyResult:
+        """Update a render state from a terminal: a begin and end update in one call.
+
+        Args:
+            state: The render state.
+            terminal: The terminal to read.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_render_state_update(state, terminal)
+
+    def render_state_begin_update(self, state: GhosttyRenderState, terminal: GhosttyTerminal) -> GhosttyResult:
+        """Begin an update: the only phase that reads the terminal.
+
+        Args:
+            state: The render state.
+            terminal: The terminal to read.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_render_state_begin_update(state, terminal)
+
+    def render_state_end_update(self, state: GhosttyRenderState) -> GhosttyResult:
+        """Finish an update. Safe while the terminal is being modified.
+
+        Args:
+            state: The render state.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_render_state_end_update(state)
+
+    def render_state_clean(self, state: GhosttyRenderState) -> GhosttyResult:
+        """Mark all dirty state, global and per row, as consumed.
+
+        Args:
+            state: The render state.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_render_state_clean(state)
+
+    def render_state_get(self, state: GhosttyRenderState, data: GhosttyRenderStateData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read a piece of render state.
+
+        Args:
+            state: The render state.
+            data: One of the `GHOSTTY_RENDER_STATE_DATA_*` constants.
+            out_ptr: Where to write the value. Its type is listed on the data key.
+
+        Returns:
+            The result code. `GHOSTTY_NO_VALUE` if the value is unset.
+        """
+        return self.lib._fn_ghostty_render_state_get(state, data, out_ptr)
+
+    def render_state_set(self, state: GhosttyRenderState, option: GhosttyRenderStateOption, value: Optional[ImmutExternalPointer[NoneType]]) -> GhosttyResult:
+        """Set a render state option.
+
+        Args:
+            state: The render state.
+            option: One of the `GHOSTTY_RENDER_STATE_OPT_*` constants.
+            value: Pointer to the value, or `None` to reset it where the option allows.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_render_state_set(state, option, value)
+
+    def render_state_row_iterator_free(self, iterator: GhosttyRenderStateRowIterator):
+        """Free a row iterator.
+
+        Args:
+            iterator: The iterator to free.
+        """
+        self.lib._fn_ghostty_render_state_row_iterator_free(iterator)
+
+    def render_state_row_iterator_next(self, iterator: GhosttyRenderStateRowIterator) -> c_bool:
+        """Move a row iterator to the next row.
+
+        Args:
+            iterator: The iterator.
+
+        Returns:
+            1 if it moved to a row, 0 at the end.
+        """
+        return self.lib._fn_ghostty_render_state_row_iterator_next(iterator)
+
+    def render_state_row_iterator_next_dirty(self, iterator: GhosttyRenderStateRowIterator, out_y: MutExternalPointer[UInt16]) -> c_bool:
+        """Move a row iterator to the next row that needs a redraw.
+
+        Args:
+            iterator: The iterator.
+            out_y: Receives the row's position in the iterator, written only when moving.
+
+        Returns:
+            1 if it moved to a row, 0 at the end.
+        """
+        return self.lib._fn_ghostty_render_state_row_iterator_next_dirty(iterator, out_y)
+
+    def render_state_row_get(self, iterator: GhosttyRenderStateRowIterator, data: GhosttyRenderStateRowData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read data for the current row.
+
+        Args:
+            iterator: The iterator, positioned on a row.
+            data: One of the `GHOSTTY_RENDER_STATE_ROW_DATA_*` constants.
+            out_ptr: Where to write the value.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_render_state_row_get(iterator, data, out_ptr)
+
+    def render_state_row_set(self, iterator: GhosttyRenderStateRowIterator, option: GhosttyRenderStateRowOption, value: Optional[ImmutExternalPointer[NoneType]]) -> GhosttyResult:
+        """Set an option on the current row.
+
+        Args:
+            iterator: The iterator, positioned on a row.
+            option: One of the `GHOSTTY_RENDER_STATE_ROW_OPT_*` constants.
+            value: Pointer to the value.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_render_state_row_set(iterator, option, value)
+
+    def render_state_row_cells_free(self, cells: GhosttyRenderStateRowCells):
+        """Free a row cells iterator.
+
+        Args:
+            cells: The cells iterator to free.
+        """
+        self.lib._fn_ghostty_render_state_row_cells_free(cells)
+
+    def render_state_row_cells_next(self, cells: GhosttyRenderStateRowCells) -> c_bool:
+        """Move a row cells iterator to the next cell.
+
+        Args:
+            cells: The cells iterator.
+
+        Returns:
+            1 if it moved to a cell, 0 at the end.
+        """
+        return self.lib._fn_ghostty_render_state_row_cells_next(cells)
+
+    def render_state_row_cells_select(self, cells: GhosttyRenderStateRowCells, x: UInt16) -> GhosttyResult:
+        """Move a row cells iterator to a column.
+
+        Args:
+            cells: The cells iterator.
+            x: The zero-based column.
+
+        Returns:
+            The result code. `GHOSTTY_INVALID_VALUE` if `x` is out of range.
+        """
+        return self.lib._fn_ghostty_render_state_row_cells_select(cells, x)
+
+    def render_state_row_cells_get(self, cells: GhosttyRenderStateRowCells, data: GhosttyRenderStateRowCellsData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read data for the current cell.
+
+        Args:
+            cells: The cells iterator, positioned on a cell.
+            data: One of the `GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_*` constants.
+            out_ptr: Where to write the value.
+
+        Returns:
+            The result code. `GHOSTTY_NO_VALUE` if the value is unset.
+        """
+        return self.lib._fn_ghostty_render_state_row_cells_get(cells, data, out_ptr)

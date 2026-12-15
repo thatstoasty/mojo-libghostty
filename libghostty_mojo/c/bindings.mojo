@@ -25,6 +25,7 @@ from libghostty_mojo.c.kitty_graphics import (
     GhosttyKittyGraphicsPlacementRenderInfo,
 )
 from libghostty_mojo.c.modes import GhosttyMode
+from libghostty_mojo.c.sys import GhosttySysLogFn, GhosttySysOption
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
     GhosttyMouseButton,
@@ -91,6 +92,7 @@ from libghostty_mojo.c.types import (
     GHOSTTY_REJECTED,
     GHOSTTY_SUCCESS,
     GHOSTTY_UNSUPPORTED,
+    GhosttyAllocator,
     GhosttyColorRgb,
     GhosttyKey,
     GhosttyKeyAction,
@@ -2370,3 +2372,47 @@ struct ghostty_vt(Movable):
             The result code of the first key that failed, or success.
         """
         return self.lib._fn_ghostty_render_state_image_get_multi(iterator, count, keys, values, out_written)
+
+    # --- System interface and allocation ---
+
+    def sys_set(self, option: GhosttySysOption, value: Optional[ImmutExternalPointer[NoneType]]) -> GhosttyResult:
+        """Set a process-global system hook. Not thread-safe: set hooks before other threads use the library.
+
+        Args:
+            option: One of the `GHOSTTY_SYS_OPT_*` constants.
+            value: The function pointer or userdata, or None to clear it.
+
+        Returns:
+            The result code: `GHOSTTY_UNSUPPORTED` if this library does not know `option`.
+        """
+        return self.lib._fn_ghostty_sys_set(option, value)
+
+    def sys_log_stderr(self) -> GhosttySysLogFn:
+        """Get the library's built-in log callback, which writes `[level](scope): message` to stderr.
+
+        Returns:
+            The callback, ready to pass to `GHOSTTY_SYS_OPT_LOG`.
+        """
+        return self.lib._fn_ghostty_sys_log_stderr
+
+    def alloc(self, allocator: Optional[GhosttyAllocator], length: c_size_t) -> Optional[MutExternalPointer[UInt8]]:
+        """Allocate bytes with a library allocator.
+
+        Args:
+            allocator: The allocator, or None for the default.
+            length: The number of bytes.
+
+        Returns:
+            The memory, or None if the allocation failed.
+        """
+        return self.lib._fn_ghostty_alloc(allocator, length)
+
+    def free(self, allocator: Optional[GhosttyAllocator], ptr: MutExternalPointer[UInt8], length: c_size_t):
+        """Free bytes allocated with `alloc` and the same allocator.
+
+        Args:
+            allocator: The allocator, or None for the default.
+            ptr: The memory.
+            length: Its length in bytes, as allocated.
+        """
+        self.lib._fn_ghostty_free(allocator, ptr, length)

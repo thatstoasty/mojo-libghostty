@@ -43,6 +43,7 @@ from libghostty_mojo.osc import (
     OscParser,
 )
 from libghostty_mojo.paste import encode_paste, is_paste_safe
+from libghostty_mojo.png import DecodedImage, decode_png, png_size
 from libghostty_mojo.render import ImageIterator, ImagePlacement, RenderState, RowCells, RowIterator
 from libghostty_mojo.screen import Cell, GridRef, Point, Row, TrackedGridRef
 from libghostty_mojo.search import Search
@@ -59,5 +60,17 @@ from libghostty_mojo.selection import (
     select_word_between,
 )
 from libghostty_mojo.sgr import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
+from libghostty_mojo.sys import (
+    LogHandler,
+    LogLevel,
+    SecureRandom,
+    disable_logging,
+    disable_png_decoding,
+    enable_png_decoding,
+    log_to_stderr,
+    reset_secure_random,
+    set_log_handler,
+    set_secure_random,
+)
 from libghostty_mojo.terminal import Formatter, Terminal
 from libghostty_mojo.unicode import GraphemeCluster, codepoint_width, first_grapheme, text_width

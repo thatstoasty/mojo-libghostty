@@ -25,6 +25,7 @@ from libghostty_mojo.c.kitty_graphics import (
     GhosttyKittyGraphicsPlacementRenderInfo,
 )
 from libghostty_mojo.c.modes import GhosttyMode
+from libghostty_mojo.c.sys import GhosttySysLogFn, GhosttySysOption
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
     GhosttyMouseButton,
@@ -574,6 +575,12 @@ comptime ghostty_render_state_image_get = def(GhosttyRenderStateImageIterator, G
 """Raw `ghostty_render_state_image_get`."""
 comptime ghostty_render_state_image_get_multi = def(GhosttyRenderStateImageIterator, c_size_t, ImmutExternalPointer[GhosttyRenderStateImageData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
 """Raw `ghostty_render_state_image_get_multi`."""
+comptime ghostty_sys_set = def(GhosttySysOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_sys_set`."""
+comptime ghostty_alloc = def(Optional[GhosttyAllocator], c_size_t) abi("C") thin -> Optional[MutExternalPointer[UInt8]]
+"""Raw `ghostty_alloc`."""
+comptime ghostty_free = def(Optional[GhosttyAllocator], MutExternalPointer[UInt8], c_size_t) abi("C") thin -> None
+"""Raw `ghostty_free`."""
 
 
 struct _ghostty_vt(Movable):
@@ -763,6 +770,10 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_render_state_image_iterator_next: ghostty_render_state_image_iterator_next
     var _fn_ghostty_render_state_image_get: ghostty_render_state_image_get
     var _fn_ghostty_render_state_image_get_multi: ghostty_render_state_image_get_multi
+    var _fn_ghostty_sys_set: ghostty_sys_set
+    var _fn_ghostty_alloc: ghostty_alloc
+    var _fn_ghostty_free: ghostty_free
+    var _fn_ghostty_sys_log_stderr: GhosttySysLogFn
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -951,3 +962,7 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_render_state_image_iterator_next = _load_symbol[ghostty_render_state_image_iterator_next](self.lib, "ghostty_render_state_image_iterator_next")
         self._fn_ghostty_render_state_image_get = _load_symbol[ghostty_render_state_image_get](self.lib, "ghostty_render_state_image_get")
         self._fn_ghostty_render_state_image_get_multi = _load_symbol[ghostty_render_state_image_get_multi](self.lib, "ghostty_render_state_image_get_multi")
+        self._fn_ghostty_sys_set = _load_symbol[ghostty_sys_set](self.lib, "ghostty_sys_set")
+        self._fn_ghostty_alloc = _load_symbol[ghostty_alloc](self.lib, "ghostty_alloc")
+        self._fn_ghostty_free = _load_symbol[ghostty_free](self.lib, "ghostty_free")
+        self._fn_ghostty_sys_log_stderr = _load_symbol[GhosttySysLogFn](self.lib, "ghostty_sys_log_stderr")

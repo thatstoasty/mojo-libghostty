@@ -1,7 +1,14 @@
 from std.ffi import c_size_t
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import KittyGraphics, Point, RenderState, Terminal
+from libghostty_mojo import (
+    KittyGraphics,
+    Point,
+    RenderState,
+    Terminal,
+    disable_png_decoding,
+    enable_png_decoding,
+)
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.kitty_graphics import (
@@ -73,11 +80,19 @@ def test_rgb_image() raises -> None:
 
 
 def test_png_needs_a_decoder() raises -> None:
-    # PNG support needs a decoder installed through the `ghostty_sys_*` API,
-    # which these bindings do not cover yet, so PNG images are rejected.
     var term = new_terminal()
+    disable_png_decoding()
+    term.write(kitty("a=t,f=100,i=1,q=2", PNG_2X1))
+    assert_false(KittyGraphics(term).image(1))
+
+    enable_png_decoding()
     term.write(kitty("a=t,f=100,i=2,q=2", PNG_2X1))
-    assert_false(KittyGraphics(term).image(2))
+    disable_png_decoding()
+    var image = KittyGraphics(term).image(2).value()
+    assert_equal(image.width(), 2)
+    assert_equal(image.height(), 1)
+    assert_equal(image.format(), GHOSTTY_KITTY_IMAGE_FORMAT_RGBA)
+    assert_equal(image.pixels().value(), [1, 2, 3, 255, 4, 5, 6, 128])
 
 
 def test_zlib_payload_is_inflated() raises -> None:

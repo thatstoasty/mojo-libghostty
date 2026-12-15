@@ -3,8 +3,8 @@
 Programs send images with the
 [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
 The terminal inflates zlib payloads and keeps the images in a per-screen
-storage. PNG images need a decoder installed through `ghostty_sys_set`, which
-these bindings do not cover yet; without one, PNG images are rejected. `KittyGraphics` reads that storage: each image's size,
+storage. PNG images need a decoder: call `enable_png_decoding` once at
+startup, or the library rejects them. `KittyGraphics` reads that storage: each image's size,
 format and pixels, and each placement. To draw images, use
 `RenderState.image_placements`, which positions every image on screen; this
 module is where you get the pixels for each image ID it reports.

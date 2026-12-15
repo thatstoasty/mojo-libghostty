@@ -4,6 +4,8 @@ from libghostty_mojo._ptr import _Out
 from std.ffi import c_char, c_int, c_size_t
 
 from libghostty_mojo.c.raw_bindings import _ghostty_vt, c_bool
+from libghostty_mojo.c.build_info import GhosttyBuildInfo
+from libghostty_mojo.c.color import GhosttyColorPaletteMask, GhosttyColorX11Entry
 from libghostty_mojo.c.effects import (
     GhosttyColorScheme,
     GhosttyFocusEvent,
@@ -77,6 +79,7 @@ from libghostty_mojo.c.types import (
     GHOSTTY_REJECTED,
     GHOSTTY_SUCCESS,
     GHOSTTY_UNSUPPORTED,
+    GhosttyColorRgb,
     GhosttyKey,
     GhosttyKeyAction,
     GhosttyKeyEncoder,
@@ -1900,3 +1903,160 @@ struct ghostty_vt(Movable):
             The result code.
         """
         return self.lib._fn_ghostty_terminal_paste(terminal, paste, out_pasted)
+
+    # --- Colors, Unicode widths and build info ---
+
+    def color_parse_x11(self, name: ImmutExternalPointer[c_char], name_len: c_size_t, out_color: MutExternalPointer[GhosttyColorRgb]) -> GhosttyResult:
+        """Look up an X11 color name, ignoring case and surrounding blanks.
+
+        Args:
+            name: The name bytes.
+            name_len: The length of `name` in bytes.
+            out_color: Receives the color.
+
+        Returns:
+            The result code: `GHOSTTY_INVALID_VALUE` if no color has that name.
+        """
+        return self.lib._fn_ghostty_color_parse_x11(name, name_len, out_color)
+
+    def color_parse(self, value: ImmutExternalPointer[c_char], value_len: c_size_t, out_color: MutExternalPointer[GhosttyColorRgb]) -> GhosttyResult:
+        """Parse a color: an X11 name, hex in 3, 6, 9 or 12 digits, or `rgb:`/`rgbi:` syntax.
+
+        Args:
+            value: The color bytes.
+            value_len: The length of `value` in bytes.
+            out_color: Receives the color.
+
+        Returns:
+            The result code: `GHOSTTY_INVALID_VALUE` if parsing failed.
+        """
+        return self.lib._fn_ghostty_color_parse(value, value_len, out_color)
+
+    def color_parse_palette_entry(self, value: ImmutExternalPointer[c_char], value_len: c_size_t, out_index: MutExternalPointer[UInt8], out_color: MutExternalPointer[GhosttyColorRgb]) -> GhosttyResult:
+        """Parse a Ghostty `palette` config entry, `N=COLOR`.
+
+        Args:
+            value: The entry bytes.
+            value_len: The length of `value` in bytes.
+            out_index: Receives the palette index.
+            out_color: Receives the color.
+
+        Returns:
+            The result code: `GHOSTTY_INVALID_VALUE` if parsing failed.
+        """
+        return self.lib._fn_ghostty_color_parse_palette_entry(value, value_len, out_index, out_color)
+
+    def color_palette_default(self, out_palette: MutExternalPointer[GhosttyColorRgb]):
+        """Write Ghostty's default 256-color palette.
+
+        Args:
+            out_palette: Receives exactly 256 colors.
+        """
+        self.lib._fn_ghostty_color_palette_default(out_palette)
+
+    def color_palette_generate(self, base: Optional[ImmutExternalPointer[GhosttyColorRgb]], skip: Optional[ImmutExternalPointer[GhosttyColorPaletteMask]], background: ImmutExternalPointer[GhosttyColorRgb], foreground: ImmutExternalPointer[GhosttyColorRgb], harmonious: Bool, out_palette: MutExternalPointer[GhosttyColorRgb]):
+        """Generate a 256-color palette: the cube and gray ramp from a base palette and the terminal colors.
+
+        Args:
+            base: 256 base colors, or None for Ghostty's default palette.
+            skip: Indices to keep from `base`, or None for none beyond 0-15.
+            background: The terminal background.
+            foreground: The terminal foreground.
+            harmonious: For light themes, keep the background-to-foreground direction.
+            out_palette: Receives exactly 256 colors. May be `base`.
+        """
+        self.lib._fn_ghostty_color_palette_generate(base, skip, background, foreground, c_bool(1 if harmonious else 0), out_palette)
+
+    def color_luminance(self, color: ImmutExternalPointer[GhosttyColorRgb]) -> Float64:
+        """Calculate W3C relative luminance.
+
+        Args:
+            color: The color.
+
+        Returns:
+            0.0 for black to 1.0 for white.
+        """
+        return self.lib._fn_ghostty_color_luminance(color)
+
+    def color_perceived_luminance(self, color: ImmutExternalPointer[GhosttyColorRgb]) -> Float64:
+        """Calculate perceived luminance; Ghostty treats a background above 0.5 as light.
+
+        Args:
+            color: The color.
+
+        Returns:
+            0.0 for black to 1.0 for white.
+        """
+        return self.lib._fn_ghostty_color_perceived_luminance(color)
+
+    def color_contrast(self, a: ImmutExternalPointer[GhosttyColorRgb], b: ImmutExternalPointer[GhosttyColorRgb]) -> Float64:
+        """Calculate the WCAG contrast ratio of two colors.
+
+        Args:
+            a: The first color.
+            b: The second color.
+
+        Returns:
+            1.0 for identical colors to 21.0 for black and white.
+        """
+        return self.lib._fn_ghostty_color_contrast(a, b)
+
+    def color_x11_names(self) -> ImmutExternalPointer[GhosttyColorX11Entry]:
+        """Get the X11 color name table, ended by an entry whose name is NULL.
+
+        Returns:
+            The first entry, in static memory.
+        """
+        return self.lib._fn_ghostty_color_x11_names()
+
+    def color_x11_name_count(self) -> c_size_t:
+        """Count the X11 color name table's entries.
+
+        Returns:
+            The number of entries, not counting the terminator.
+        """
+        return self.lib._fn_ghostty_color_x11_name_count()
+
+    def unicode_codepoint_width(self, codepoint: UInt32) -> UInt8:
+        """Measure one codepoint the way the terminal does.
+
+        Args:
+            codepoint: The codepoint.
+
+        Returns:
+            Its width in cells: 0, 1 or 2.
+        """
+        return self.lib._fn_ghostty_unicode_codepoint_width(codepoint)
+
+    def unicode_grapheme_width(self, codepoints: ImmutExternalPointer[UInt32], count: c_size_t, out_width: MutExternalPointer[UInt8]) -> c_size_t:
+        """Find and measure the first grapheme cluster, as the terminal does with mode 2027 on.
+
+        Args:
+            codepoints: The codepoints.
+            count: The number of codepoints.
+            out_width: Receives the cluster's width in cells: 0, 1 or 2.
+
+        Returns:
+            The number of codepoints in the cluster; 0 only when `count` is 0.
+        """
+        return self.lib._fn_ghostty_unicode_grapheme_width(codepoints, count, out_width)
+
+    def build_info(self, data: GhosttyBuildInfo, out_value: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read one fact about how the library was built.
+
+        Args:
+            data: One of the `GHOSTTY_BUILD_INFO_*` constants.
+            out_value: Receives the value; its type depends on `data`.
+
+        Returns:
+            The result code: `GHOSTTY_UNSUPPORTED` if this library does not know `data`.
+        """
+        return self.lib._fn_ghostty_build_info(data, out_value)
+
+    def version(self) -> ImmutExternalPointer[c_char]:
+        """Get the loaded library's version string.
+
+        Returns:
+            A NUL-terminated string the library owns.
+        """
+        return self.lib._fn_ghostty_version()

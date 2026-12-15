@@ -50,6 +50,10 @@ struct _Out[T: Copyable & Deinitable](Movable):
     untracked pointer instead of reading what C wrote. Reading the result
     back from heap memory that C received a pointer to avoids that.
 
+    Keep the slot alive until C is done with it: Mojo frees a value after
+    its last use, which for a slot C only reads is the `ptr()` call itself.
+    Read it back with `value()` after the call, or end with `_ = slot^`.
+
     Parameters:
         T: The C type of the value.
     """

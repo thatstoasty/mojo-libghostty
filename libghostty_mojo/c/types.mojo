@@ -130,7 +130,7 @@ struct GhosttyString(TrivialRegisterPassable):
 
 
 @fieldwise_init
-struct GhosttyColorRgb(Copyable, Equatable, Movable, Writable):
+struct GhosttyColorRgb(Equatable, ImplicitlyCopyable, Movable, Writable):
     """A 24-bit color. Mirrors the C `GhosttyColorRgb` struct.
 
     The C API also exposes `ghostty_color_rgb_get` for reading one of these;

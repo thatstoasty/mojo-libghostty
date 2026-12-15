@@ -4,6 +4,8 @@ from std import os
 from std.ffi import OwnedDLHandle, RTLD, c_char, c_int, c_size_t
 from std.sys import CompilationTarget, get_defined_string
 
+from libghostty_mojo.c.build_info import GhosttyBuildInfo
+from libghostty_mojo.c.color import GhosttyColorPaletteMask, GhosttyColorX11Entry
 from libghostty_mojo.c.effects import (
     GhosttyColorScheme,
     GhosttyFocusEvent,
@@ -69,6 +71,7 @@ from libghostty_mojo.c.terminal import (
 )
 from libghostty_mojo.c.types import (
     GhosttyAllocator,
+    GhosttyColorRgb,
     GhosttyKey,
     GhosttyKeyAction,
     GhosttyKeyEncoder,
@@ -487,6 +490,34 @@ comptime ghostty_key_encoder_set_from_terminal = def(GhosttyKeyEncoder, GhosttyT
 """Raw `ghostty_key_encoder_set_from_terminal`."""
 comptime ghostty_terminal_paste = def(GhosttyTerminal, ImmutExternalPointer[GhosttyPaste], MutExternalPointer[c_bool]) abi("C") thin -> GhosttyResult
 """Raw `ghostty_terminal_paste`."""
+comptime ghostty_color_parse_x11 = def(ImmutExternalPointer[c_char], c_size_t, MutExternalPointer[GhosttyColorRgb]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_color_parse_x11`."""
+comptime ghostty_color_parse = def(ImmutExternalPointer[c_char], c_size_t, MutExternalPointer[GhosttyColorRgb]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_color_parse`."""
+comptime ghostty_color_parse_palette_entry = def(ImmutExternalPointer[c_char], c_size_t, MutExternalPointer[UInt8], MutExternalPointer[GhosttyColorRgb]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_color_parse_palette_entry`."""
+comptime ghostty_color_palette_default = def(MutExternalPointer[GhosttyColorRgb]) abi("C") thin -> None
+"""Raw `ghostty_color_palette_default`."""
+comptime ghostty_color_palette_generate = def(Optional[ImmutExternalPointer[GhosttyColorRgb]], Optional[ImmutExternalPointer[GhosttyColorPaletteMask]], ImmutExternalPointer[GhosttyColorRgb], ImmutExternalPointer[GhosttyColorRgb], c_bool, MutExternalPointer[GhosttyColorRgb]) abi("C") thin -> None
+"""Raw `ghostty_color_palette_generate`."""
+comptime ghostty_color_luminance = def(ImmutExternalPointer[GhosttyColorRgb]) abi("C") thin -> Float64
+"""Raw `ghostty_color_luminance`."""
+comptime ghostty_color_perceived_luminance = def(ImmutExternalPointer[GhosttyColorRgb]) abi("C") thin -> Float64
+"""Raw `ghostty_color_perceived_luminance`."""
+comptime ghostty_color_contrast = def(ImmutExternalPointer[GhosttyColorRgb], ImmutExternalPointer[GhosttyColorRgb]) abi("C") thin -> Float64
+"""Raw `ghostty_color_contrast`."""
+comptime ghostty_color_x11_names = def() abi("C") thin -> ImmutExternalPointer[GhosttyColorX11Entry]
+"""Raw `ghostty_color_x11_names`."""
+comptime ghostty_color_x11_name_count = def() abi("C") thin -> c_size_t
+"""Raw `ghostty_color_x11_name_count`."""
+comptime ghostty_unicode_codepoint_width = def(UInt32) abi("C") thin -> UInt8
+"""Raw `ghostty_unicode_codepoint_width`."""
+comptime ghostty_unicode_grapheme_width = def(ImmutExternalPointer[UInt32], c_size_t, MutExternalPointer[UInt8]) abi("C") thin -> c_size_t
+"""Raw `ghostty_unicode_grapheme_width`."""
+comptime ghostty_build_info = def(GhosttyBuildInfo, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_build_info`."""
+comptime ghostty_version = def() abi("C") thin -> ImmutExternalPointer[c_char]
+"""Raw `ghostty_version`."""
 
 
 struct _ghostty_vt(Movable):
@@ -640,6 +671,20 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_color_scheme_report_encode: ghostty_color_scheme_report_encode
     var _fn_ghostty_key_encoder_set_from_terminal: ghostty_key_encoder_set_from_terminal
     var _fn_ghostty_terminal_paste: ghostty_terminal_paste
+    var _fn_ghostty_color_parse_x11: ghostty_color_parse_x11
+    var _fn_ghostty_color_parse: ghostty_color_parse
+    var _fn_ghostty_color_parse_palette_entry: ghostty_color_parse_palette_entry
+    var _fn_ghostty_color_palette_default: ghostty_color_palette_default
+    var _fn_ghostty_color_palette_generate: ghostty_color_palette_generate
+    var _fn_ghostty_color_luminance: ghostty_color_luminance
+    var _fn_ghostty_color_perceived_luminance: ghostty_color_perceived_luminance
+    var _fn_ghostty_color_contrast: ghostty_color_contrast
+    var _fn_ghostty_color_x11_names: ghostty_color_x11_names
+    var _fn_ghostty_color_x11_name_count: ghostty_color_x11_name_count
+    var _fn_ghostty_unicode_codepoint_width: ghostty_unicode_codepoint_width
+    var _fn_ghostty_unicode_grapheme_width: ghostty_unicode_grapheme_width
+    var _fn_ghostty_build_info: ghostty_build_info
+    var _fn_ghostty_version: ghostty_version
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -792,3 +837,17 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_color_scheme_report_encode = _load_symbol[ghostty_color_scheme_report_encode](self.lib, "ghostty_color_scheme_report_encode")
         self._fn_ghostty_key_encoder_set_from_terminal = _load_symbol[ghostty_key_encoder_set_from_terminal](self.lib, "ghostty_key_encoder_set_from_terminal")
         self._fn_ghostty_terminal_paste = _load_symbol[ghostty_terminal_paste](self.lib, "ghostty_terminal_paste")
+        self._fn_ghostty_color_parse_x11 = _load_symbol[ghostty_color_parse_x11](self.lib, "ghostty_color_parse_x11")
+        self._fn_ghostty_color_parse = _load_symbol[ghostty_color_parse](self.lib, "ghostty_color_parse")
+        self._fn_ghostty_color_parse_palette_entry = _load_symbol[ghostty_color_parse_palette_entry](self.lib, "ghostty_color_parse_palette_entry")
+        self._fn_ghostty_color_palette_default = _load_symbol[ghostty_color_palette_default](self.lib, "ghostty_color_palette_default")
+        self._fn_ghostty_color_palette_generate = _load_symbol[ghostty_color_palette_generate](self.lib, "ghostty_color_palette_generate")
+        self._fn_ghostty_color_luminance = _load_symbol[ghostty_color_luminance](self.lib, "ghostty_color_luminance")
+        self._fn_ghostty_color_perceived_luminance = _load_symbol[ghostty_color_perceived_luminance](self.lib, "ghostty_color_perceived_luminance")
+        self._fn_ghostty_color_contrast = _load_symbol[ghostty_color_contrast](self.lib, "ghostty_color_contrast")
+        self._fn_ghostty_color_x11_names = _load_symbol[ghostty_color_x11_names](self.lib, "ghostty_color_x11_names")
+        self._fn_ghostty_color_x11_name_count = _load_symbol[ghostty_color_x11_name_count](self.lib, "ghostty_color_x11_name_count")
+        self._fn_ghostty_unicode_codepoint_width = _load_symbol[ghostty_unicode_codepoint_width](self.lib, "ghostty_unicode_codepoint_width")
+        self._fn_ghostty_unicode_grapheme_width = _load_symbol[ghostty_unicode_grapheme_width](self.lib, "ghostty_unicode_grapheme_width")
+        self._fn_ghostty_build_info = _load_symbol[ghostty_build_info](self.lib, "ghostty_build_info")
+        self._fn_ghostty_version = _load_symbol[ghostty_version](self.lib, "ghostty_version")

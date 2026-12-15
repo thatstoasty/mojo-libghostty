@@ -6,6 +6,7 @@ from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.keys import GHOSTTY_KEY_UNIDENTIFIED
+from libghostty_mojo.terminal import Terminal
 from libghostty_mojo.c.types import (
     GHOSTTY_KEY_ACTION_PRESS,
     GHOSTTY_KEY_ENCODER_OPT_ALT_ESC_PREFIX,
@@ -373,6 +374,25 @@ struct KeyEncoder(Movable):
             Error: If the library rejected the value.
         """
         self._set_bool(GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT, value)
+
+    def set_from_terminal(mut self, terminal: Terminal) raises:
+        """Set the encoder's options from the modes a program enabled in a terminal.
+
+        This covers cursor and keypad application modes, the Kitty keyboard
+        flags, modifyOtherKeys and the other mode-driven options. It resets the
+        macOS option-as-alt and win32-input options, so set those again
+        afterwards if you use them. It is fine to call this before every event.
+
+        Args:
+            terminal: The terminal to read.
+
+        Raises:
+            Error: If the library rejected the call.
+        """
+        _check(
+            ghostty_ffi()[].key_encoder_set_from_terminal(self._ptr, terminal._ptr),
+            "ghostty_key_encoder_set_from_terminal",
+        )
 
     def encode(self, event: KeyEvent) raises -> String:
         """Encode a key event into the bytes a terminal would send.

@@ -4,6 +4,15 @@ from std import os
 from std.ffi import OwnedDLHandle, RTLD, c_char, c_int, c_size_t
 from std.sys import CompilationTarget, get_defined_string
 
+from libghostty_mojo.c.effects import (
+    GhosttyColorScheme,
+    GhosttyFocusEvent,
+    GhosttyModeReportState,
+    GhosttyPaste,
+    GhosttySizeReportSize,
+    GhosttySizeReportStyle,
+)
+from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
     GhosttyMouseButton,
@@ -464,6 +473,20 @@ comptime ghostty_search_set = def(GhosttySearch, GhosttySearchOption, Optional[I
 """Raw `ghostty_search_set`."""
 comptime ghostty_search_get = def(GhosttySearch, GhosttySearchData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
 """Raw `ghostty_search_get`."""
+comptime ghostty_focus_encode = def(GhosttyFocusEvent, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_focus_encode`."""
+comptime ghostty_paste_encode = def(MutExternalPointer[c_char], c_size_t, c_bool, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_paste_encode`."""
+comptime ghostty_size_report_encode = def(GhosttySizeReportStyle, ImmutExternalPointer[GhosttySizeReportSize], MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_size_report_encode`."""
+comptime ghostty_mode_report_encode = def(GhosttyMode, GhosttyModeReportState, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_mode_report_encode`."""
+comptime ghostty_color_scheme_report_encode = def(GhosttyColorScheme, MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_color_scheme_report_encode`."""
+comptime ghostty_key_encoder_set_from_terminal = def(GhosttyKeyEncoder, GhosttyTerminal) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_key_encoder_set_from_terminal`."""
+comptime ghostty_terminal_paste = def(GhosttyTerminal, ImmutExternalPointer[GhosttyPaste], MutExternalPointer[c_bool]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_paste`."""
 
 
 struct _ghostty_vt(Movable):
@@ -610,6 +633,13 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_search_select_prev: ghostty_search_select_prev
     var _fn_ghostty_search_set: ghostty_search_set
     var _fn_ghostty_search_get: ghostty_search_get
+    var _fn_ghostty_focus_encode: ghostty_focus_encode
+    var _fn_ghostty_paste_encode: ghostty_paste_encode
+    var _fn_ghostty_size_report_encode: ghostty_size_report_encode
+    var _fn_ghostty_mode_report_encode: ghostty_mode_report_encode
+    var _fn_ghostty_color_scheme_report_encode: ghostty_color_scheme_report_encode
+    var _fn_ghostty_key_encoder_set_from_terminal: ghostty_key_encoder_set_from_terminal
+    var _fn_ghostty_terminal_paste: ghostty_terminal_paste
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -755,3 +785,10 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_search_select_prev = _load_symbol[ghostty_search_select_prev](self.lib, "ghostty_search_select_prev")
         self._fn_ghostty_search_set = _load_symbol[ghostty_search_set](self.lib, "ghostty_search_set")
         self._fn_ghostty_search_get = _load_symbol[ghostty_search_get](self.lib, "ghostty_search_get")
+        self._fn_ghostty_focus_encode = _load_symbol[ghostty_focus_encode](self.lib, "ghostty_focus_encode")
+        self._fn_ghostty_paste_encode = _load_symbol[ghostty_paste_encode](self.lib, "ghostty_paste_encode")
+        self._fn_ghostty_size_report_encode = _load_symbol[ghostty_size_report_encode](self.lib, "ghostty_size_report_encode")
+        self._fn_ghostty_mode_report_encode = _load_symbol[ghostty_mode_report_encode](self.lib, "ghostty_mode_report_encode")
+        self._fn_ghostty_color_scheme_report_encode = _load_symbol[ghostty_color_scheme_report_encode](self.lib, "ghostty_color_scheme_report_encode")
+        self._fn_ghostty_key_encoder_set_from_terminal = _load_symbol[ghostty_key_encoder_set_from_terminal](self.lib, "ghostty_key_encoder_set_from_terminal")
+        self._fn_ghostty_terminal_paste = _load_symbol[ghostty_terminal_paste](self.lib, "ghostty_terminal_paste")

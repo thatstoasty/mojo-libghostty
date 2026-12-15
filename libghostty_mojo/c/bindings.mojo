@@ -4,6 +4,15 @@ from libghostty_mojo._ptr import _Out
 from std.ffi import c_char, c_int, c_size_t
 
 from libghostty_mojo.c.raw_bindings import _ghostty_vt, c_bool
+from libghostty_mojo.c.effects import (
+    GhosttyColorScheme,
+    GhosttyFocusEvent,
+    GhosttyModeReportState,
+    GhosttyPaste,
+    GhosttySizeReportSize,
+    GhosttySizeReportStyle,
+)
+from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
     GhosttyMouseButton,
@@ -1790,3 +1799,104 @@ struct ghostty_vt(Movable):
             The result code.
         """
         return self.lib._fn_ghostty_search_get(search, data, value)
+
+    # --- Encoders, key encoder setup and paste ---
+
+    def focus_encode(self, event: GhosttyFocusEvent, buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Encode a focus in/out report (`CSI I` / `CSI O`).
+
+        Args:
+            event: `GHOSTTY_FOCUS_GAINED` or `GHOSTTY_FOCUS_LOST`.
+            buf: The buffer to write into.
+            buf_len: The size of `buf` in bytes.
+            out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_focus_encode(event, buf, buf_len, out_written)
+
+    def paste_encode(self, data: MutExternalPointer[c_char], data_len: c_size_t, bracketed: Bool, buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Encode pasted text for the pty, stripping unsafe control bytes.
+
+        Args:
+            data: The text. Modified in place: unsafe bytes become spaces.
+            data_len: The length of `data` in bytes.
+            bracketed: Wrap the text in bracketed-paste markers; otherwise newlines become carriage returns.
+            buf: The buffer to write into.
+            buf_len: The size of `buf` in bytes.
+            out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_paste_encode(data, data_len, c_bool(1 if bracketed else 0), buf, buf_len, out_written)
+
+    def size_report_encode(self, style: GhosttySizeReportStyle, size: ImmutExternalPointer[GhosttySizeReportSize], buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Encode a terminal size report (mode 2048 or XTWINOPS).
+
+        Args:
+            style: One of the `GHOSTTY_SIZE_REPORT_*` constants.
+            size: The geometry to report.
+            buf: The buffer to write into.
+            buf_len: The size of `buf` in bytes.
+            out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_size_report_encode(style, size, buf, buf_len, out_written)
+
+    def mode_report_encode(self, mode: GhosttyMode, state: GhosttyModeReportState, buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Encode a DECRPM mode report.
+
+        Args:
+            mode: The mode reported on.
+            state: One of the `GHOSTTY_MODE_REPORT_*` constants.
+            buf: The buffer to write into.
+            buf_len: The size of `buf` in bytes.
+            out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_mode_report_encode(mode, state, buf, buf_len, out_written)
+
+    def color_scheme_report_encode(self, scheme: GhosttyColorScheme, buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]) -> GhosttyResult:
+        """Encode a color scheme report (the answer to `CSI ? 996 n`).
+
+        Args:
+            scheme: `GHOSTTY_COLOR_SCHEME_LIGHT` or `GHOSTTY_COLOR_SCHEME_DARK`.
+            buf: The buffer to write into.
+            buf_len: The size of `buf` in bytes.
+            out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_color_scheme_report_encode(scheme, buf, buf_len, out_written)
+
+    def key_encoder_set_from_terminal(self, encoder: GhosttyKeyEncoder, terminal: GhosttyTerminal) -> GhosttyResult:
+        """Set a key encoder's options from a terminal's current modes and Kitty keyboard flags.
+
+        Args:
+            encoder: The encoder.
+            terminal: The terminal.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_key_encoder_set_from_terminal(encoder, terminal)
+
+    def terminal_paste(self, terminal: GhosttyTerminal, paste: ImmutExternalPointer[GhosttyPaste], out_pasted: MutExternalPointer[c_bool]) -> GhosttyResult:
+        """Paste into a terminal per its current modes; output goes to the write_pty callback.
+
+        Args:
+            terminal: The terminal.
+            paste: The paste request.
+            out_pasted: Receives nonzero if anything was written.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_terminal_paste(terminal, paste, out_pasted)

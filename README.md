@@ -13,26 +13,31 @@ The bindings target `libghostty-vt` 1.1.0, which is released separately from the
 Ghostty app under its own `vt-X.Y.Z` tags. Since 1.0 the library is a full
 terminal (screen, render state, selection, search, Kitty graphics, …); these
 bindings cover the parser/encoder subset plus the terminal, its formatter, the
-render state, mouse encoding, cell access, selection and search:
+render state, mouse encoding, cell access, selection, search, the terminal's
+callbacks (effects) and the standalone report encoders:
 
 | Module | What it does |
 | --- | --- |
 | `libghostty_mojo.osc` | Incremental OSC sequence parsing (window title, icon, hyperlinks, ConEmu, …) |
 | `libghostty_mojo.sgr` | SGR attribute parsing (bold, italic, underline styles, 8/256/24-bit color) |
-| `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol |
-| `libghostty_mojo.paste` | Bracketed-paste safety checks |
-| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport) and `Formatter` (plain text, VT or HTML snapshots) |
+| `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol; `KeyEncoder.set_from_terminal` copies a terminal's key modes into the encoder |
+| `libghostty_mojo.paste` | Paste safety checks and `encode_paste` (bracketed or plain, with unsafe bytes stripped) |
+| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program) and `Formatter` (plain text, VT or HTML snapshots) |
 | `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors) |
 | `libghostty_mojo.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
 | `libghostty_mojo.screen` | `Point` (active, viewport, screen and history coordinates), `GridRef` (one cell: text, grapheme codepoints, style, hyperlink, position), `TrackedGridRef` (follows its cell as the terminal scrolls and reflows), and `Cell`/`Row` values (width, content, semantic prompt marks, wrap flags) |
 | `libghostty_mojo.selection` | `Selection` (ranges and blocks: order, contains, adjust, copy out as text, make active) and `select_word`/`_line`/`_all`/`_output`/`_word_between`, plus `SelectionGesture` and `SelectionGestureEvent` for click counting, drag and autoscroll |
 | `libghostty_mojo.search` | `Search`: case-insensitive search of the screen and scrollback, with match lists, viewport matches and next/previous selection |
+| `libghostty_mojo.effects` | `TerminalEffects`: the trait whose methods the terminal calls when the program writes back to its pty, rings the bell, sets the title or working directory, queries size, colors, version or device attributes, holds rendering, asks to resize the window, posts notifications, progress or prompt marks, sends unknown sequences, or uses the clipboard |
+| `libghostty_mojo.encode` | `encode_focus`, `encode_size_report`, `encode_mode_report` and `encode_color_scheme_report`: reports an app sends to the program on its own |
 
-Not bound yet: the terminal's callback options (`WRITE_PTY`, bell, clipboard,
-…), `ghostty_terminal_vt_write_until`, the writer-callback and allocating
-variants (`ghostty_formatter_format`, `_format_alloc`), the render state's image
-iterator and bulk `CELLS_RAW` row view, the `*_get_multi` batch getters, and the
-snapshot and Kitty graphics APIs. Some accessors are also left out on purpose:
+Not bound yet: Kitty graphics and the render state's image iterator, snapshots
+(encode/decode), `ghostty_terminal_vt_write_until` and the continuation API,
+color parsing and palettes (`color.h`), Unicode width helpers, version/build
+info, the writer-callback and allocating formatter variants
+(`ghostty_formatter_format`, `_format_alloc`), the bulk `CELLS_RAW` row view,
+the `*_get_multi` batch getters, the win32 key event fields, `ghostty_osc_set`
+and the `ghostty_sys_*` logging hooks. Some accessors are also left out on purpose:
 `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
@@ -66,6 +71,16 @@ origin:
   store can be dropped. That includes a field of a register-passable `self`:
   copy it to a local first, as `GridRef` does.
 
+Terminal effects are passed into each call (`term.write(data, effects)`)
+rather than stored on the terminal: this nightly has no way to build a value of
+an arbitrary type in raw heap memory, so the terminal cannot own a handler.
+During the call the C userdata points at a stack context, and the callbacks
+are registered once per effects type and removed by any call without effects.
+Clipboard reads are opt-in (`comptime READS_CLIPBOARD = True`), because
+registering that callback also turns on Kitty paste events. Replies C reads
+back from a callback, such as the clipboard read reply, go in `_Out` heap slots
+too: with a stack local the reply arrived empty.
+
 Avoid passing `None` for an `Optional[Pointer]` output buffer too; the buffer
 helpers start with a real buffer and grow it on `GHOSTTY_OUT_OF_SPACE` instead
 of doing a NULL size query.
@@ -73,7 +88,7 @@ of doing a NULL size query.
 ## Usage
 
 ```mojo
-from libghostty_mojo import GridRef, KeyEncoder, KeyEvent, OscParser, Point, Search, SgrParser, Terminal, is_paste_safe, select_word, OSC_TERMINATOR_BEL
+from libghostty_mojo import GridRef, KeyEncoder, KeyEvent, OscParser, Point, Search, SgrParser, Terminal, TerminalEffects, is_paste_safe, select_word, OSC_TERMINATOR_BEL
 from libghostty_mojo.c.keys import GHOSTTY_KEY_ARROW_UP
 from libghostty_mojo.c.types import GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
 
@@ -113,6 +128,21 @@ def main() raises:
     search.set_needle("WORLD")
     search.run()
     print(search.total_matches())                       # 1
+
+    # Answer the program's queries through effects.
+    var effects = Replies()
+    term.write("\x1b[6n", effects)                      # Cursor position query.
+    print(repr(String(from_utf8_lossy=effects.out)))   # '\x1b[2;6R'
+
+
+struct Replies(TerminalEffects):
+    var out: List[UInt8]
+
+    def __init__(out self):
+        self.out = []
+
+    def write_pty(mut self, data: Span[UInt8, _]):
+        self.out.extend(data)                          # Send to the program's pty.
 ```
 
 See `examples/` for more.
@@ -131,12 +161,13 @@ libghostty_mojo/
   c/screen.mojo        cell, row, point, grid ref and style types and constants (generated from screen.h, point.h, style.h)
   c/selection.mojo     selection, option and gesture types and constants (generated from selection.h)
   c/search.mojo        search constants (generated from search.h)
+  c/effects.mojo       callback types, effect and encoder structs, and constants (enums generated from terminal.h and the encoder headers)
   c/raw_bindings.mojo  dlopen + raw C function pointers
   c/bindings.mojo      safe wrappers over the raw bindings
   c/api.mojo           process-wide library handle
   _ptr.mojo            helpers for handing Mojo values to C (see the pitfalls above)
   osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
-  screen.mojo selection.mojo search.mojo
+  screen.mojo selection.mojo search.mojo effects.mojo encode.mojo
                        idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/

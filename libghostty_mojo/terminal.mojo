@@ -5,9 +5,26 @@ from std.ffi import c_size_t
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
+from libghostty_mojo.c.effects import (
+    GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
+    GHOSTTY_PASTE_SOURCE_CLIPBOARD,
+    GhosttyClipboardLocation,
+    GhosttyPasteSource,
+)
+from libghostty_mojo.effects import (
+    TerminalEffects,
+    _attach,
+    _detach,
+    _effects_id,
+    _EffectsContext,
+    _paste,
+    _register,
+    _unregister,
+)
 from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.selection import GhosttySelection
 from libghostty_mojo.c.terminal import (
+    GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES,
     GHOSTTY_FORMATTER_FORMAT_HTML,
     GHOSTTY_FORMATTER_FORMAT_PLAIN,
     GHOSTTY_FORMATTER_FORMAT_VT,
@@ -170,7 +187,10 @@ struct Terminal(Movable):
 
     The terminal starts on the primary screen with Ghostty's default
     scrollback limits. Escape sequences that need a reply (device status
-    reports, mode queries) are ignored; nothing is written back.
+    reports, mode queries) and requests such as the bell or a clipboard
+    write are ignored unless you pass a `TerminalEffects` value to `write`,
+    `write_bytes`, `paste`, `reset` or `resize`; see
+    `libghostty_mojo.effects`.
 
     ```mojo
     from libghostty_mojo import Terminal
@@ -185,6 +205,8 @@ struct Terminal(Movable):
 
     var _ptr: GhosttyTerminal
     """The underlying terminal handle."""
+    var _effects_id: UInt
+    """Which effects type's callbacks are installed, or 0 for none."""
 
     def __init__(out self, cols: Int, rows: Int) raises:
         """Create a terminal.
@@ -197,6 +219,7 @@ struct Terminal(Movable):
             Error: If the size is out of range or the terminal could not be created.
         """
         self._ptr = ghostty_ffi()[].terminal_new(_as_u16(cols, "cols"), _as_u16(rows, "rows"))
+        self._effects_id = 0
 
     def __deinit__(deinit self):
         """Free the terminal."""
@@ -224,6 +247,7 @@ struct Terminal(Movable):
         Args:
             data: The bytes.
         """
+        self._no_effects()
         if len(data) == 0:
             return
         ghostty_ffi()[].terminal_vt_write(
@@ -234,6 +258,7 @@ struct Terminal(Movable):
 
     def reset(mut self):
         """Perform a full reset (RIS): modes, scrollback and contents. The size is kept."""
+        self._no_effects()
         ghostty_ffi()[].terminal_reset(self._ptr)
 
     def resize(mut self, cols: Int, rows: Int, cell_width_px: Int = 0, cell_height_px: Int = 0) raises:
@@ -243,6 +268,21 @@ struct Terminal(Movable):
             cols: New width in cells, 1-65535.
             rows: New height in cells, 1-65535.
             cell_width_px: Width of one cell in pixels, used by image protocols and size reports.
+            cell_height_px: Height of one cell in pixels.
+
+        Raises:
+            Error: If the size is out of range or the resize failed.
+        """
+        self._no_effects()
+        self._resize(cols, rows, cell_width_px, cell_height_px)
+
+    def _resize(mut self, cols: Int, rows: Int, cell_width_px: Int, cell_height_px: Int) raises:
+        """Resize without changing which effects are attached.
+
+        Args:
+            cols: New width in cells, 1-65535.
+            rows: New height in cells, 1-65535.
+            cell_width_px: Width of one cell in pixels.
             cell_height_px: Height of one cell in pixels.
 
         Raises:
@@ -258,6 +298,184 @@ struct Terminal(Movable):
             UInt32(cell_height_px),
         )
         _check(code, "ghostty_terminal_resize")
+
+    # --- Effects ---
+
+    def _use_effects[E: TerminalEffects](mut self) raises:
+        """Install the callbacks for an effects type, unless they already are.
+
+        Parameters:
+            E: The effects type.
+
+        Raises:
+            Error: If the library rejected a callback.
+        """
+        var id = _effects_id[E]()
+        if self._effects_id != id:
+            _register[E](self._ptr)
+            self._effects_id = id
+
+    def _no_effects(mut self):
+        """Remove installed callbacks, so the terminal behaves as if it had none."""
+        if self._effects_id != 0:
+            _unregister(self._ptr)
+            self._effects_id = 0
+
+    def write[E: TerminalEffects](mut self, data: StringSpan, mut effects: E) raises:
+        """Feed VT-encoded text to the terminal, sending what the program asks for to `effects`.
+
+        Parameters:
+            E: The effects type.
+
+        Args:
+            data: The text, which may contain escape sequences.
+            effects: Receives replies to send to the program, the bell, title
+                changes, clipboard requests and the other effects.
+
+        Raises:
+            Error: If the callbacks could not be installed.
+        """
+        self.write_bytes(data.as_bytes(), effects)
+
+    def write_bytes[E: TerminalEffects](mut self, data: Span[UInt8, _], mut effects: E) raises:
+        """Feed raw VT-encoded bytes to the terminal, sending what the program asks for to `effects`.
+
+        Parameters:
+            E: The effects type.
+
+        Args:
+            data: The bytes.
+            effects: Receives the effects.
+
+        Raises:
+            Error: If the callbacks could not be installed.
+        """
+        self._use_effects[E]()
+        if len(data) == 0:
+            return
+        var ctx = _EffectsContext[E](effects)
+        _attach(self._ptr, ctx)
+        ghostty_ffi()[].terminal_vt_write(
+            self._ptr,
+            data.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            c_size_t(len(data)),
+        )
+        _detach(self._ptr)
+        _ = ctx^
+
+    def reset[E: TerminalEffects](mut self, mut effects: E) raises:
+        """Perform a full reset (RIS), telling `effects` if it ended a render hold.
+
+        Unlike a reset the program asks for, this does not call
+        `effects.reset`.
+
+        Parameters:
+            E: The effects type.
+
+        Args:
+            effects: Receives the effects.
+
+        Raises:
+            Error: If the callbacks could not be installed.
+        """
+        self._use_effects[E]()
+        var ctx = _EffectsContext[E](effects)
+        _attach(self._ptr, ctx)
+        ghostty_ffi()[].terminal_reset(self._ptr)
+        _detach(self._ptr)
+        _ = ctx^
+
+    def resize[
+        E: TerminalEffects
+    ](mut self, cols: Int, rows: Int, mut effects: E, cell_width_px: Int = 0, cell_height_px: Int = 0) raises:
+        """Resize the terminal, sending the resulting effects to `effects`.
+
+        A resize ends a render hold, and sends an in-band size report through
+        `effects.write_pty` while the program has mode 2048 on.
+
+        Parameters:
+            E: The effects type.
+
+        Args:
+            cols: New width in cells, 1-65535.
+            rows: New height in cells, 1-65535.
+            effects: Receives the effects.
+            cell_width_px: Width of one cell in pixels.
+            cell_height_px: Height of one cell in pixels.
+
+        Raises:
+            Error: If the size is out of range or the resize failed.
+        """
+        self._use_effects[E]()
+        var ctx = _EffectsContext[E](effects)
+        _attach(self._ptr, ctx)
+        try:
+            self._resize(cols, rows, cell_width_px, cell_height_px)
+        finally:
+            _detach(self._ptr)
+        _ = ctx^
+
+    def paste[
+        E: TerminalEffects
+    ](
+        mut self,
+        text: StringSpan,
+        mut effects: E,
+        allow_unsafe: Bool = False,
+        location: GhosttyClipboardLocation = GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
+        source: GhosttyPasteSource = GHOSTTY_PASTE_SOURCE_CLIPBOARD,
+    ) raises -> Bool:
+        """Paste text the way the program asked for: bracketed, plain, or as a Kitty paste event.
+
+        The bytes to send arrive through `effects.write_pty`. The viewport is
+        not scrolled.
+
+        Parameters:
+            E: The effects type.
+
+        Args:
+            text: The pasted text.
+            effects: Receives the bytes to send to the program.
+            allow_unsafe: Paste text that could run commands. Leave it False,
+                and when the paste raises, ask the person using your terminal
+                and paste again with True.
+            location: The clipboard the text came from.
+            source: `GHOSTTY_PASTE_SOURCE_CLIPBOARD` for a paste the user asked
+                for; `GHOSTTY_PASTE_SOURCE_TEXT` for other inserted text, which
+                is never sent as a paste event.
+
+        Returns:
+            True if anything was sent; False if `text` is empty.
+
+        Raises:
+            Error: If the text could run commands and `allow_unsafe` is False,
+                or the paste failed.
+        """
+        self._use_effects[E]()
+        var ctx = _EffectsContext[E](effects)
+        _attach(self._ptr, ctx)
+        var pasted: Bool
+        try:
+            pasted = _paste(self._ptr, text, location, source, allow_unsafe)
+        finally:
+            _detach(self._ptr)
+        _ = ctx^
+        return pasted
+
+    def set_unknown_sequence_max_bytes(mut self, limit: Int) raises:
+        """Set how many bytes of each unsupported sequence to pass to `TerminalEffects.unknown_sequence`.
+
+        The default, 0, reports nothing.
+
+        Args:
+            limit: The byte limit.
+
+        Raises:
+            Error: If `limit` is negative or the library rejected it.
+        """
+        if limit < 0:
+            raise Error("limit must not be negative")
+        self._set(GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES, c_size_t(limit))
 
     # --- Low-level access ---
 

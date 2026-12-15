@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import KeyEncoder, KeyEvent
+from libghostty_mojo import KeyEncoder, KeyEvent, Terminal
 from libghostty_mojo.c.keys import (
     GHOSTTY_KEY_A,
     GHOSTTY_KEY_ARROW_DOWN,
@@ -202,6 +202,28 @@ def test_invalid_option_raises() raises -> None:
     with assert_raises(contains="invalid value"):
         encoder.reset_option(GHOSTTY_KEY_ENCODER_OPT_INVALID)
 
+
+
+def test_set_from_terminal_follows_cursor_key_mode() raises -> None:
+    var term = Terminal(cols=10, rows=3)
+    var encoder = KeyEncoder()
+    var event = KeyEvent()
+    event.set_key(GHOSTTY_KEY_ARROW_UP)
+    encoder.set_from_terminal(term)
+    assert_equal(encoder.encode(event), "\x1b[A")
+    term.write("\x1b[?1h")  # DECCKM: application cursor keys.
+    encoder.set_from_terminal(term)
+    assert_equal(encoder.encode(event), "\x1bOA")
+
+
+def test_set_from_terminal_follows_kitty_flags() raises -> None:
+    var term = Terminal(cols=10, rows=3)
+    term.write("\x1b[>1u")  # Push Kitty flags: disambiguate.
+    var encoder = KeyEncoder()
+    encoder.set_from_terminal(term)
+    var event = KeyEvent()
+    event.set_key(GHOSTTY_KEY_ESCAPE)
+    assert_equal(encoder.encode(event), "\x1b[27u")
 
 def main() raises -> None:
     TestSuite.discover_tests[__functions_in_module()]().run()

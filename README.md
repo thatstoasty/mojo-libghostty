@@ -25,8 +25,8 @@ decoding, logging and secure random bytes, and terminal snapshots:
 | `libghostty_mojo.sgr` | SGR attribute parsing (bold, italic, underline styles, 8/256/24-bit color) |
 | `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol; `KeyEncoder.set_from_terminal` copies a terminal's key modes into the encoder |
 | `libghostty_mojo.paste` | Paste safety checks and `encode_paste` (bracketed or plain, with unsafe bytes stripped) |
-| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program; Kitty image storage limit, transmission mediums and animation ticks) and `Formatter` (plain text, VT or HTML snapshots) |
-| `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors), and `image_placements` (every image to draw as an `ImagePlacement`, in drawing order: layer, cell, pixel size and source rectangle) |
+| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program; `write_until` to stop at the start or end of an OSC, APC or DCS string or at ground, returning a `WriteStop`, and `at_ground`; Kitty image storage limit, transmission mediums and animation ticks) and `Formatter` (plain text, VT or HTML snapshots) |
+| `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors), batched `read()` calls on all three returning `RenderFrame`, `RenderRow` and `RenderCell` (one library call per frame, row or cell instead of one per value), and `image_placements` (every image to draw as an `ImagePlacement`, in drawing order: layer, cell, pixel size and source rectangle) |
 | `libghostty_mojo.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
 | `libghostty_mojo.screen` | `Point` (active, viewport, screen and history coordinates), `GridRef` (one cell: text, grapheme codepoints, style, hyperlink, position), `TrackedGridRef` (follows its cell as the terminal scrolls and reflows), and `Cell`/`Row` values (width, content, semantic prompt marks, wrap flags) |
 | `libghostty_mojo.selection` | `Selection` (ranges and blocks: order, contains, adjust, copy out as text, make active) and `select_word`/`_line`/`_all`/`_output`/`_word_between`, plus `SelectionGesture` and `SelectionGestureEvent` for click counting, drag and autoscroll |
@@ -41,14 +41,8 @@ decoding, logging and secure random bytes, and terminal snapshots:
 | `libghostty_mojo.unicode` | `codepoint_width`, `first_grapheme` and `text_width`: cell widths with the terminal's own width table and grapheme cluster rules (mode 2027 on or off) |
 | `libghostty_mojo.build_info` | `version()` and `build_info()`: the loaded library's version, optimization mode and which features it was built with |
 
-Not bound yet: `ghostty_terminal_vt_write_until`, `ghostty_terminal_continuation_alloc`
-and `_continuation_write` (`Terminal.continuation` covers reading it),
-the writer-callback and allocating formatter variants
-(`ghostty_formatter_format`, `_format_alloc`), the bulk `CELLS_RAW` row view,
-the `*_get_multi` batch getters other than those for images (the render state's
-image list uses `ghostty_render_state_image_get_multi`; the snapshot decoder's
-`ghostty_snapshot_decoder_get_multi` and `ghostty_snapshot_encode_alloc` are
-bound at the raw layer only), the win32 key event fields,
+Not bound yet: the writer-callback and allocating formatter variants
+(`ghostty_formatter_format`, `_format_alloc`), the bulk `CELLS_RAW` row view, the win32 key event fields,
 `ghostty_osc_set`, the `GHOSTTY_SYS_OPT_USERDATA` option (the hooks take static
 handlers instead), and custom allocators (`ghostty_alloc`/`ghostty_free` are
 bound at the raw layer for the PNG decoder, always with the allocator the
@@ -57,6 +51,16 @@ library passes in). Some accessors are also left out on purpose:
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
 and `GhosttySgrUnknown` in `libghostty_mojo/c/types.mojo`).
+
+Bound only at the raw layer (`ghostty_ffi()[]` in `libghostty_mojo/c/bindings.mojo`),
+with no wrapper of their own: the batch getters for terminals, screen cells and
+rows, searches, selection gestures and the snapshot decoder
+(`ghostty_terminal_get_multi`, `ghostty_cell_get_multi`, `ghostty_row_get_multi`,
+`ghostty_search_get_multi`, `ghostty_selection_gesture_get_multi`,
+`ghostty_snapshot_decoder_get_multi`), plus `ghostty_snapshot_encode_alloc` and
+`ghostty_terminal_continuation_write`/`_alloc`, which the existing wrappers cover.
+A batch read stops at the first key with no value, so put keys that may have none
+last.
 
 Small C structs passed or returned by value, such as the 16-byte
 `GhosttyString`, work through Mojo's `abi("C")` lowering, as

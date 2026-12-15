@@ -25,6 +25,12 @@ from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.selection import GhosttySelection
 from libghostty_mojo.c.kitty_graphics import GhosttyKittyGraphics
 from libghostty_mojo.c.terminal import (
+    GHOSTTY_TERMINAL_BOUNDARY_GROUND,
+    GhosttyTerminalBoundary,
+    GhosttyTerminalStringEnd,
+    GhosttyTerminalStringIntroducer,
+    GhosttyTerminalStringKind,
+    GhosttyTerminalWriteStop,
     GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES,
     GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS,
     GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_MEDIUM_FILE,
@@ -96,6 +102,7 @@ from libghostty_mojo.c.terminal import (
 )
 from libghostty_mojo.c.types import (
     GHOSTTY_NO_VALUE,
+    GHOSTTY_SUCCESS,
     GHOSTTY_OUT_OF_SPACE,
     GhosttyColorRgb,
     GhosttyResult,
@@ -191,6 +198,49 @@ def _read_buffer[
         _check(code, "write into buffer")
         buf.resize(Int(written.value()), 0)
         return buf^
+
+
+@fieldwise_init
+struct WriteStop(ImplicitlyCopyable, Writable):
+    """Where `Terminal.write_until` stopped, and why.
+
+    `kind`, `introducer`, `end` and `byte` only mean something for the
+    boundaries in `reached` that they belong to; check `reached` first.
+    """
+
+    var consumed: Int
+    """Input bytes the terminal processed, including the byte that reached the boundary.
+    Write the rest in your next call."""
+    var reached: GhosttyTerminalBoundary
+    """The `GHOSTTY_TERMINAL_BOUNDARY_*` flags reached; 0 if the input ran out first."""
+    var kind: GhosttyTerminalStringKind
+    """For a START or END flag: `GHOSTTY_TERMINAL_STRING_KIND_APC`, `_DCS` or `_OSC`.
+    When one byte ends a string and starts another, the kind that ended."""
+    var introducer: GhosttyTerminalStringIntroducer
+    """For a START flag: `GHOSTTY_TERMINAL_STRING_INTRODUCER_ESC` or `_C1`."""
+    var end: GhosttyTerminalStringEnd
+    """For an END flag: one of the `GHOSTTY_TERMINAL_STRING_END_*` constants."""
+    var byte: UInt8
+    """For a START or END flag: the byte that started or ended the string, such as `]` or BEL."""
+
+    def stopped(self) -> Bool:
+        """Check whether a boundary was reached before the input ran out.
+
+        Returns:
+            True if `reached` has any flag.
+        """
+        return self.reached != 0
+
+    def reached_any(self, boundaries: GhosttyTerminalBoundary) -> Bool:
+        """Check whether the stop reached any of `boundaries`.
+
+        Args:
+            boundaries: `GHOSTTY_TERMINAL_BOUNDARY_*` flags.
+
+        Returns:
+            True if `reached` shares a flag with `boundaries`.
+        """
+        return (self.reached & boundaries) != 0
 
 
 struct Terminal(Movable):
@@ -383,6 +433,117 @@ struct Terminal(Movable):
         )
         _detach(self._ptr)
         _ = ctx^
+
+    # --- Writing until a boundary ---
+
+    def _write_until(mut self, data: Span[UInt8, _], boundaries: GhosttyTerminalBoundary) raises -> WriteStop:
+        """Run `ghostty_terminal_vt_write_until` with whatever effects are attached.
+
+        Args:
+            data: The bytes.
+            boundaries: Where to stop.
+
+        Returns:
+            Where it stopped.
+
+        Raises:
+            Error: If `boundaries` is 0 or has undefined flags.
+        """
+        if boundaries == 0:
+            raise Error("write_until needs at least one boundary")
+        var stop = _Out(GhosttyTerminalWriteStop.empty())
+        var bytes = Optional(data.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin]()) if len(data) > 0 else None
+        var code = ghostty_ffi()[].terminal_vt_write_until(self._ptr, bytes, c_size_t(len(data)), boundaries, stop.ptr())
+        if code != GHOSTTY_NO_VALUE:
+            _check(code, "ghostty_terminal_vt_write_until")
+        var raw = stop.value()
+        return WriteStop(Int(raw.consumed), raw.reached, raw.kind, raw.introducer, raw.end, raw.byte)
+
+    def write_until(mut self, data: Span[UInt8, _], boundaries: GhosttyTerminalBoundary) raises -> WriteStop:
+        """Feed VT bytes, stopping right after the first byte that reaches one of `boundaries`.
+
+        Use it to find the exact bytes of each APC, DCS or OSC string as the
+        terminal parses them, or to wait until the stream is between
+        sequences before inserting your own. Only `consumed` bytes are
+        processed; pass `data[stop.consumed:]` in the next call. Feeding every
+        byte this way leaves the terminal exactly as `write_bytes` would.
+
+        ```mojo
+        from libghostty_mojo import Terminal
+        from libghostty_mojo.c.terminal import GHOSTTY_TERMINAL_BOUNDARY_OSC_START
+
+        var term = Terminal(cols=20, rows=5)
+        var data = "ab\\x1b]0;title\\x07cd".as_bytes()
+        var stop = term.write_until(data, GHOSTTY_TERMINAL_BOUNDARY_OSC_START)
+        print(stop.consumed, stop.stopped())  # 4 True: "ab", ESC and "]"
+        ```
+
+        `boundaries` takes `GHOSTTY_TERMINAL_BOUNDARY_*` flags combined with
+        `|`. `GHOSTTY_TERMINAL_BOUNDARY_GROUND` is a state: when the stream is
+        already between sequences, the call stops at once and consumes nothing.
+
+        Args:
+            data: The bytes.
+            boundaries: The flags to stop at; at least one.
+
+        Returns:
+            Where the call stopped. When the input ran out first, `consumed` is
+            `len(data)` and `reached` is 0.
+
+        Raises:
+            Error: If `boundaries` is 0 or has undefined flags.
+        """
+        self._no_effects()
+        return self._write_until(data, boundaries)
+
+    def write_until[
+        E: TerminalEffects
+    ](mut self, data: Span[UInt8, _], boundaries: GhosttyTerminalBoundary, mut effects: E) raises -> WriteStop:
+        """Feed VT bytes up to a boundary, sending what the program asks for to `effects`.
+
+        Effects run only for the bytes consumed. See the other overload.
+
+        Parameters:
+            E: The effects type.
+
+        Args:
+            data: The bytes.
+            boundaries: The `GHOSTTY_TERMINAL_BOUNDARY_*` flags to stop at; at least one.
+            effects: Receives the effects.
+
+        Returns:
+            Where the call stopped.
+
+        Raises:
+            Error: If `boundaries` is 0 or has undefined flags, or the callbacks
+                could not be installed.
+        """
+        self._use_effects[E]()
+        var ctx = _EffectsContext[E](effects)
+        _attach(self._ptr, ctx)
+        try:
+            var stop = self._write_until(data, boundaries)
+            _detach(self._ptr)
+            _ = ctx^
+            return stop
+        except e:
+            _detach(self._ptr)
+            _ = ctx^
+            raise e^
+
+    def at_ground(mut self) raises -> Bool:
+        """Check whether the input so far ended between sequences: no escape sequence or UTF-8 character is unfinished.
+
+        That is when you can safely insert your own sequences.
+
+        Returns:
+            True at ground.
+
+        Raises:
+            Error: If the check failed.
+        """
+        var empty = List[UInt8]()
+        return self._write_until(empty, GHOSTTY_TERMINAL_BOUNDARY_GROUND).stopped()
 
     def reset[E: TerminalEffects](mut self, mut effects: E) raises:
         """Perform a full reset (RIS), telling `effects` if it ended a render hold.

@@ -135,6 +135,110 @@ def _rgb(rgb: SIMD[DType.uint8, 4]) -> GhosttyColorRgb:
     return GhosttyColorRgb(rgb[0], rgb[1], rgb[2])
 
 
+def _check_batch(code: GhosttyResult, written: Int, required: Int, operation: StaticString) raises -> Int:
+    """Check a batch read whose keys from `required` on may have no value.
+
+    Args:
+        code: The result of the `*_get_multi` call.
+        written: How many values it wrote.
+        required: How many leading keys must succeed.
+        operation: The call's name, for errors.
+
+    Returns:
+        How many values were written.
+
+    Raises:
+        Error: If a required key failed, or the call failed in another way.
+    """
+    if code == GHOSTTY_NO_VALUE and written >= required:
+        return written
+    _check(code, operation)
+    return written
+
+
+def _key_ptr[T: AnyType](keys: List[T]) -> ImmutExternalPointer[T]:
+    """Point C at a key array for it to read.
+
+    Parameters:
+        T: The key type.
+
+    Args:
+        keys: The keys. Keep them alive past the call with `_ = keys^`.
+
+    Returns:
+        A read-only pointer to the first key.
+    """
+    return keys.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin]()
+
+
+def _value_ptrs(mut values: List[MutExternalPointer[NoneType]]) -> MutExternalPointer[MutExternalPointer[NoneType]]:
+    """Point C at an array of output pointers.
+
+    Args:
+        values: The pointers. Keep them alive past the call with `_ = values^`.
+
+    Returns:
+        A pointer to the first one.
+    """
+    return values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+@fieldwise_init
+struct RenderFrame(ImplicitlyCopyable):
+    """What a renderer reads once per frame, from `RenderState.read`."""
+
+    var cols: Int
+    """Viewport width in cells."""
+    var rows: Int
+    """Viewport height in cells."""
+    var dirty: GhosttyRenderStateDirty
+    """How much changed: one of the `GHOSTTY_RENDER_STATE_DIRTY_*` constants."""
+    var cursor: GhosttyRenderStateCursor
+    """The cursor: viewport position, visibility, blinking and style."""
+    var background: GhosttyColorRgb
+    """The default background color."""
+    var foreground: GhosttyColorRgb
+    """The default foreground color."""
+    var cursor_color: Optional[GhosttyColorRgb]
+    """The cursor color the terminal set, or None to draw the cursor the default way."""
+
+
+@fieldwise_init
+struct RenderRow(ImplicitlyCopyable):
+    """What a renderer reads once per row, from `RowIterator.read`."""
+
+    var dirty: Bool
+    """Whether the row changed in the last update."""
+    var viewport_y: Int
+    """Position relative to the top of the viewport; negative or past the end for overscan rows."""
+    var id: GhosttyRenderStateRowId
+    """Identity across updates, for caching per-row work."""
+    var row: Row
+    """The row's flags, such as whether it soft-wraps."""
+    var selection: Optional[Tuple[Int, Int]]
+    """The first and last selected column (inclusive), or None."""
+
+
+@fieldwise_init
+struct RenderCell(ImplicitlyCopyable):
+    """What a renderer reads once per cell, from `RowCells.read`. Use `RowCells.text` for the text itself."""
+
+    var cell: Cell
+    """The cell: codepoint, width and other details."""
+    var style: GhosttyStyle
+    """The full style: colors as set (not resolved), attributes and underline."""
+    var grapheme_len: Int
+    """Codepoints in the cell, including the base codepoint; 0 if it has no text."""
+    var selected: Bool
+    """Whether the cell is inside the current selection."""
+    var has_styling: Bool
+    """Whether the cell has any explicit styling."""
+    var foreground: Optional[GhosttyColorRgb]
+    """The resolved foreground color, or None for the default. Bold brightening is not applied."""
+    var background: Optional[GhosttyColorRgb]
+    """The resolved background color, or None for the default."""
+
+
 struct RenderState(Movable):
     """A copy of everything needed to draw one frame of a terminal.
 
@@ -237,6 +341,57 @@ struct RenderState(Movable):
             return False
         _check(code, "ghostty_render_state_get")
         return True
+
+    def read(self) raises -> RenderFrame:
+        """Read the size, dirty state, cursor and colors in one library call.
+
+        Returns:
+            The frame's values.
+
+        Raises:
+            Error: If the values could not be read.
+        """
+        var keys: List[GhosttyRenderStateData] = [
+            GHOSTTY_RENDER_STATE_DATA_COLS,
+            GHOSTTY_RENDER_STATE_DATA_ROWS,
+            GHOSTTY_RENDER_STATE_DATA_DIRTY,
+            GHOSTTY_RENDER_STATE_DATA_CURSOR,
+            GHOSTTY_RENDER_STATE_DATA_COLOR_BACKGROUND,
+            GHOSTTY_RENDER_STATE_DATA_COLOR_FOREGROUND,
+            GHOSTTY_RENDER_STATE_DATA_COLOR_CURSOR,  # Last: it may have no value.
+        ]
+        var cols = _Out(UInt16(0))
+        var rows = _Out(UInt16(0))
+        var dirty = _Out(GhosttyRenderStateDirty(0))
+        var cursor = _Out(GhosttyRenderStateCursor.sized())
+        var background = _Out(SIMD[DType.uint8, 4](0))
+        var foreground = _Out(SIMD[DType.uint8, 4](0))
+        var cursor_color = _Out(SIMD[DType.uint8, 4](0))
+        var values: List[MutExternalPointer[NoneType]] = [
+            cols.any(),
+            rows.any(),
+            dirty.any(),
+            cursor.any(),
+            background.any(),
+            foreground.any(),
+            cursor_color.any(),
+        ]
+        var written = _Out(c_size_t(0))
+        var code = ghostty_ffi()[].render_state_get_multi(
+            self._ptr, c_size_t(len(keys)), _key_ptr(keys), _value_ptrs(values), written.ptr()
+        )
+        var count = _check_batch(code, Int(written.value()), 6, "ghostty_render_state_get_multi")
+        _ = keys^
+        _ = values^
+        return RenderFrame(
+            Int(cols.value()),
+            Int(rows.value()),
+            dirty.value(),
+            cursor.value(),
+            _rgb(background.value()),
+            _rgb(foreground.value()),
+            Optional(_rgb(cursor_color.value())) if count == 7 else None,
+        )
 
     def dirty(self) raises -> GhosttyRenderStateDirty:
         """Get how much changed in the last update.
@@ -566,6 +721,46 @@ struct RowIterator[origin: Origin](Movable):
         _check(code, "ghostty_render_state_row_get")
         return True
 
+    def read(self) raises -> RenderRow:
+        """Read the current row's dirty flag, position, id, flags and selection in one library call.
+
+        Returns:
+            The row's values.
+
+        Raises:
+            Error: If the values could not be read, for example before the first `next`.
+        """
+        var keys: List[GhosttyRenderStateRowData] = [
+            GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY,
+            GHOSTTY_RENDER_STATE_ROW_DATA_VIEWPORT_Y,
+            GHOSTTY_RENDER_STATE_ROW_DATA_ID,
+            GHOSTTY_RENDER_STATE_ROW_DATA_RAW,
+            GHOSTTY_RENDER_STATE_ROW_DATA_SELECTION,  # Last: it may have no value.
+        ]
+        var dirty = _Out(UInt8(0))
+        var viewport_y = _Out(Int32(0))
+        var id = _Out(GhosttyRenderStateRowId(0, 0))
+        var raw = _Out(GhosttyRow(0))
+        var selection = _Out(GhosttyRenderStateRowSelection.sized())
+        var values: List[MutExternalPointer[NoneType]] = [
+            dirty.any(),
+            viewport_y.any(),
+            id.any(),
+            raw.any(),
+            selection.any(),
+        ]
+        var written = _Out(c_size_t(0))
+        var code = ghostty_ffi()[].render_state_row_get_multi(
+            self._ptr, c_size_t(len(keys)), _key_ptr(keys), _value_ptrs(values), written.ptr()
+        )
+        var count = _check_batch(code, Int(written.value()), 4, "ghostty_render_state_row_get_multi")
+        _ = keys^
+        _ = values^
+        var selected: Optional[Tuple[Int, Int]] = None
+        if count == 5:
+            selected = (Int(selection.value().start_x), Int(selection.value().end_x))
+        return RenderRow(dirty.value() != 0, Int(viewport_y.value()), id.value(), Row(raw.value()), selected)
+
     def dirty(self) raises -> Bool:
         """Check whether the current row changed in the last update.
 
@@ -761,6 +956,67 @@ struct RowCells[origin: Origin](Movable):
             return code
         _check(code, "ghostty_render_state_row_cells_get")
         return code
+
+    def read(self) raises -> RenderCell:
+        """Read everything about the current cell except its text, in one library call (two when it has a default foreground but a set background).
+
+        Returns:
+            The cell's values.
+
+        Raises:
+            Error: If the values could not be read, for example before the first `next`.
+        """
+        # The colors go last: either may have no value, which stops the batch.
+        var keys: List[GhosttyRenderStateRowCellsData] = [
+            GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW,
+            GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE,
+            GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN,
+            GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_SELECTED,
+            GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_HAS_STYLING,
+            GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_FG_COLOR,
+            GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR,
+        ]
+        var raw = _Out(GhosttyCell(0))
+        var style = _Out(GhosttyStyle.default())
+        var grapheme_len = _Out(UInt32(0))
+        var selected = _Out(UInt8(0))
+        var has_styling = _Out(UInt8(0))
+        var foreground = _Out(SIMD[DType.uint8, 4](0))
+        var background = _Out(SIMD[DType.uint8, 4](0))
+        var values: List[MutExternalPointer[NoneType]] = [
+            raw.any(),
+            style.any(),
+            grapheme_len.any(),
+            selected.any(),
+            has_styling.any(),
+            foreground.any(),
+            background.any(),
+        ]
+        var written = _Out(c_size_t(0))
+        var code = ghostty_ffi()[].render_state_row_cells_get_multi(
+            self._ptr, c_size_t(len(keys)), _key_ptr(keys), _value_ptrs(values), written.ptr()
+        )
+        var count = _check_batch(code, Int(written.value()), 5, "ghostty_render_state_row_cells_get_multi")
+        _ = keys^
+        _ = values^
+        var fg: Optional[GhosttyColorRgb] = None
+        var bg: Optional[GhosttyColorRgb] = None
+        if count == 7:
+            fg = _rgb(foreground.value())
+            bg = _rgb(background.value())
+        elif count == 6:
+            fg = _rgb(foreground.value())
+        else:
+            bg = self.background_color()  # The missing foreground stopped the batch.
+        return RenderCell(
+            Cell(raw.value()),
+            style.value(),
+            Int(grapheme_len.value()),
+            selected.value() != 0,
+            has_styling.value() != 0,
+            fg,
+            bg,
+        )
 
     def grapheme_len(self) raises -> Int:
         """Get the number of codepoints in the cell, including the base codepoint.

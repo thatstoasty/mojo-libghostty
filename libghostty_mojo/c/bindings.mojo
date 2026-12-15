@@ -80,6 +80,7 @@ from libghostty_mojo.c.selection import (
     GhosttyTerminalSelectWordOptions,
 )
 from libghostty_mojo.c.terminal import (
+    GhosttyTerminalWriteStop,
     GhosttyFormatter,
     GhosttyFormatterOption,
     GhosttyTerminal,
@@ -2621,3 +2622,259 @@ struct ghostty_vt(Movable):
             The result of the first key that failed, or `GHOSTTY_SUCCESS`.
         """
         return self.lib._fn_ghostty_snapshot_decoder_get_multi(decoder, count, keys, values, out_written)
+
+    # --- Writing until a boundary, and continuations ---
+
+    def terminal_vt_write_until(
+        self,
+        terminal: GhosttyTerminal,
+        data: Optional[ImmutExternalPointer[UInt8]],
+        length: c_size_t,
+        boundaries: UInt32,
+        out_stop: MutExternalPointer[GhosttyTerminalWriteStop],
+    ) -> GhosttyResult:
+        """Feed VT data, stopping right after the first byte that reaches one of `boundaries`.
+
+        Args:
+            terminal: The terminal.
+            data: The bytes, or None when `length` is 0.
+            length: How many there are.
+            boundaries: `GHOSTTY_TERMINAL_BOUNDARY_*` flags; nonzero.
+            out_stop: Receives where the call stopped. Its `size` must be set.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if a boundary was reached, `GHOSTTY_NO_VALUE` if
+            all input was consumed without reaching one, or an error.
+        """
+        return self.lib._fn_ghostty_terminal_vt_write_until(terminal, data, length, boundaries, out_stop)
+
+    def terminal_continuation_write(self, terminal: GhosttyTerminal, writer: GhosttyWriter) -> GhosttyResult:
+        """Write the terminal's replay-safe VT continuation through a writer callback.
+
+        Args:
+            terminal: The terminal. Continuation tracking must have been on before the input.
+            writer: Receives the bytes. It must not use `terminal`.
+
+        Returns:
+            The result code. `GHOSTTY_INVALID_VALUE` if tracking is off.
+        """
+        return self.lib._fn_ghostty_terminal_continuation_write(terminal, writer)
+
+    def terminal_continuation_alloc(
+        self,
+        terminal: GhosttyTerminal,
+        allocator: Optional[GhosttyAllocator],
+        out_ptr: MutExternalPointer[Optional[MutExternalPointer[UInt8]]],
+        out_len: MutExternalPointer[c_size_t],
+    ) -> GhosttyResult:
+        """Copy the terminal's replay-safe VT continuation into memory the library allocates.
+
+        Free it with `free` and the same allocator. An empty continuation
+        gives no memory and length 0.
+
+        Args:
+            terminal: The terminal. Continuation tracking must have been on before the input.
+            allocator: The allocator, or None for the default.
+            out_ptr: Receives the bytes, or None when empty.
+            out_len: Receives their length.
+
+        Returns:
+            The result code. `GHOSTTY_INVALID_VALUE` if tracking is off.
+        """
+        return self.lib._fn_ghostty_terminal_continuation_alloc(terminal, allocator, out_ptr, out_len)
+
+    # --- Batch getters ---
+
+    def terminal_get_multi(
+        self,
+        terminal: GhosttyTerminal,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttyTerminalData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from a terminal in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            terminal: The terminal.
+            count: How many keys there are.
+            keys: The `GHOSTTY_TERMINAL_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_terminal_get_multi(terminal, count, keys, values, out_written)
+
+    def render_state_get_multi(
+        self,
+        state: GhosttyRenderState,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttyRenderStateData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from a render state in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            state: The state.
+            count: How many keys there are.
+            keys: The `GHOSTTY_RENDER_STATE_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_render_state_get_multi(state, count, keys, values, out_written)
+
+    def render_state_row_get_multi(
+        self,
+        iterator: GhosttyRenderStateRowIterator,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttyRenderStateRowData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from the row iterator's current row in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            iterator: The iterator.
+            count: How many keys there are.
+            keys: The `GHOSTTY_RENDER_STATE_ROW_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_render_state_row_get_multi(iterator, count, keys, values, out_written)
+
+    def render_state_row_cells_get_multi(
+        self,
+        cells: GhosttyRenderStateRowCells,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttyRenderStateRowCellsData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from the cells cursor's current cell in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            cells: The cells.
+            count: How many keys there are.
+            keys: The `GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_render_state_row_cells_get_multi(cells, count, keys, values, out_written)
+
+    def cell_get_multi(
+        self,
+        cell: GhosttyCell,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttyCellData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from a cell value in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            cell: The cell.
+            count: How many keys there are.
+            keys: The `GHOSTTY_CELL_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_cell_get_multi(cell, count, keys, values, out_written)
+
+    def row_get_multi(
+        self,
+        row: GhosttyRow,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttyRowData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from a row value in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            row: The row.
+            count: How many keys there are.
+            keys: The `GHOSTTY_ROW_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_row_get_multi(row, count, keys, values, out_written)
+
+    def search_get_multi(
+        self,
+        search: GhosttySearch,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttySearchData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from a search in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            search: The search.
+            count: How many keys there are.
+            keys: The `GHOSTTY_SEARCH_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_search_get_multi(search, count, keys, values, out_written)
+
+    def selection_gesture_get_multi(
+        self,
+        gesture: GhosttySelectionGesture,
+        terminal: GhosttyTerminal,
+        count: c_size_t,
+        keys: ImmutExternalPointer[GhosttySelectionGestureData],
+        values: MutExternalPointer[MutExternalPointer[NoneType]],
+        out_written: Optional[MutExternalPointer[c_size_t]],
+    ) -> GhosttyResult:
+        """Read several values from a selection gesture in one call.
+
+        Processing stops at the first key that fails, including one with no value.
+
+        Args:
+            gesture: The gesture.
+            terminal: The terminal.
+            count: How many keys there are.
+            keys: The `GHOSTTY_SELECTION_GESTURE_DATA_*` constants to read.
+            values: One output pointer per key, each of the type its key documents.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+        """
+        return self.lib._fn_ghostty_selection_gesture_get_multi(gesture, terminal, count, keys, values, out_written)

@@ -6,7 +6,7 @@ each docstring taken from the first sentence of the header's comment. Options
 and data keys note the C type their value pointer must point to.
 """
 
-from std.ffi import c_int
+from std.ffi import c_int, c_size_t
 
 from libghostty_mojo.c.types import MutExternalPointer
 
@@ -371,3 +371,96 @@ comptime GHOSTTY_FORMATTER_EXTRAS_DEFAULT: GhosttyFormatterExtras = (
     GHOSTTY_FORMATTER_EXTRA_PALETTE | GHOSTTY_FORMATTER_EXTRA_STYLE | GHOSTTY_FORMATTER_EXTRA_HYPERLINK
 )
 """The extras a new formatter starts with: the palette, the cursor style and the cursor hyperlink."""
+
+
+# --- Writing until a boundary ---
+
+comptime GhosttyTerminalBoundary = UInt32
+"""Bit flags for `ghostty_terminal_vt_write_until`: where in the VT stream to stop."""
+comptime GhosttyTerminalStringKind = c_int
+"""Type alias for the control string kind enumeration."""
+comptime GhosttyTerminalStringIntroducer = c_int
+"""Type alias for the control string introducer enumeration."""
+comptime GhosttyTerminalStringEnd = c_int
+"""Type alias for the control string end enumeration."""
+
+# GhosttyTerminalBoundary.
+comptime GHOSTTY_TERMINAL_BOUNDARY_GROUND = UInt32(1) << 0
+"""The stream is not inside any escape sequence or partial UTF-8 character."""
+comptime GHOSTTY_TERMINAL_BOUNDARY_APC_START = UInt32(1) << 1
+"""The byte that started an APC string: `_` after ESC, or 0x9F."""
+comptime GHOSTTY_TERMINAL_BOUNDARY_APC_END = UInt32(1) << 2
+"""The byte that ended an APC, SOS or PM string."""
+comptime GHOSTTY_TERMINAL_BOUNDARY_DCS_START = UInt32(1) << 3
+"""The byte that started a DCS string: `P` after ESC, or 0x90."""
+comptime GHOSTTY_TERMINAL_BOUNDARY_DCS_END = UInt32(1) << 4
+"""The byte that ended a DCS string, whether it was still in its header or already in its payload."""
+comptime GHOSTTY_TERMINAL_BOUNDARY_OSC_START = UInt32(1) << 5
+"""The byte that started an OSC string: `]` after ESC, or 0x9D."""
+comptime GHOSTTY_TERMINAL_BOUNDARY_OSC_END = UInt32(1) << 6
+"""The byte that ended an OSC string."""
+
+# GhosttyTerminalStringKind.
+comptime GHOSTTY_TERMINAL_STRING_KIND_APC = 0
+"""An APC, SOS or PM string."""
+comptime GHOSTTY_TERMINAL_STRING_KIND_DCS = 1
+"""A DCS string, started by `P` (0x50) after ESC or by 0x90."""
+comptime GHOSTTY_TERMINAL_STRING_KIND_OSC = 2
+"""An OSC string, started by `]` (0x5D) after ESC or by 0x9D."""
+
+# GhosttyTerminalStringIntroducer.
+comptime GHOSTTY_TERMINAL_STRING_INTRODUCER_ESC = 0
+"""ESC followed by `_`, `X`, `^`, `P` or `]`."""
+comptime GHOSTTY_TERMINAL_STRING_INTRODUCER_C1 = 1
+"""A single 8-bit byte: 0x9F (APC), 0x98 (SOS), 0x9E (PM), 0x90 (DCS) or 0x9D (OSC)."""
+
+# GhosttyTerminalStringEnd.
+comptime GHOSTTY_TERMINAL_STRING_END_ST_ESC = 0
+"""ESC, the first byte of the string terminator `ESC \\`."""
+comptime GHOSTTY_TERMINAL_STRING_END_ST_C1 = 1
+"""0x9C, the 8-bit string terminator."""
+comptime GHOSTTY_TERMINAL_STRING_END_CANCELLED = 2
+"""CAN (0x18) or SUB (0x1A) cancelled the string."""
+comptime GHOSTTY_TERMINAL_STRING_END_ABORTED = 3
+"""Another 8-bit control byte cut the string short."""
+comptime GHOSTTY_TERMINAL_STRING_END_BEL = 4
+"""BEL (0x07) terminated the string."""
+
+
+@fieldwise_init
+struct GhosttyTerminalWriteStop(TrivialRegisterPassable):
+    """Where `ghostty_terminal_vt_write_until` stopped, and why. Mirrors the 40-byte sized C struct.
+
+    Fields that do not apply to a stop are zero; check `reached` first.
+    """
+
+    var size: c_size_t
+    """Size of this struct in bytes (40)."""
+    var consumed: c_size_t
+    """Input bytes consumed, including the byte that reached the boundary."""
+    var reached: UInt32
+    """The `GHOSTTY_TERMINAL_BOUNDARY_*` flags reached; 0 if none."""
+    var kind: GhosttyTerminalStringKind
+    """The string's kind, when `reached` has a START or END flag."""
+    var introducer: GhosttyTerminalStringIntroducer
+    """How the string started, when `reached` has a START flag."""
+    var end: GhosttyTerminalStringEnd
+    """How the string ended, when `reached` has an END flag."""
+    var byte: UInt8
+    """The byte that started or ended the string."""
+    var _pad0: UInt8
+    """Padding."""
+    var _pad1: UInt16
+    """Padding."""
+    var _pad2: UInt32
+    """Padding."""
+
+    @staticmethod
+    def empty() -> Self:
+        """Create a zeroed stop with its size set.
+
+        Returns:
+            The stop.
+        """
+        return Self(c_size_t(40), 0, 0, 0, 0, 0, 0, 0, 0, 0)
+

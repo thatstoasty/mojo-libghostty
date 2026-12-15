@@ -80,6 +80,7 @@ from libghostty_mojo.c.selection import (
     GhosttyTerminalSelectWordOptions,
 )
 from libghostty_mojo.c.terminal import (
+    GhosttyTerminalWriteStop,
     GhosttyFormatter,
     GhosttyFormatterOption,
     GhosttyTerminal,
@@ -612,6 +613,28 @@ comptime ghostty_snapshot_decoder_get = def(GhosttySnapshotDecoder, GhosttySnaps
 """Raw `ghostty_snapshot_decoder_get`."""
 comptime ghostty_snapshot_decoder_get_multi = def(GhosttySnapshotDecoder, c_size_t, ImmutExternalPointer[GhosttySnapshotDecoderData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
 """Raw `ghostty_snapshot_decoder_get_multi`."""
+comptime ghostty_terminal_vt_write_until = def(GhosttyTerminal, Optional[ImmutExternalPointer[UInt8]], c_size_t, UInt32, MutExternalPointer[GhosttyTerminalWriteStop]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_vt_write_until`."""
+comptime ghostty_terminal_continuation_write = def(GhosttyTerminal, GhosttyWriter) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_continuation_write`."""
+comptime ghostty_terminal_continuation_alloc = def(GhosttyTerminal, Optional[GhosttyAllocator], MutExternalPointer[Optional[MutExternalPointer[UInt8]]], MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_continuation_alloc`."""
+comptime ghostty_terminal_get_multi = def(GhosttyTerminal, c_size_t, ImmutExternalPointer[GhosttyTerminalData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_terminal_get_multi`."""
+comptime ghostty_render_state_get_multi = def(GhosttyRenderState, c_size_t, ImmutExternalPointer[GhosttyRenderStateData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_get_multi`."""
+comptime ghostty_render_state_row_get_multi = def(GhosttyRenderStateRowIterator, c_size_t, ImmutExternalPointer[GhosttyRenderStateRowData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_get_multi`."""
+comptime ghostty_render_state_row_cells_get_multi = def(GhosttyRenderStateRowCells, c_size_t, ImmutExternalPointer[GhosttyRenderStateRowCellsData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_row_cells_get_multi`."""
+comptime ghostty_cell_get_multi = def(GhosttyCell, c_size_t, ImmutExternalPointer[GhosttyCellData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_cell_get_multi`."""
+comptime ghostty_row_get_multi = def(GhosttyRow, c_size_t, ImmutExternalPointer[GhosttyRowData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_row_get_multi`."""
+comptime ghostty_search_get_multi = def(GhosttySearch, c_size_t, ImmutExternalPointer[GhosttySearchData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_search_get_multi`."""
+comptime ghostty_selection_gesture_get_multi = def(GhosttySelectionGesture, GhosttyTerminal, c_size_t, ImmutExternalPointer[GhosttySelectionGestureData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_selection_gesture_get_multi`."""
 
 
 struct _ghostty_vt(Movable):
@@ -817,6 +840,17 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_snapshot_decoder_decode: ghostty_snapshot_decoder_decode
     var _fn_ghostty_snapshot_decoder_get: ghostty_snapshot_decoder_get
     var _fn_ghostty_snapshot_decoder_get_multi: ghostty_snapshot_decoder_get_multi
+    var _fn_ghostty_terminal_vt_write_until: ghostty_terminal_vt_write_until
+    var _fn_ghostty_terminal_continuation_write: ghostty_terminal_continuation_write
+    var _fn_ghostty_terminal_continuation_alloc: ghostty_terminal_continuation_alloc
+    var _fn_ghostty_terminal_get_multi: ghostty_terminal_get_multi
+    var _fn_ghostty_render_state_get_multi: ghostty_render_state_get_multi
+    var _fn_ghostty_render_state_row_get_multi: ghostty_render_state_row_get_multi
+    var _fn_ghostty_render_state_row_cells_get_multi: ghostty_render_state_row_cells_get_multi
+    var _fn_ghostty_cell_get_multi: ghostty_cell_get_multi
+    var _fn_ghostty_row_get_multi: ghostty_row_get_multi
+    var _fn_ghostty_search_get_multi: ghostty_search_get_multi
+    var _fn_ghostty_selection_gesture_get_multi: ghostty_selection_gesture_get_multi
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -1021,3 +1055,14 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_snapshot_decoder_decode = _load_symbol[ghostty_snapshot_decoder_decode](self.lib, "ghostty_snapshot_decoder_decode")
         self._fn_ghostty_snapshot_decoder_get = _load_symbol[ghostty_snapshot_decoder_get](self.lib, "ghostty_snapshot_decoder_get")
         self._fn_ghostty_snapshot_decoder_get_multi = _load_symbol[ghostty_snapshot_decoder_get_multi](self.lib, "ghostty_snapshot_decoder_get_multi")
+        self._fn_ghostty_terminal_vt_write_until = _load_symbol[ghostty_terminal_vt_write_until](self.lib, "ghostty_terminal_vt_write_until")
+        self._fn_ghostty_terminal_continuation_write = _load_symbol[ghostty_terminal_continuation_write](self.lib, "ghostty_terminal_continuation_write")
+        self._fn_ghostty_terminal_continuation_alloc = _load_symbol[ghostty_terminal_continuation_alloc](self.lib, "ghostty_terminal_continuation_alloc")
+        self._fn_ghostty_terminal_get_multi = _load_symbol[ghostty_terminal_get_multi](self.lib, "ghostty_terminal_get_multi")
+        self._fn_ghostty_render_state_get_multi = _load_symbol[ghostty_render_state_get_multi](self.lib, "ghostty_render_state_get_multi")
+        self._fn_ghostty_render_state_row_get_multi = _load_symbol[ghostty_render_state_row_get_multi](self.lib, "ghostty_render_state_row_get_multi")
+        self._fn_ghostty_render_state_row_cells_get_multi = _load_symbol[ghostty_render_state_row_cells_get_multi](self.lib, "ghostty_render_state_row_cells_get_multi")
+        self._fn_ghostty_cell_get_multi = _load_symbol[ghostty_cell_get_multi](self.lib, "ghostty_cell_get_multi")
+        self._fn_ghostty_row_get_multi = _load_symbol[ghostty_row_get_multi](self.lib, "ghostty_row_get_multi")
+        self._fn_ghostty_search_get_multi = _load_symbol[ghostty_search_get_multi](self.lib, "ghostty_search_get_multi")
+        self._fn_ghostty_selection_gesture_get_multi = _load_symbol[ghostty_selection_gesture_get_multi](self.lib, "ghostty_selection_gesture_get_multi")

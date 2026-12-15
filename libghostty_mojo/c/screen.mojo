@@ -4,9 +4,9 @@ The enum constants are generated from `ghostty/vt/screen.h`,
 `ghostty/vt/point.h` and `ghostty/vt/style.h` (libghostty-vt 1.1.0).
 """
 
-from std.ffi import c_int
+from std.ffi import c_int, c_size_t
 
-from libghostty_mojo.c.types import GhosttyColorRgb, MutExternalPointer
+from libghostty_mojo.c.types import GhosttyColorRgb, ImmutExternalPointer, MutExternalPointer
 
 comptime GhosttyCell = UInt64
 """A packed cell value. Read its fields with `ghostty_cell_get`."""
@@ -35,6 +35,25 @@ comptime GhosttyPointTag = c_int
 """Type alias for the point coordinate system enumeration."""
 comptime GhosttyStyleColorTag = UInt8
 """Type alias for the style color tag, stored in one byte."""
+
+
+@fieldwise_init
+struct GhosttyCellsView(ImplicitlyCopyable):
+    """A borrowed run of packed cell values. Mirrors the 16-byte C `GhosttyCellsView`."""
+
+    var ptr: Optional[ImmutExternalPointer[GhosttyCell]]
+    """The first cell, or None when there are none."""
+    var len: c_size_t
+    """How many cells there are."""
+
+    @staticmethod
+    def empty() -> Self:
+        """An empty view, for C to fill in.
+
+        Returns:
+            The view.
+        """
+        return Self(None, 0)
 
 
 @fieldwise_init

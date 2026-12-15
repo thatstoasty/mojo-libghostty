@@ -109,6 +109,14 @@ on `GHOSTTY_OUT_OF_SPACE`.
 
 ## Smaller friction
 
+- An origin keeps a borrowed value alive but does not stop the owner from being
+  mutated in a later statement. A `RowIterator`, `RowCells` or `raw_cells()`
+  span can outlive a `RenderState.update()` that invalidates it, and the
+  compiler accepts it; the docs say so instead.
+- A span over memory that C owns as `const` takes the mutability of the
+  owner's origin, so `raw_cells()` builds it with the owner's origin and then
+  converts it to an `ImmSpan`.
+
 - `Optional.value()` on a temporary of a non-`ImplicitlyCopyable` type cannot be
   moved out, so callers write `.value().copy()` (for example on `UnknownOsc`).
 - `ord("x")` returns `Int`, which does not compare with a `UInt8` byte without

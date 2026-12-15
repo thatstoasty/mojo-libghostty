@@ -49,6 +49,7 @@ from libghostty_mojo.c.render import (
     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_SELECTED,
     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE,
     GHOSTTY_RENDER_STATE_ROW_DATA_CELLS,
+    GHOSTTY_RENDER_STATE_ROW_DATA_CELLS_RAW,
     GHOSTTY_RENDER_STATE_ROW_DATA_DIRTY,
     GHOSTTY_RENDER_STATE_ROW_DATA_ID,
     GHOSTTY_RENDER_STATE_ROW_DATA_RAW,
@@ -73,7 +74,7 @@ from libghostty_mojo.c.render import (
     GhosttyRenderStateRowIterator,
     GhosttyRenderStateRowSelection,
 )
-from libghostty_mojo.c.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GhosttyCell, GhosttyRow, GhosttyStyle
+from libghostty_mojo.c.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GhosttyCell, GhosttyCellsView, GhosttyRow, GhosttyStyle
 from libghostty_mojo.c.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_OUT_OF_SPACE,
@@ -631,8 +632,8 @@ struct RenderState(Movable):
 
         Returns:
             An iterator positioned before the first row. Call `next` to move onto it.
-            It borrows this render state, so the state cannot be updated while
-            the iterator is in use.
+            It keeps this render state alive, but is only valid until the next
+            `update`, which Mojo does not stop you from calling meanwhile.
 
         Raises:
             Error: If the iterator could not be created.
@@ -846,6 +847,46 @@ struct RowIterator[origin: Origin](Movable):
         _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, _handle_ptr(handle))
         _ = handle
         return cells^
+
+    def raw_cells(self) raises -> ImmSpan[Cell, origin_of(Self.origin)]:
+        """Get every cell of the current row in one library call, without copying them.
+
+        One `Cell` per column, the same values `RowCells.cell` gives one at a
+        time. Use it when you only need each cell's packed value (codepoint,
+        width, whether it has text or styling); `RowCells` also resolves
+        graphemes, styles and colors.
+
+        ```mojo
+        from libghostty_mojo import RenderState, Terminal
+
+        def main() raises:
+            var term = Terminal(cols=4, rows=1)
+            term.write("hi")
+            var state = RenderState()
+            state.update(term)
+            var rows = state.row_iterator()
+            _ = rows.next()
+            for cell in rows.raw_cells():
+                print(cell.has_text())  # True, True, False, False
+        ```
+
+        Returns:
+            The cells, read-only. They keep the render state alive, but are only
+            valid until its next `update`, which Mojo does not stop you from
+            calling meanwhile.
+
+        Raises:
+            Error: If the cells could not be read, for example before the first `next`.
+        """
+        var view = _Out(GhosttyCellsView.empty())
+        _ = self._get(GHOSTTY_RENDER_STATE_ROW_DATA_CELLS_RAW, view.any())
+        var cells = view.value()
+        if not cells.ptr or cells.len == 0:
+            return ImmSpan[Cell, origin_of(Self.origin)]()
+        # `Cell` is a single-field wrapper over `GhosttyCell`, so the layouts match.
+        var first = cells.ptr.value().unsafe_mut_cast[Self.origin.mut]().unsafe_bitcast[Cell]().unsafe_origin_cast[Self.origin]()
+        # Read-only: the cells are the library's const memory.
+        return Span(Span[Cell, Self.origin](unsafe_ptr=first, length=Int(cells.len)))
 
     def row(self) raises -> Row:
         """Copy out the current row's flags, such as whether it soft-wraps.

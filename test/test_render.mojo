@@ -295,5 +295,55 @@ def test_row_wrap_flags() raises -> None:
     assert_true(rows.row().wrap_continuation())
     assert_false(rows.row().wrapped())
 
+def test_raw_cells_match_cell_by_cell() raises -> None:
+    var term = Terminal(cols=6, rows=2)
+    term.write("h\x1b[1mi\x1b[0m\u754c\r\nx")
+    var state = RenderState()
+    state.update(term)
+    var rows = state.row_iterator()
+    var row_count = 0
+    while rows.next():
+        var raw = rows.raw_cells()
+        assert_equal(len(raw), 6)
+        var cells = rows.cells()
+        var i = 0
+        while cells.next():
+            assert_true(raw[i] == cells.cell())
+            i += 1
+        assert_equal(i, 6)
+        row_count += 1
+    assert_equal(row_count, 2)
+
+
+def test_raw_cells_values() raises -> None:
+    var term = Terminal(cols=5, rows=1)
+    term.write("a\u754c")
+    var state = RenderState()
+    state.update(term)
+    var rows = state.row_iterator()
+    _ = rows.next()
+    var raw = rows.raw_cells()
+    assert_equal(raw[0].codepoint(), UInt32(ord("a")))
+    assert_true(raw[0].has_text())
+    assert_equal(raw[1].codepoint(), UInt32(0x754C))
+    assert_equal(raw[1].wide(), GHOSTTY_CELL_WIDE_WIDE)
+    assert_equal(raw[2].wide(), GHOSTTY_CELL_WIDE_SPACER_TAIL)
+    assert_false(raw[4].has_text())
+    var with_text = 0
+    for cell in raw:
+        if cell.has_text():
+            with_text += 1
+    assert_equal(with_text, 2)
+
+
+def test_raw_cells_before_next_raises() raises -> None:
+    var term = Terminal(cols=5, rows=1)
+    var state = RenderState()
+    state.update(term)
+    var rows = state.row_iterator()
+    with assert_raises():
+        _ = rows.raw_cells()
+
+
 def main() raises -> None:
     TestSuite.discover_tests[__functions_in_module()]().run()

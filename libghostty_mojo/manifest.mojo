@@ -45,6 +45,7 @@ from libghostty_mojo.c.render import (
     GhosttyRenderStateRowSelection,
 )
 from libghostty_mojo.c.screen import (
+    GhosttyCellsView,
     GhosttyGridRef,
     GhosttyPoint,
     GhosttyPointCoordinate,
@@ -191,6 +192,7 @@ def check_layouts() raises:
     _compare[GhosttyClipboardWriteReply]("GhosttyClipboardWriteReply", manifest, mismatches)
     _compare[GhosttyCodepoints]("GhosttyCodepoints", manifest, mismatches)
     _compare[GhosttyColorPaletteMask]("GhosttyColorPaletteMask", manifest, mismatches)
+    _compare[GhosttyCellsView]("GhosttyCellsView", manifest, mismatches)
     _compare[GhosttyColorRgb]("GhosttyColorRgb", manifest, mismatches)
     _compare[GhosttyColorX11Entry]("GhosttyColorX11Entry", manifest, mismatches)
     _compare[GhosttyGridRef]("GhosttyGridRef", manifest, mismatches)

@@ -40,12 +40,11 @@ decoding, logging and secure random bytes, and terminal snapshots:
 | `libghostty_mojo.color` | `parse_color` (X11 names, hex, `rgb:`/`rgbi:`), `parse_x11_color`, `parse_palette_entry` (`N=COLOR` config lines), `default_palette`, `generate_palette` (fill the 256-color cube and gray ramp around a theme), `luminance`, `perceived_luminance`, `contrast_ratio` and `x11_colors` |
 | `libghostty_mojo.unicode` | `codepoint_width`, `first_grapheme` and `text_width`: cell widths with the terminal's own width table and grapheme cluster rules (mode 2027 on or off) |
 | `libghostty_mojo.build_info` | `version()` and `build_info()`: the loaded library's version, optimization mode and which features it was built with |
+| `libghostty_mojo.allocator` | Custom allocators: implement `Allocator` (alloc and free, optionally resize and remap), wrap it in a `CustomAllocator` and pass `allocator=` to `Terminal`, `RenderState`, `SnapshotDecoder`, the parsers, events and encoders. What a terminal or render state creates (formatters, searches, iterators, restored terminals) uses the same allocator, and every user holds a reference, so it lives until the last one is freed. `SystemAllocator` (`posix_memalign`/`free`) is a memory source to wrap |
 | `libghostty_mojo.manifest` | `type_manifest()` (the loaded library's C type manifest as JSON), `type_layout` and `field_offset` (sizes, alignments and field offsets from it), and `check_layouts()`, which confirms at startup that every struct the bindings pass to C matches the installed library |
 
 Not bound yet: the `GHOSTTY_SYS_OPT_USERDATA` option (the hooks take static
-handlers instead), and custom allocators (`ghostty_alloc`/`ghostty_free` are
-bound at the raw layer for the PNG decoder, always with the allocator the
-library passes in). Some accessors are also left out on purpose:
+handlers instead). Some accessors are also left out on purpose:
 `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
@@ -100,8 +99,8 @@ origin:
   luminances this way until they ended with `_ = slot^`.
 
 Terminal effects are passed into each call (`term.write(data, effects)`)
-rather than stored on the terminal: this nightly has no way to build a value of
-an arbitrary type in raw heap memory, so the terminal cannot own a handler.
+rather than stored on the terminal: `Terminal` has no type parameter for a
+handler, so owning one would need a type-erased box like `CustomAllocator`'s.
 During the call the C userdata points at a stack context, and the callbacks
 are registered once per effects type and removed by any call without effects.
 Clipboard reads are opt-in (`comptime READS_CLIPBOARD = True`), because
@@ -202,7 +201,7 @@ libghostty_mojo/
   osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
   screen.mojo selection.mojo search.mojo effects.mojo encode.mojo color.mojo
   unicode.mojo build_info.mojo kitty.mojo sys.mojo png.mojo snapshot.mojo
-  manifest.mojo
+  manifest.mojo allocator.mojo
                        idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/

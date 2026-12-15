@@ -170,8 +170,11 @@ struct ghostty_vt(Movable):
 
     # --- OSC parser ---
 
-    def osc_new(self) raises -> GhosttyOscParser:
-        """Create a new OSC parser using the default allocator.
+    def osc_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyOscParser:
+        """Create a new OSC parser using the given or default allocator.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new parser. The caller owns it and must free it with `osc_free`.
@@ -180,7 +183,7 @@ struct ghostty_vt(Movable):
             Error: If the parser could not be created.
         """
         var out = _Out(Optional[GhosttyOscParser](None))
-        var code = self.lib._fn_ghostty_osc_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_osc_new(allocator, out.ptr())
         _check(code, "ghostty_osc_new")
         if not out.value():
             raise Error("ghostty_osc_new succeeded but returned NULL")
@@ -252,8 +255,11 @@ struct ghostty_vt(Movable):
 
     # --- SGR parser ---
 
-    def sgr_new(self) raises -> GhosttySgrParser:
-        """Create a new SGR parser using the default allocator.
+    def sgr_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttySgrParser:
+        """Create a new SGR parser using the given or default allocator.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new parser. The caller owns it and must free it with `sgr_free`.
@@ -262,7 +268,7 @@ struct ghostty_vt(Movable):
             Error: If the parser could not be created.
         """
         var out = _Out(Optional[GhosttySgrParser](None))
-        var code = self.lib._fn_ghostty_sgr_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_sgr_new(allocator, out.ptr())
         _check(code, "ghostty_sgr_new")
         if not out.value():
             raise Error("ghostty_sgr_new succeeded but returned NULL")
@@ -318,8 +324,11 @@ struct ghostty_vt(Movable):
 
     # --- Key events ---
 
-    def key_event_new(self) raises -> GhosttyKeyEvent:
-        """Create a new key event using the default allocator.
+    def key_event_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyKeyEvent:
+        """Create a new key event using the given or default allocator.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new event. The caller owns it and must free it with `key_event_free`.
@@ -328,7 +337,7 @@ struct ghostty_vt(Movable):
             Error: If the event could not be created.
         """
         var out = _Out(Optional[GhosttyKeyEvent](None))
-        var code = self.lib._fn_ghostty_key_event_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_key_event_new(allocator, out.ptr())
         _check(code, "ghostty_key_event_new")
         if not out.value():
             raise Error("ghostty_key_event_new succeeded but returned NULL")
@@ -492,8 +501,11 @@ struct ghostty_vt(Movable):
 
     # --- Key encoder ---
 
-    def key_encoder_new(self) raises -> GhosttyKeyEncoder:
-        """Create a new key encoder using the default allocator.
+    def key_encoder_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyKeyEncoder:
+        """Create a new key encoder using the given or default allocator.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new encoder. The caller owns it and must free it with `key_encoder_free`.
@@ -502,7 +514,7 @@ struct ghostty_vt(Movable):
             Error: If the encoder could not be created.
         """
         var out = _Out(Optional[GhosttyKeyEncoder](None))
-        var code = self.lib._fn_ghostty_key_encoder_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_key_encoder_new(allocator, out.ptr())
         _check(code, "ghostty_key_encoder_new")
         if not out.value():
             raise Error("ghostty_key_encoder_new succeeded but returned NULL")
@@ -574,12 +586,13 @@ struct ghostty_vt(Movable):
 
     # --- Terminal ---
 
-    def terminal_new(self, cols: UInt16, rows: UInt16) raises -> GhosttyTerminal:
-        """Create a new terminal using the default allocator.
+    def terminal_new(self, cols: UInt16, rows: UInt16, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyTerminal:
+        """Create a new terminal using the given or default allocator.
 
         Args:
             cols: Width in cells. Must be greater than zero.
             rows: Height in cells. Must be greater than zero.
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new terminal. The caller owns it and must free it with `terminal_free`.
@@ -589,7 +602,7 @@ struct ghostty_vt(Movable):
         """
         var out = _Out(Optional[GhosttyTerminal](None))
         var code = self.lib._fn_ghostty_terminal_new(
-            None, out.ptr(), cols, rows
+            allocator, out.ptr(), cols, rows
         )
         _check(code, "ghostty_terminal_new")
         if not out.value():
@@ -743,13 +756,14 @@ struct ghostty_vt(Movable):
 
     # --- Formatter ---
 
-    def formatter_terminal_new(self, terminal: GhosttyTerminal) raises -> GhosttyFormatter:
+    def formatter_terminal_new(self, terminal: GhosttyTerminal, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyFormatter:
         """Create a formatter for a terminal's active screen.
 
         The terminal must outlive the formatter.
 
         Args:
             terminal: The terminal to format.
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new formatter. The caller owns it and must free it with `formatter_free`.
@@ -759,7 +773,7 @@ struct ghostty_vt(Movable):
         """
         var out = _Out(Optional[GhosttyFormatter](None))
         var code = self.lib._fn_ghostty_formatter_terminal_new(
-            None, out.ptr(), terminal
+            allocator, out.ptr(), terminal
         )
         _check(code, "ghostty_formatter_terminal_new")
         if not out.value():
@@ -830,8 +844,11 @@ struct ghostty_vt(Movable):
 
     # --- Mouse ---
 
-    def mouse_event_new(self) raises -> GhosttyMouseEvent:
-        """Create a mouse event using the default allocator.
+    def mouse_event_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyMouseEvent:
+        """Create a mouse event using the given or default allocator.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it with `mouse_event_free`.
@@ -840,14 +857,17 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttyMouseEvent](None))
-        var code = self.lib._fn_ghostty_mouse_event_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_mouse_event_new(allocator, out.ptr())
         _check(code, "ghostty_mouse_event_new")
         if not out.value():
             raise Error("ghostty_mouse_event_new succeeded but returned NULL")
         return out.value().value()
 
-    def mouse_encoder_new(self) raises -> GhosttyMouseEncoder:
-        """Create a mouse encoder using the default allocator.
+    def mouse_encoder_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyMouseEncoder:
+        """Create a mouse encoder using the given or default allocator.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it with `mouse_encoder_free`.
@@ -856,7 +876,7 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttyMouseEncoder](None))
-        var code = self.lib._fn_ghostty_mouse_encoder_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_mouse_encoder_new(allocator, out.ptr())
         _check(code, "ghostty_mouse_encoder_new")
         if not out.value():
             raise Error("ghostty_mouse_encoder_new succeeded but returned NULL")
@@ -1035,8 +1055,11 @@ struct ghostty_vt(Movable):
 
     # --- Render state ---
 
-    def render_state_new(self) raises -> GhosttyRenderState:
-        """Create a render state using the default allocator.
+    def render_state_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyRenderState:
+        """Create a render state using the given or default allocator.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it with `render_state_free`.
@@ -1045,14 +1068,17 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttyRenderState](None))
-        var code = self.lib._fn_ghostty_render_state_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_render_state_new(allocator, out.ptr())
         _check(code, "ghostty_render_state_new")
         if not out.value():
             raise Error("ghostty_render_state_new succeeded but returned NULL")
         return out.value().value()
 
-    def render_state_row_iterator_new(self) raises -> GhosttyRenderStateRowIterator:
+    def render_state_row_iterator_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyRenderStateRowIterator:
         """Create an empty row iterator. Populate it with `GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR`.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it with `render_state_row_iterator_free`.
@@ -1061,14 +1087,17 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttyRenderStateRowIterator](None))
-        var code = self.lib._fn_ghostty_render_state_row_iterator_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_render_state_row_iterator_new(allocator, out.ptr())
         _check(code, "ghostty_render_state_row_iterator_new")
         if not out.value():
             raise Error("ghostty_render_state_row_iterator_new succeeded but returned NULL")
         return out.value().value()
 
-    def render_state_row_cells_new(self) raises -> GhosttyRenderStateRowCells:
+    def render_state_row_cells_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyRenderStateRowCells:
         """Create an empty row cells iterator. Populate it with `GHOSTTY_RENDER_STATE_ROW_DATA_CELLS`.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it with `render_state_row_cells_free`.
@@ -1077,7 +1106,7 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttyRenderStateRowCells](None))
-        var code = self.lib._fn_ghostty_render_state_row_cells_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_render_state_row_cells_new(allocator, out.ptr())
         _check(code, "ghostty_render_state_row_cells_new")
         if not out.value():
             raise Error("ghostty_render_state_row_cells_new succeeded but returned NULL")
@@ -1481,11 +1510,12 @@ struct ghostty_vt(Movable):
 
     # --- Selection ---
 
-    def selection_gesture_event_new(self, type: GhosttySelectionGestureEventType) raises -> GhosttySelectionGestureEvent:
+    def selection_gesture_event_new(self, type: GhosttySelectionGestureEventType, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttySelectionGestureEvent:
         """Create a reusable selection gesture event of a fixed type.
 
         Args:
             type: One of the `GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_*` constants.
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it.
@@ -1494,7 +1524,7 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttySelectionGestureEvent](None))
-        var code = self.lib._fn_ghostty_selection_gesture_event_new(None, out.ptr(), type)
+        var code = self.lib._fn_ghostty_selection_gesture_event_new(allocator, out.ptr(), type)
         _check(code, "ghostty_selection_gesture_event_new")
         if not out.value():
             raise Error("ghostty_selection_gesture_event_new succeeded but returned NULL")
@@ -1535,8 +1565,11 @@ struct ghostty_vt(Movable):
         """
         return self.lib._fn_ghostty_selection_gesture_event(gesture, terminal, event, out_selection)
 
-    def selection_gesture_new(self) raises -> GhosttySelectionGesture:
+    def selection_gesture_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttySelectionGesture:
         """Create selection gesture state.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it.
@@ -1545,7 +1578,7 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttySelectionGesture](None))
-        var code = self.lib._fn_ghostty_selection_gesture_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_selection_gesture_new(allocator, out.ptr())
         _check(code, "ghostty_selection_gesture_new")
         if not out.value():
             raise Error("ghostty_selection_gesture_new succeeded but returned NULL")
@@ -1717,11 +1750,12 @@ struct ghostty_vt(Movable):
 
     # --- Search ---
 
-    def search_new(self, terminal: GhosttyTerminal) raises -> GhosttySearch:
+    def search_new(self, terminal: GhosttyTerminal, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttySearch:
         """Create a search bound to a terminal.
 
         Args:
             terminal: The terminal to search.
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it.
@@ -1730,7 +1764,7 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttySearch](None))
-        var code = self.lib._fn_ghostty_search_new(None, out.ptr(), terminal)
+        var code = self.lib._fn_ghostty_search_new(allocator, out.ptr(), terminal)
         _check(code, "ghostty_search_new")
         if not out.value():
             raise Error("ghostty_search_new succeeded but returned NULL")
@@ -2152,8 +2186,11 @@ struct ghostty_vt(Movable):
         """
         return self.lib._fn_ghostty_kitty_graphics_image_get_multi(image, count, keys, values, out_written)
 
-    def kitty_graphics_placement_iterator_new(self) raises -> GhosttyKittyGraphicsPlacementIterator:
+    def kitty_graphics_placement_iterator_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyKittyGraphicsPlacementIterator:
         """Create an empty placement iterator. Fill it with `GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR`.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it with `kitty_graphics_placement_iterator_free`.
@@ -2162,7 +2199,7 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttyKittyGraphicsPlacementIterator](None))
-        var code = self.lib._fn_ghostty_kitty_graphics_placement_iterator_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_kitty_graphics_placement_iterator_new(allocator, out.ptr())
         _check(code, "ghostty_kitty_graphics_placement_iterator_new")
         if not out.value():
             raise Error("ghostty_kitty_graphics_placement_iterator_new succeeded but returned NULL")
@@ -2319,8 +2356,11 @@ struct ghostty_vt(Movable):
 
     # --- Render state images ---
 
-    def render_state_image_iterator_new(self) raises -> GhosttyRenderStateImageIterator:
+    def render_state_image_iterator_new(self, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyRenderStateImageIterator:
         """Create an empty image iterator. Fill it with `GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR`.
+
+        Args:
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The new handle. The caller owns it and must free it with `render_state_image_iterator_free`.
@@ -2329,7 +2369,7 @@ struct ghostty_vt(Movable):
             Error: If it could not be created.
         """
         var out = _Out(Optional[GhosttyRenderStateImageIterator](None))
-        var code = self.lib._fn_ghostty_render_state_image_iterator_new(None, out.ptr())
+        var code = self.lib._fn_ghostty_render_state_image_iterator_new(allocator, out.ptr())
         _check(code, "ghostty_render_state_image_iterator_new")
         if not out.value():
             raise Error("ghostty_render_state_image_iterator_new succeeded but returned NULL")
@@ -2485,11 +2525,12 @@ struct ghostty_vt(Movable):
         """
         return self.lib._fn_ghostty_snapshot_encode_alloc(terminal, allocator, out_ptr, out_len)
 
-    def snapshot_decoder_new(self, reader: GhosttyReader) raises -> GhosttySnapshotDecoder:
+    def snapshot_decoder_new(self, reader: GhosttyReader, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttySnapshotDecoder:
         """Create a snapshot decoder that pulls bytes from a reader callback.
 
         Args:
             reader: The source. It must stay valid until the decoder finishes or is freed.
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The decoder. Free it with `snapshot_decoder_free`.
@@ -2498,15 +2539,16 @@ struct ghostty_vt(Movable):
             Error: If the decoder could not be created.
         """
         var out = _Out(Optional[GhosttySnapshotDecoder](None))
-        _check(self.lib._fn_ghostty_snapshot_decoder_new(None, out.ptr(), reader), "ghostty_snapshot_decoder_new")
+        _check(self.lib._fn_ghostty_snapshot_decoder_new(allocator, out.ptr(), reader), "ghostty_snapshot_decoder_new")
         return out.value().value()
 
-    def snapshot_decoder_new_buf(self, data: ImmutExternalPointer[UInt8], length: c_size_t) raises -> GhosttySnapshotDecoder:
+    def snapshot_decoder_new_buf(self, data: ImmutExternalPointer[UInt8], length: c_size_t, allocator: Optional[GhosttyAllocator] = None) raises -> GhosttySnapshotDecoder:
         """Create a snapshot decoder over bytes in memory, which are not copied.
 
         Args:
             data: The snapshot. It must stay valid and unchanged until the decoder finishes or is freed.
             length: Its length in bytes.
+            allocator: The allocator, or None for the library's default.
 
         Returns:
             The decoder. Free it with `snapshot_decoder_free`.
@@ -2516,7 +2558,7 @@ struct ghostty_vt(Movable):
         """
         var out = _Out(Optional[GhosttySnapshotDecoder](None))
         _check(
-            self.lib._fn_ghostty_snapshot_decoder_new_buf(None, out.ptr(), data, length),
+            self.lib._fn_ghostty_snapshot_decoder_new_buf(allocator, out.ptr(), data, length),
             "ghostty_snapshot_decoder_new_buf",
         )
         return out.value().value()

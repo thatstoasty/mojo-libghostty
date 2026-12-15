@@ -76,6 +76,8 @@ from libghostty_mojo.c.terminal import (
     GhosttyTerminalWriteStop,
 )
 from libghostty_mojo.c.types import (
+    GhosttyAllocatorRecord,
+    GhosttyAllocatorVtable,
     GhosttyColorRgb,
     GhosttySgrAttribute,
     GhosttySgrUnknown,
@@ -184,6 +186,8 @@ def check_layouts() raises:
     """
     var manifest = type_manifest().as_bytes()
     var mismatches = List[String]()
+    _compare[GhosttyAllocatorRecord]("GhosttyAllocator", manifest, mismatches)
+    _compare[GhosttyAllocatorVtable]("GhosttyAllocatorVtable", manifest, mismatches)
     _compare[GhosttyBuffer]("GhosttyBuffer", manifest, mismatches)
     _compare[GhosttyClipboardContent]("GhosttyClipboardContent", manifest, mismatches)
     _compare[GhosttyClipboardRead]("GhosttyClipboardRead", manifest, mismatches)

@@ -28,6 +28,7 @@ input arrived: call `Terminal.set_continuation_max_bytes` first.
 from std.ffi import c_size_t
 from std.memory import Allocation, Layout, alloc, dealloc
 
+from libghostty_mojo.allocator import CustomAllocator, _handle
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
@@ -221,26 +222,34 @@ struct SnapshotDecoder(Movable):
     """Destroys `_reader`."""
     var _terminal: Optional[GhosttyTerminal]
     """The terminal `ready` returned, which `next` writes into."""
+    var _allocator: Optional[CustomAllocator]
+    """The allocator this object and what it creates use, or None for the library's default. Holding it keeps it alive."""
 
-    def __init__(out self, var data: List[UInt8]) raises:
+    def __init__(out self, var data: List[UInt8], *, var allocator: Optional[CustomAllocator] = None) raises:
         """Create a decoder over snapshot bytes in memory.
 
         Args:
             data: The snapshot. Bytes after its end are ignored; see `source_offset`.
+            allocator: The allocator for the decoder and the terminal it restores, or None for the library's default.
 
         Raises:
             Error: If the decoder could not be created.
         """
         self._source = data^
         self._ptr = ghostty_ffi()[].snapshot_decoder_new_buf(
-            self._source.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(len(self._source))
+            self._source.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            c_size_t(len(self._source)),
+            _handle(allocator),
         )
+        self._allocator = allocator^
         self._reader = self._source.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]().unsafe_bitcast[NoneType]()
         self._free_reader = _free_nothing
         self._terminal = None
 
     @staticmethod
-    def from_reader[R: SnapshotReader](var reader: R) raises -> Self:
+    def from_reader[
+        R: SnapshotReader
+    ](var reader: R, *, var allocator: Optional[CustomAllocator] = None) raises -> Self:
         """Create a decoder that reads the snapshot from `reader` as it decodes.
 
         Parameters:
@@ -248,6 +257,7 @@ struct SnapshotDecoder(Movable):
 
         Args:
             reader: The source. The decoder owns it from now on.
+            allocator: The allocator for the decoder and the terminal it restores, or None for the library's default.
 
         Returns:
             The decoder.
@@ -255,10 +265,12 @@ struct SnapshotDecoder(Movable):
         Raises:
             Error: If the decoder could not be created.
         """
-        return Self(_reader=reader^)
+        return Self(_reader=reader^, _allocator=allocator^)
 
     @doc_hidden
-    def __init__[R: SnapshotReader](out self, *, var _reader: R) raises:
+    def __init__[
+        R: SnapshotReader
+    ](out self, *, var _reader: R, var _allocator: Optional[CustomAllocator]) raises:
         """Create a decoder over a reader. Use `from_reader`.
 
         Parameters:
@@ -266,6 +278,7 @@ struct SnapshotDecoder(Movable):
 
         Args:
             _reader: The source.
+            _allocator: The allocator, or None.
 
         Raises:
             Error: If the decoder could not be created.
@@ -280,8 +293,11 @@ struct SnapshotDecoder(Movable):
         self._reader = box.unsafe_bitcast[NoneType]()
         self._free_reader = _free_box[R]
         self._terminal = None
+        self._allocator = _allocator^
         try:
-            self._ptr = ghostty_ffi()[].snapshot_decoder_new(GhosttyReader(read_address, UInt(Int(box))))
+            self._ptr = ghostty_ffi()[].snapshot_decoder_new(
+                GhosttyReader(read_address, UInt(Int(box))), _handle(self._allocator)
+            )
         except e:
             _free_box[R](self._reader)
             raise e^
@@ -290,9 +306,11 @@ struct SnapshotDecoder(Movable):
         """Free the decoder. A restored terminal stays usable with the history restored so far."""
         ghostty_ffi()[].snapshot_decoder_free(self._ptr)
         self._free_reader(self._reader)
+        # Last: freeing above may call into the allocator, and Mojo would
+        # otherwise destroy this unused field before the body runs.
+        _ = self._allocator^
 
     # --- Options ---
-
     def _set[T: Copyable & Deinitable](mut self, option: GhosttySnapshotDecoderOption, value: Optional[T], name: StaticString) raises:
         """Set an option, or restore its default with None.
 
@@ -559,7 +577,7 @@ struct SnapshotDecoder(Movable):
         """
         var out = _Out(Optional[GhosttyTerminal](None))
         _check(ghostty_ffi()[].snapshot_decoder_decode(self._ptr, out.ptr()), "ghostty_snapshot_decoder_decode")
-        return Terminal(unsafe_handle=out.value().value())
+        return Terminal(unsafe_handle=out.value().value(), allocator=self._allocator.copy())
 
     def ready(mut self) raises -> Terminal:
         """Restore everything needed to show the terminal; older scrollback and image pixels follow through `next`.
@@ -576,7 +594,7 @@ struct SnapshotDecoder(Movable):
         var out = _Out(Optional[GhosttyTerminal](None))
         _check(ghostty_ffi()[].snapshot_decoder_ready(self._ptr, out.ptr()), "ghostty_snapshot_decoder_ready")
         self._terminal = out.value()
-        return Terminal(unsafe_handle=out.value().value())
+        return Terminal(unsafe_handle=out.value().value(), allocator=self._allocator.copy())
 
     def next(mut self, mut terminal: Terminal) raises -> Optional[SnapshotProgress]:
         """Restore one more history page, or one image's pixels, into the terminal from `ready`.

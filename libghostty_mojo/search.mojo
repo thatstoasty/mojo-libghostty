@@ -2,6 +2,7 @@
 
 from std.ffi import c_size_t
 
+from libghostty_mojo.allocator import CustomAllocator, _handle
 from libghostty_mojo._ptr import _Out, _imm_any
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
@@ -76,7 +77,7 @@ struct Search[origin: ImmOrigin](Movable):
             Error: If the search could not be created.
         """
         self._terminal = Pointer(to=terminal)
-        self._ptr = ghostty_ffi()[].search_new(terminal._ptr)
+        self._ptr = ghostty_ffi()[].search_new(terminal._ptr, _handle(terminal._allocator))
 
     def __deinit__(deinit self):
         """Free the search and release what it tracks in the terminal."""

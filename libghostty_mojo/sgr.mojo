@@ -2,6 +2,7 @@
 
 from std.ffi import c_char, c_size_t
 
+from libghostty_mojo.allocator import CustomAllocator, _handle
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
@@ -39,25 +40,33 @@ struct SgrParser(Movable):
 
     var _ptr: GhosttySgrParser
     """The underlying parser handle."""
+    var _allocator: Optional[CustomAllocator]
+    """The allocator this object and what it creates use, or None for the library's default. Holding it keeps it alive."""
     var _params: List[UInt16]
     """Owned copy of the loaded parameters. `libghostty-vt` borrows these."""
     var _separators: List[UInt8]
     """Owned copy of the loaded separators. `libghostty-vt` borrows these."""
 
-    def __init__(out self) raises:
+    def __init__(out self, *, var allocator: Optional[CustomAllocator] = None) raises:
         """Create a new SGR parser.
+
+        Args:
+            allocator: The allocator for this object and what it creates, or None for the library's default.
 
         Raises:
             Error: If the parser could not be created.
         """
-        self._ptr = ghostty_ffi()[].sgr_new()
+        self._ptr = ghostty_ffi()[].sgr_new(_handle(allocator))
+        self._allocator = allocator^
         self._params = []
         self._separators = []
 
     def __deinit__(deinit self):
         """Free the parser."""
         ghostty_ffi()[].sgr_free(self._ptr)
-
+        # Last: freeing above may call into the allocator, and Mojo would
+        # otherwise destroy this unused field before the body runs.
+        _ = self._allocator^
     def reset(mut self):
         """Reset the parser to its initial state."""
         ghostty_ffi()[].sgr_reset(self._ptr)

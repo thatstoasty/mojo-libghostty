@@ -30,6 +30,7 @@ only valid until the terminal next changes.
 
 from std.ffi import c_size_t
 
+from libghostty_mojo.allocator import CustomAllocator, _handle
 from libghostty_mojo._ptr import _Out, _imm_any
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
@@ -400,7 +401,7 @@ struct KittyPlacements[origin: ImmOrigin](Movable):
             Error: If the iterator could not be created or the mask is invalid.
         """
         self._graphics = graphics
-        self._ptr = ghostty_ffi()[].kitty_graphics_placement_iterator_new()
+        self._ptr = ghostty_ffi()[].kitty_graphics_placement_iterator_new(_handle(graphics._terminal[]._allocator))
         if layers != 0:
             var mask = layers
             var code = ghostty_ffi()[].kitty_graphics_placement_iterator_set(

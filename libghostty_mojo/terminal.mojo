@@ -2,6 +2,7 @@
 
 from std.ffi import c_size_t
 
+from libghostty_mojo.allocator import CustomAllocator, _handle
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
@@ -344,36 +345,44 @@ struct Terminal(Movable):
     """The underlying terminal handle."""
     var _effects_id: UInt
     """Which effects type's callbacks are installed, or 0 for none."""
+    var _allocator: Optional[CustomAllocator]
+    """The allocator this object and what it creates use, or None for the library's default. Holding it keeps it alive."""
 
-    def __init__(out self, cols: Int, rows: Int) raises:
+    def __init__(out self, cols: Int, rows: Int, *, var allocator: Optional[CustomAllocator] = None) raises:
         """Create a terminal.
 
         Args:
             cols: Width in cells, 1-65535.
             rows: Height in cells, 1-65535.
+            allocator: The allocator for this object and what it creates, or None for the library's default.
 
         Raises:
             Error: If the size is out of range or the terminal could not be created.
         """
-        self._ptr = ghostty_ffi()[].terminal_new(_as_u16(cols, "cols"), _as_u16(rows, "rows"))
+        self._ptr = ghostty_ffi()[].terminal_new(_as_u16(cols, "cols"), _as_u16(rows, "rows"), _handle(allocator))
         self._effects_id = 0
+        self._allocator = allocator^
 
     @doc_hidden
-    def __init__(out self, *, unsafe_handle: GhosttyTerminal):
+    def __init__(out self, *, unsafe_handle: GhosttyTerminal, var allocator: Optional[CustomAllocator] = None):
         """Take ownership of a terminal handle the library created, such as a restored snapshot.
 
         Args:
             unsafe_handle: The handle. This value frees it.
+            allocator: The allocator the handle was created with, kept alive with it.
         """
         self._ptr = unsafe_handle
         self._effects_id = 0
+        self._allocator = allocator^
 
     def __deinit__(deinit self):
         """Free the terminal."""
         ghostty_ffi()[].terminal_free(self._ptr)
+        # Last: freeing above may call into the allocator, and Mojo would
+        # otherwise destroy this unused field before the body runs.
+        _ = self._allocator^
 
     # --- Input ---
-
     def write(mut self, data: StringSpan):
         """Feed VT-encoded text, such as a program's output, to the terminal.
 
@@ -1553,7 +1562,7 @@ struct Terminal(Movable):
         Raises:
             Error: If the formatter could not be created.
         """
-        return Formatter[origin](Pointer(to=self), ghostty_ffi()[].formatter_terminal_new(self._ptr))
+        return Formatter[origin](Pointer(to=self), ghostty_ffi()[].formatter_terminal_new(self._ptr, _handle(self._allocator)))
 
     def plain_text(self) raises -> String:
         """Get the active screen as plain text, with trailing spaces trimmed.
@@ -1780,13 +1789,13 @@ struct Formatter[origin: Origin](Movable):
         var ptr = _Out(Optional[MutExternalPointer[UInt8]](None))
         var length = _Out(c_size_t(0))
         _check(
-            ghostty_ffi()[].formatter_format_alloc(self._ptr, None, ptr.ptr(), length.ptr()),
+            ghostty_ffi()[].formatter_format_alloc(self._ptr, _handle(self._terminal[]._allocator), ptr.ptr(), length.ptr()),
             "ghostty_formatter_format_alloc",
         )
         var bytes = List[UInt8]()
         if ptr.value():
             bytes.extend(Span(unsafe_ptr=ptr.value().value(), length=Int(length.value())))
-            ghostty_ffi()[].free(None, ptr.value().value(), length.value())
+            ghostty_ffi()[].free(_handle(self._terminal[]._allocator), ptr.value().value(), length.value())
         return bytes^
 
     def format_to[W: ByteWriter](self, mut writer: W) raises:

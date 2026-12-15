@@ -2,6 +2,7 @@
 
 from std.ffi import c_size_t
 
+from libghostty_mojo.allocator import CustomAllocator, _handle
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
@@ -57,16 +58,22 @@ struct KeyEvent(Movable):
 
     var _ptr: GhosttyKeyEvent
     """The underlying event handle."""
+    var _allocator: Optional[CustomAllocator]
+    """The allocator this object and what it creates use, or None for the library's default. Holding it keeps it alive."""
     var _utf8: String
     """Owned copy of the UTF-8 text. `libghostty-vt` borrows it rather than copying."""
 
-    def __init__(out self) raises:
+    def __init__(out self, *, var allocator: Optional[CustomAllocator] = None) raises:
         """Create a new key event, defaulting to a press of an unidentified key.
+
+        Args:
+            allocator: The allocator for this object and what it creates, or None for the library's default.
 
         Raises:
             Error: If the event could not be created.
         """
-        self._ptr = ghostty_ffi()[].key_event_new()
+        self._ptr = ghostty_ffi()[].key_event_new(_handle(allocator))
+        self._allocator = allocator^
         self._utf8 = String()
         ghostty_ffi()[].key_event_set_action(self._ptr, GHOSTTY_KEY_ACTION_PRESS)
         ghostty_ffi()[].key_event_set_key(self._ptr, GHOSTTY_KEY_UNIDENTIFIED)
@@ -74,7 +81,9 @@ struct KeyEvent(Movable):
     def __deinit__(deinit self):
         """Free the event."""
         ghostty_ffi()[].key_event_free(self._ptr)
-
+        # Last: freeing above may call into the allocator, and Mojo would
+        # otherwise destroy this unused field before the body runs.
+        _ = self._allocator^
     def set_action(mut self, action: GhosttyKeyAction):
         """Set whether this is a press, release or repeat.
 
@@ -219,19 +228,27 @@ struct KeyEncoder(Movable):
 
     var _ptr: GhosttyKeyEncoder
     """The underlying encoder handle."""
+    var _allocator: Optional[CustomAllocator]
+    """The allocator this object and what it creates use, or None for the library's default. Holding it keeps it alive."""
 
-    def __init__(out self) raises:
+    def __init__(out self, *, var allocator: Optional[CustomAllocator] = None) raises:
         """Create a new key encoder with default options.
+
+        Args:
+            allocator: The allocator for this object and what it creates, or None for the library's default.
 
         Raises:
             Error: If the encoder could not be created.
         """
-        self._ptr = ghostty_ffi()[].key_encoder_new()
+        self._ptr = ghostty_ffi()[].key_encoder_new(_handle(allocator))
+        self._allocator = allocator^
 
     def __deinit__(deinit self):
         """Free the encoder."""
         ghostty_ffi()[].key_encoder_free(self._ptr)
-
+        # Last: freeing above may call into the allocator, and Mojo would
+        # otherwise destroy this unused field before the body runs.
+        _ = self._allocator^
     def _set[T: TrivialRegisterPassable](mut self, option: GhosttyKeyEncoderOption, value: T) raises:
         """Set an encoder option, passing `value` to C by pointer.
 

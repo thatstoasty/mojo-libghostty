@@ -40,12 +40,67 @@ comptime GHOSTTY_UNSUPPORTED = -8
 """The library cannot do what was asked: the key is newer than the library, or the feature was compiled out."""
 
 comptime GhosttyAllocator = ImmutExternalPointer[NoneType]
-"""Pointer to a custom `GhosttyAllocator`.
+"""Pointer to a C `GhosttyAllocator` (a `GhosttyAllocatorRecord` here).
 
 Every `libghostty-vt` entry point that takes an allocator accepts NULL to mean
-"use the default allocator" (libc malloc/free when libc is linked), so these
-bindings always pass `None`. Custom allocators are not bound.
+"use the default allocator". Pass `CustomAllocator.handle()` for your own.
 """
+
+comptime GhosttyAllocatorAllocFn = def(
+    MutExternalPointer[NoneType], c_size_t, UInt8, UInt
+) abi("C") thin -> Optional[MutExternalPointer[UInt8]]
+"""C `GhosttyAllocatorAllocFn`: `(ctx, len, log2 alignment, return address) -> memory or NULL`."""
+comptime GhosttyAllocatorResizeFn = def(
+    MutExternalPointer[NoneType], MutExternalPointer[UInt8], c_size_t, UInt8, c_size_t, UInt
+) abi("C") thin -> Bool
+"""C `GhosttyAllocatorResizeFn`: `(ctx, memory, len, log2 alignment, new len, return address) -> resized in place`."""
+comptime GhosttyAllocatorRemapFn = def(
+    MutExternalPointer[NoneType], MutExternalPointer[UInt8], c_size_t, UInt8, c_size_t, UInt
+) abi("C") thin -> Optional[MutExternalPointer[UInt8]]
+"""C `GhosttyAllocatorRemapFn`: like resize, but may return a new address; NULL if it would need a copy."""
+comptime GhosttyAllocatorFreeFn = def(
+    MutExternalPointer[NoneType], MutExternalPointer[UInt8], c_size_t, UInt8, UInt
+) abi("C") thin -> None
+"""C `GhosttyAllocatorFreeFn`: `(ctx, memory, len, log2 alignment, return address)`."""
+
+
+@fieldwise_init
+struct GhosttyAllocatorVtable(TrivialRegisterPassable):
+    """The functions of a custom allocator. Mirrors the 64-byte C `GhosttyAllocatorVtable`.
+
+    Each field holds a function address, 0 for NULL. `alloc` and `free` are required.
+    """
+
+    var alloc: UInt
+    """Address of a `GhosttyAllocatorAllocFn`."""
+    var resize: UInt
+    """Address of a `GhosttyAllocatorResizeFn`, or 0."""
+    var remap: UInt
+    """Address of a `GhosttyAllocatorRemapFn`, or 0."""
+    var free: UInt
+    """Address of a `GhosttyAllocatorFreeFn`."""
+    var _reserved0: UInt
+    """Reserved; must be 0."""
+    var _reserved1: UInt
+    """Reserved; must be 0."""
+    var _reserved2: UInt
+    """Reserved; must be 0."""
+    var _reserved3: UInt
+    """Reserved; must be 0."""
+
+
+@fieldwise_init
+struct GhosttyAllocatorRecord(TrivialRegisterPassable):
+    """A custom allocator: context and vtable. Mirrors the 16-byte C `GhosttyAllocator` struct.
+
+    The library does not copy it: it must stay at the same address for as
+    long as anything allocated with it is in use.
+    """
+
+    var ctx: UInt
+    """Address passed unchanged to every vtable function."""
+    var vtable: UInt
+    """Address of the `GhosttyAllocatorVtable`."""
 
 # Opaque handle types. Each of these is a `struct Foo *` typedef in the C
 # headers, so they are all plain pointers on the Mojo side.

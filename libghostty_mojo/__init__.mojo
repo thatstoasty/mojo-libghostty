@@ -35,6 +35,7 @@ from libghostty_mojo.encode import (
 from libghostty_mojo.key import KeyEncoder, KeyEvent
 from libghostty_mojo.kitty import KittyGraphics, KittyImage, KittyPlacementGeometry, KittyPlacements
 from libghostty_mojo.mouse import MouseEncoder, MouseEvent
+from libghostty_mojo.allocator import Allocator, CustomAllocator, SystemAllocator
 from libghostty_mojo.manifest import TypeLayout, check_layouts, field_offset, type_layout, type_manifest
 from libghostty_mojo.osc import (
     OSC_TERMINATOR_BEL,

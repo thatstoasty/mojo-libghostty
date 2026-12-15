@@ -17,18 +17,6 @@ struct) are not bound: nothing could use or test them. A `TODO(win32)` above
 track it. `KeyEncoder.set_win32_input(True)` still works, without Windows key
 details.
 
-### No way to build a value of an arbitrary type in raw heap memory
-
-This nightly replaced its raw allocation API (`alloc` takes a `Layout` and
-returns an `Allocation`) and offers no supported way to move a value of a
-generic type into heap memory and later destroy it there. So a `Terminal`
-cannot own a `TerminalEffects` handler of any type.
-
-Workaround: effects are passed into each call (`term.write(data, effects)`).
-During the call the C userdata points at a stack context, and the callbacks
-are registered once per effects type (`libghostty_mojo/effects.mojo`). The
-README's design notes explain this.
-
 ## Bugs that needed workarounds
 
 ### C writes through a pointer to a stack local are not seen
@@ -65,7 +53,13 @@ runs:
   `ghostty_terminal_continuation_alloc` ran, which then returned zeroed bytes.
   A C repro showed the library was fine.
 
-Workaround: end the scope with `_ = slot^` or `_ = term^`. Wrapper types that
+- A `__deinit__` destroys any field its body does not use *before* the body
+  runs. A type that freed its C object in `__deinit__` released its
+  `CustomAllocator` first, so the library freed memory into an allocator that
+  no longer existed, and the program crashed.
+
+Workaround: end the scope with `_ = slot^` or `_ = term^`, and end each
+`__deinit__` that frees C memory with `_ = self._allocator^`. Wrapper types that
 borrow a C object (`OscCommand`, `Formatter`, `GridRef`, `Selection`, `Search`
 and others) hold a `Pointer` back to their owner so it stays alive.
 
@@ -81,6 +75,15 @@ on `GHOSTTY_OUT_OF_SPACE`.
 
 ## Gaps that shaped the API
 
+- **A terminal cannot hold an effects handler of any type.** Effects are passed
+  into each call (`term.write(data, effects)`) rather than stored on the
+  terminal. This was first blamed on the nightly having no way to build a value
+  of a generic type in heap memory. That turned out to be wrong:
+  `alloc(Layout[T](length=1)).unsafe_leak()` plus `unsafe_write` does it, and
+  `SnapshotDecoder.from_reader` and `CustomAllocator` box values that way. What
+  remains is that `Terminal` has no type parameter for its handler, so it would
+  need a type-erased box with a function pointer to destroy it, as
+  `CustomAllocator` uses. Storing effects that way is possible future work.
 - **No unions.** C tagged unions (`GhosttyPoint`, `GhosttyTerminalScrollViewport`,
   `GhosttySgrAttribute`, `GhosttyStyleColor`) are mirrored as a tag plus padding
   or raw storage, with accessor methods that reinterpret the bytes.
@@ -104,6 +107,9 @@ on `GHOSTTY_OUT_OF_SPACE`.
   literal is UTF-8 encoded into 2 bytes, so binary test data (PNG signatures,
   C1 control bytes) is built as `List[UInt8]`.
 - **No `memcpy` in `std.memory`.** Copies use `List.extend` with a `Span`.
+- **`Layout` takes its alignment from the type only.** There is no way to ask
+  `std.memory` for bytes at a runtime alignment, so `SystemAllocator` calls
+  libc's `posix_memalign` and `free` through `external_call`.
 - **No JSON reader in the standard library.** `libghostty_mojo/manifest.mojo`
   has a minimal one to read the library's type manifest.
 

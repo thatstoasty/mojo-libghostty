@@ -2,6 +2,7 @@
 
 from std.ffi import c_size_t
 
+from libghostty_mojo.allocator import CustomAllocator, _handle
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
@@ -45,20 +46,28 @@ struct MouseEvent(Movable):
 
     var _ptr: GhosttyMouseEvent
     """The underlying event handle."""
+    var _allocator: Optional[CustomAllocator]
+    """The allocator this object and what it creates use, or None for the library's default. Holding it keeps it alive."""
 
-    def __init__(out self) raises:
+    def __init__(out self, *, var allocator: Optional[CustomAllocator] = None) raises:
         """Create a press event with no button at (0, 0).
+
+        Args:
+            allocator: The allocator for this object and what it creates, or None for the library's default.
 
         Raises:
             Error: If the event could not be created.
         """
-        self._ptr = ghostty_ffi()[].mouse_event_new()
+        self._ptr = ghostty_ffi()[].mouse_event_new(_handle(allocator))
+        self._allocator = allocator^
         _check(ghostty_ffi()[].mouse_event_set_action(self._ptr, GHOSTTY_MOUSE_ACTION_PRESS), "set_action")
 
     def __deinit__(deinit self):
         """Free the event."""
         ghostty_ffi()[].mouse_event_free(self._ptr)
-
+        # Last: freeing above may call into the allocator, and Mojo would
+        # otherwise destroy this unused field before the body runs.
+        _ = self._allocator^
     def set_action(mut self, action: GhosttyMouseAction) raises:
         """Set whether this is a press, release or motion.
 
@@ -189,19 +198,27 @@ struct MouseEncoder(Movable):
 
     var _ptr: GhosttyMouseEncoder
     """The underlying encoder handle."""
+    var _allocator: Optional[CustomAllocator]
+    """The allocator this object and what it creates use, or None for the library's default. Holding it keeps it alive."""
 
-    def __init__(out self) raises:
+    def __init__(out self, *, var allocator: Optional[CustomAllocator] = None) raises:
         """Create an encoder with tracking off, X10 format and a 1x1 pixel size.
+
+        Args:
+            allocator: The allocator for this object and what it creates, or None for the library's default.
 
         Raises:
             Error: If the encoder could not be created.
         """
-        self._ptr = ghostty_ffi()[].mouse_encoder_new()
+        self._ptr = ghostty_ffi()[].mouse_encoder_new(_handle(allocator))
+        self._allocator = allocator^
 
     def __deinit__(deinit self):
         """Free the encoder."""
         ghostty_ffi()[].mouse_encoder_free(self._ptr)
-
+        # Last: freeing above may call into the allocator, and Mojo would
+        # otherwise destroy this unused field before the body runs.
+        _ = self._allocator^
     def _set[T: TrivialRegisterPassable](mut self, option: GhosttyMouseEncoderOption, value: T) raises:
         """Set an option, passing `value` to C by pointer.
 

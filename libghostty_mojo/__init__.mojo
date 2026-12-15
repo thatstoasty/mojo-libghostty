@@ -33,6 +33,7 @@ from libghostty_mojo.encode import (
     encode_size_report,
 )
 from libghostty_mojo.key import KeyEncoder, KeyEvent
+from libghostty_mojo.kitty import KittyGraphics, KittyImage, KittyPlacementGeometry, KittyPlacements
 from libghostty_mojo.mouse import MouseEncoder, MouseEvent
 from libghostty_mojo.osc import (
     OSC_TERMINATOR_BEL,
@@ -42,7 +43,7 @@ from libghostty_mojo.osc import (
     OscParser,
 )
 from libghostty_mojo.paste import encode_paste, is_paste_safe
-from libghostty_mojo.render import RenderState, RowCells, RowIterator
+from libghostty_mojo.render import ImageIterator, ImagePlacement, RenderState, RowCells, RowIterator
 from libghostty_mojo.screen import Cell, GridRef, Point, Row, TrackedGridRef
 from libghostty_mojo.search import Search
 from libghostty_mojo.selection import (

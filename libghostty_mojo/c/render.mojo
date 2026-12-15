@@ -15,9 +15,19 @@ comptime GhosttyRenderStateRowIterator = MutExternalPointer[NoneType]
 """Opaque handle to a render state row iterator."""
 comptime GhosttyRenderStateRowCells = MutExternalPointer[NoneType]
 """Opaque handle to a render state row cells iterator."""
+comptime GhosttyRenderStateImageIterator = MutExternalPointer[NoneType]
+"""Opaque handle to a render state image placement iterator."""
 
 comptime GhosttyRenderStateDirty = c_int
 """Type alias for the render state dirty enumeration."""
+comptime GhosttyImageLayer = c_int
+"""Type alias for the image layer enumeration."""
+comptime GhosttyImageProtocol = c_int
+"""Type alias for the image protocol enumeration."""
+comptime GhosttyRenderStateKittyPlacementKind = c_int
+"""Type alias for the Kitty placement kind enumeration."""
+comptime GhosttyRenderStateImageData = c_int
+"""Type alias for the render state image data key enumeration."""
 comptime GhosttyRenderStateData = c_int
 """Type alias for the render state data key enumeration."""
 comptime GhosttyRenderStateOption = c_int
@@ -256,3 +266,73 @@ comptime GHOSTTY_CURSOR_STYLE_UNDERLINE = 2
 """Underline cursor (DECSCUSR 3, 4)."""
 comptime GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW = 3
 """Hollow block cursor."""
+
+# GhosttyImageLayer.
+comptime GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND = 0
+"""Below the cell background colors."""
+comptime GHOSTTY_IMAGE_LAYER_BELOW_TEXT = 1
+"""Above the cell background colors and below the text."""
+comptime GHOSTTY_IMAGE_LAYER_ABOVE_TEXT = 2
+"""Above the text."""
+
+# Layer masks for filters such as `GHOSTTY_KITTY_GRAPHICS_PLACEMENT_ITERATOR_OPT_LAYER`.
+comptime GHOSTTY_IMAGE_LAYER_MASK_BELOW_BACKGROUND = UInt32(1) << GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND
+"""Mask bit for `GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND`."""
+comptime GHOSTTY_IMAGE_LAYER_MASK_BELOW_TEXT = UInt32(1) << GHOSTTY_IMAGE_LAYER_BELOW_TEXT
+"""Mask bit for `GHOSTTY_IMAGE_LAYER_BELOW_TEXT`."""
+comptime GHOSTTY_IMAGE_LAYER_MASK_ABOVE_TEXT = UInt32(1) << GHOSTTY_IMAGE_LAYER_ABOVE_TEXT
+"""Mask bit for `GHOSTTY_IMAGE_LAYER_ABOVE_TEXT`."""
+
+# GhosttyImageProtocol.
+comptime GHOSTTY_IMAGE_PROTOCOL_KITTY = 0
+"""The Kitty graphics protocol."""
+
+# GhosttyRenderStateKittyPlacementKind.
+comptime GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_VIRTUAL = 0
+"""Part of a virtual placement: one run of neighboring placeholder cells in a single row."""
+comptime GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_RELATIVE = 1
+"""A placement that a program positioned relative to another placement, its parent."""
+comptime GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_FIXED = 2
+"""A placement at a cell on the screen."""
+
+# GhosttyRenderStateImageData.
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_INVALID = 0
+"""Invalid value."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_PROTOCOL = 1
+"""The protocol the image came from (GhosttyImageProtocol)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID = 2
+"""The ID of the image to draw (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_GENERATION = 3
+"""The generation of the image's contents (uint64_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER = 4
+"""The layer to draw the image in (GhosttyImageLayer)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_Z = 5
+"""The z-index (int32_t), which orders images within a layer."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_COL = 6
+"""The column of the top-left cell (int32_t), where 0 is the leftmost column of the viewport."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_ROW = 7
+"""The row of the top-left cell (int32_t), where 0 is the top row of the viewport."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_COLS = 8
+"""The number of columns of cells the placement covers (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_ROWS = 9
+"""The number of rows of cells the placement covers (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_X = 10
+"""How far the image starts from the left edge of the top-left cell, in pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_Y = 11
+"""How far the image starts from the top edge of the top-left cell, in pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_WIDTH = 12
+"""The width to draw the image at, in pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_HEIGHT = 13
+"""The height to draw the image at, in pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_X = 14
+"""The left edge of the part of the image to draw, in image pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y = 15
+"""The top edge of the part of the image to draw, in image pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH = 16
+"""The width of the part of the image to draw, in image pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT = 17
+"""The height of the part of the image to draw, in image pixels (uint32_t)."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_PLACEMENT_ID = 18
+"""Kitty graphics only: the placement ID (uint32_t), or 0 if there isn't one."""
+comptime GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_KIND = 19
+"""Kitty graphics only: the kind of placement (GhosttyRenderStateKittyPlacementKind)."""

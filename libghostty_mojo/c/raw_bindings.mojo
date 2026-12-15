@@ -14,6 +14,16 @@ from libghostty_mojo.c.effects import (
     GhosttySizeReportSize,
     GhosttySizeReportStyle,
 )
+from libghostty_mojo.c.kitty_graphics import (
+    GhosttyKittyGraphics,
+    GhosttyKittyGraphicsData,
+    GhosttyKittyGraphicsImage,
+    GhosttyKittyGraphicsImageData,
+    GhosttyKittyGraphicsPlacementData,
+    GhosttyKittyGraphicsPlacementIterator,
+    GhosttyKittyGraphicsPlacementIteratorOption,
+    GhosttyKittyGraphicsPlacementRenderInfo,
+)
 from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
@@ -26,6 +36,8 @@ from libghostty_mojo.c.mouse import (
 from libghostty_mojo.c.render import (
     GhosttyRenderState,
     GhosttyRenderStateData,
+    GhosttyRenderStateImageData,
+    GhosttyRenderStateImageIterator,
     GhosttyRenderStateOption,
     GhosttyRenderStateRowCells,
     GhosttyRenderStateRowCellsData,
@@ -518,6 +530,50 @@ comptime ghostty_build_info = def(GhosttyBuildInfo, MutExternalPointer[NoneType]
 """Raw `ghostty_build_info`."""
 comptime ghostty_version = def() abi("C") thin -> ImmutExternalPointer[c_char]
 """Raw `ghostty_version`."""
+comptime ghostty_kitty_graphics_get = def(GhosttyKittyGraphics, GhosttyKittyGraphicsData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_get`."""
+comptime ghostty_kitty_graphics_animation_tick = def(GhosttyKittyGraphics, UInt64, MutExternalPointer[UInt64]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_animation_tick`."""
+comptime ghostty_kitty_graphics_image = def(GhosttyKittyGraphics, UInt32) abi("C") thin -> Optional[GhosttyKittyGraphicsImage]
+"""Raw `ghostty_kitty_graphics_image`."""
+comptime ghostty_kitty_graphics_image_get = def(GhosttyKittyGraphicsImage, GhosttyKittyGraphicsImageData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_image_get`."""
+comptime ghostty_kitty_graphics_image_get_multi = def(GhosttyKittyGraphicsImage, c_size_t, ImmutExternalPointer[GhosttyKittyGraphicsImageData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_image_get_multi`."""
+comptime ghostty_kitty_graphics_placement_iterator_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyKittyGraphicsPlacementIterator]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_iterator_new`."""
+comptime ghostty_kitty_graphics_placement_iterator_free = def(GhosttyKittyGraphicsPlacementIterator) abi("C") thin -> None
+"""Raw `ghostty_kitty_graphics_placement_iterator_free`."""
+comptime ghostty_kitty_graphics_placement_iterator_set = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsPlacementIteratorOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_iterator_set`."""
+comptime ghostty_kitty_graphics_placement_next = def(GhosttyKittyGraphicsPlacementIterator) abi("C") thin -> c_bool
+"""Raw `ghostty_kitty_graphics_placement_next`."""
+comptime ghostty_kitty_graphics_placement_get = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsPlacementData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_get`."""
+comptime ghostty_kitty_graphics_placement_get_multi = def(GhosttyKittyGraphicsPlacementIterator, c_size_t, ImmutExternalPointer[GhosttyKittyGraphicsPlacementData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_get_multi`."""
+comptime ghostty_kitty_graphics_placement_rect = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsImage, GhosttyTerminal, MutExternalPointer[GhosttySelection]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_rect`."""
+comptime ghostty_kitty_graphics_placement_pixel_size = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsImage, GhosttyTerminal, MutExternalPointer[UInt32], MutExternalPointer[UInt32]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_pixel_size`."""
+comptime ghostty_kitty_graphics_placement_grid_size = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsImage, GhosttyTerminal, MutExternalPointer[UInt32], MutExternalPointer[UInt32]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_grid_size`."""
+comptime ghostty_kitty_graphics_placement_viewport_pos = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsImage, GhosttyTerminal, MutExternalPointer[Int32], MutExternalPointer[Int32]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_viewport_pos`."""
+comptime ghostty_kitty_graphics_placement_source_rect = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsImage, MutExternalPointer[UInt32], MutExternalPointer[UInt32], MutExternalPointer[UInt32], MutExternalPointer[UInt32]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_source_rect`."""
+comptime ghostty_kitty_graphics_placement_render_info = def(GhosttyKittyGraphicsPlacementIterator, GhosttyKittyGraphicsImage, GhosttyTerminal, MutExternalPointer[GhosttyKittyGraphicsPlacementRenderInfo]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_kitty_graphics_placement_render_info`."""
+comptime ghostty_render_state_image_iterator_new = def(Optional[GhosttyAllocator], MutExternalPointer[Optional[GhosttyRenderStateImageIterator]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_image_iterator_new`."""
+comptime ghostty_render_state_image_iterator_free = def(GhosttyRenderStateImageIterator) abi("C") thin -> None
+"""Raw `ghostty_render_state_image_iterator_free`."""
+comptime ghostty_render_state_image_iterator_next = def(GhosttyRenderStateImageIterator) abi("C") thin -> c_bool
+"""Raw `ghostty_render_state_image_iterator_next`."""
+comptime ghostty_render_state_image_get = def(GhosttyRenderStateImageIterator, GhosttyRenderStateImageData, MutExternalPointer[NoneType]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_image_get`."""
+comptime ghostty_render_state_image_get_multi = def(GhosttyRenderStateImageIterator, c_size_t, ImmutExternalPointer[GhosttyRenderStateImageData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_render_state_image_get_multi`."""
 
 
 struct _ghostty_vt(Movable):
@@ -685,6 +741,28 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_unicode_grapheme_width: ghostty_unicode_grapheme_width
     var _fn_ghostty_build_info: ghostty_build_info
     var _fn_ghostty_version: ghostty_version
+    var _fn_ghostty_kitty_graphics_get: ghostty_kitty_graphics_get
+    var _fn_ghostty_kitty_graphics_animation_tick: ghostty_kitty_graphics_animation_tick
+    var _fn_ghostty_kitty_graphics_image: ghostty_kitty_graphics_image
+    var _fn_ghostty_kitty_graphics_image_get: ghostty_kitty_graphics_image_get
+    var _fn_ghostty_kitty_graphics_image_get_multi: ghostty_kitty_graphics_image_get_multi
+    var _fn_ghostty_kitty_graphics_placement_iterator_new: ghostty_kitty_graphics_placement_iterator_new
+    var _fn_ghostty_kitty_graphics_placement_iterator_free: ghostty_kitty_graphics_placement_iterator_free
+    var _fn_ghostty_kitty_graphics_placement_iterator_set: ghostty_kitty_graphics_placement_iterator_set
+    var _fn_ghostty_kitty_graphics_placement_next: ghostty_kitty_graphics_placement_next
+    var _fn_ghostty_kitty_graphics_placement_get: ghostty_kitty_graphics_placement_get
+    var _fn_ghostty_kitty_graphics_placement_get_multi: ghostty_kitty_graphics_placement_get_multi
+    var _fn_ghostty_kitty_graphics_placement_rect: ghostty_kitty_graphics_placement_rect
+    var _fn_ghostty_kitty_graphics_placement_pixel_size: ghostty_kitty_graphics_placement_pixel_size
+    var _fn_ghostty_kitty_graphics_placement_grid_size: ghostty_kitty_graphics_placement_grid_size
+    var _fn_ghostty_kitty_graphics_placement_viewport_pos: ghostty_kitty_graphics_placement_viewport_pos
+    var _fn_ghostty_kitty_graphics_placement_source_rect: ghostty_kitty_graphics_placement_source_rect
+    var _fn_ghostty_kitty_graphics_placement_render_info: ghostty_kitty_graphics_placement_render_info
+    var _fn_ghostty_render_state_image_iterator_new: ghostty_render_state_image_iterator_new
+    var _fn_ghostty_render_state_image_iterator_free: ghostty_render_state_image_iterator_free
+    var _fn_ghostty_render_state_image_iterator_next: ghostty_render_state_image_iterator_next
+    var _fn_ghostty_render_state_image_get: ghostty_render_state_image_get
+    var _fn_ghostty_render_state_image_get_multi: ghostty_render_state_image_get_multi
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -851,3 +929,25 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_unicode_grapheme_width = _load_symbol[ghostty_unicode_grapheme_width](self.lib, "ghostty_unicode_grapheme_width")
         self._fn_ghostty_build_info = _load_symbol[ghostty_build_info](self.lib, "ghostty_build_info")
         self._fn_ghostty_version = _load_symbol[ghostty_version](self.lib, "ghostty_version")
+        self._fn_ghostty_kitty_graphics_get = _load_symbol[ghostty_kitty_graphics_get](self.lib, "ghostty_kitty_graphics_get")
+        self._fn_ghostty_kitty_graphics_animation_tick = _load_symbol[ghostty_kitty_graphics_animation_tick](self.lib, "ghostty_kitty_graphics_animation_tick")
+        self._fn_ghostty_kitty_graphics_image = _load_symbol[ghostty_kitty_graphics_image](self.lib, "ghostty_kitty_graphics_image")
+        self._fn_ghostty_kitty_graphics_image_get = _load_symbol[ghostty_kitty_graphics_image_get](self.lib, "ghostty_kitty_graphics_image_get")
+        self._fn_ghostty_kitty_graphics_image_get_multi = _load_symbol[ghostty_kitty_graphics_image_get_multi](self.lib, "ghostty_kitty_graphics_image_get_multi")
+        self._fn_ghostty_kitty_graphics_placement_iterator_new = _load_symbol[ghostty_kitty_graphics_placement_iterator_new](self.lib, "ghostty_kitty_graphics_placement_iterator_new")
+        self._fn_ghostty_kitty_graphics_placement_iterator_free = _load_symbol[ghostty_kitty_graphics_placement_iterator_free](self.lib, "ghostty_kitty_graphics_placement_iterator_free")
+        self._fn_ghostty_kitty_graphics_placement_iterator_set = _load_symbol[ghostty_kitty_graphics_placement_iterator_set](self.lib, "ghostty_kitty_graphics_placement_iterator_set")
+        self._fn_ghostty_kitty_graphics_placement_next = _load_symbol[ghostty_kitty_graphics_placement_next](self.lib, "ghostty_kitty_graphics_placement_next")
+        self._fn_ghostty_kitty_graphics_placement_get = _load_symbol[ghostty_kitty_graphics_placement_get](self.lib, "ghostty_kitty_graphics_placement_get")
+        self._fn_ghostty_kitty_graphics_placement_get_multi = _load_symbol[ghostty_kitty_graphics_placement_get_multi](self.lib, "ghostty_kitty_graphics_placement_get_multi")
+        self._fn_ghostty_kitty_graphics_placement_rect = _load_symbol[ghostty_kitty_graphics_placement_rect](self.lib, "ghostty_kitty_graphics_placement_rect")
+        self._fn_ghostty_kitty_graphics_placement_pixel_size = _load_symbol[ghostty_kitty_graphics_placement_pixel_size](self.lib, "ghostty_kitty_graphics_placement_pixel_size")
+        self._fn_ghostty_kitty_graphics_placement_grid_size = _load_symbol[ghostty_kitty_graphics_placement_grid_size](self.lib, "ghostty_kitty_graphics_placement_grid_size")
+        self._fn_ghostty_kitty_graphics_placement_viewport_pos = _load_symbol[ghostty_kitty_graphics_placement_viewport_pos](self.lib, "ghostty_kitty_graphics_placement_viewport_pos")
+        self._fn_ghostty_kitty_graphics_placement_source_rect = _load_symbol[ghostty_kitty_graphics_placement_source_rect](self.lib, "ghostty_kitty_graphics_placement_source_rect")
+        self._fn_ghostty_kitty_graphics_placement_render_info = _load_symbol[ghostty_kitty_graphics_placement_render_info](self.lib, "ghostty_kitty_graphics_placement_render_info")
+        self._fn_ghostty_render_state_image_iterator_new = _load_symbol[ghostty_render_state_image_iterator_new](self.lib, "ghostty_render_state_image_iterator_new")
+        self._fn_ghostty_render_state_image_iterator_free = _load_symbol[ghostty_render_state_image_iterator_free](self.lib, "ghostty_render_state_image_iterator_free")
+        self._fn_ghostty_render_state_image_iterator_next = _load_symbol[ghostty_render_state_image_iterator_next](self.lib, "ghostty_render_state_image_iterator_next")
+        self._fn_ghostty_render_state_image_get = _load_symbol[ghostty_render_state_image_get](self.lib, "ghostty_render_state_image_get")
+        self._fn_ghostty_render_state_image_get_multi = _load_symbol[ghostty_render_state_image_get_multi](self.lib, "ghostty_render_state_image_get_multi")

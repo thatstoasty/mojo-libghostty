@@ -15,7 +15,8 @@ terminal (screen, render state, selection, search, Kitty graphics, …); these
 bindings cover the parser/encoder subset plus the terminal, its formatter, the
 render state, mouse encoding, cell access, selection, search, the terminal's
 callbacks (effects), the standalone report encoders, Ghostty's color rules,
-Unicode width measurement and the library's build info:
+Unicode width measurement, the library's build info, and Kitty graphics images
+with the render state's image list:
 
 | Module | What it does |
 | --- | --- |
@@ -23,24 +24,27 @@ Unicode width measurement and the library's build info:
 | `libghostty_mojo.sgr` | SGR attribute parsing (bold, italic, underline styles, 8/256/24-bit color) |
 | `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol; `KeyEncoder.set_from_terminal` copies a terminal's key modes into the encoder |
 | `libghostty_mojo.paste` | Paste safety checks and `encode_paste` (bracketed or plain, with unsafe bytes stripped) |
-| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program) and `Formatter` (plain text, VT or HTML snapshots) |
-| `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors) |
+| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program; Kitty image storage limit, transmission mediums and animation ticks) and `Formatter` (plain text, VT or HTML snapshots) |
+| `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors), and `image_placements` (every image to draw as an `ImagePlacement`, in drawing order: layer, cell, pixel size and source rectangle) |
 | `libghostty_mojo.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
 | `libghostty_mojo.screen` | `Point` (active, viewport, screen and history coordinates), `GridRef` (one cell: text, grapheme codepoints, style, hyperlink, position), `TrackedGridRef` (follows its cell as the terminal scrolls and reflows), and `Cell`/`Row` values (width, content, semantic prompt marks, wrap flags) |
 | `libghostty_mojo.selection` | `Selection` (ranges and blocks: order, contains, adjust, copy out as text, make active) and `select_word`/`_line`/`_all`/`_output`/`_word_between`, plus `SelectionGesture` and `SelectionGestureEvent` for click counting, drag and autoscroll |
 | `libghostty_mojo.search` | `Search`: case-insensitive search of the screen and scrollback, with match lists, viewport matches and next/previous selection |
 | `libghostty_mojo.effects` | `TerminalEffects`: the trait whose methods the terminal calls when the program writes back to its pty, rings the bell, sets the title or working directory, queries size, colors, version or device attributes, holds rendering, asks to resize the window, posts notifications, progress or prompt marks, sends unknown sequences, or uses the clipboard |
 | `libghostty_mojo.encode` | `encode_focus`, `encode_size_report`, `encode_mode_report` and `encode_color_scheme_report`: reports an app sends to the program on its own |
+| `libghostty_mojo.kitty` | `KittyGraphics`: the Kitty graphics images a program stored, as `KittyImage` (size, format, decoded pixels, generation for texture caching) and `KittyPlacements` (stored placements with their IDs, z-index, geometry and covered cells) |
 | `libghostty_mojo.color` | `parse_color` (X11 names, hex, `rgb:`/`rgbi:`), `parse_x11_color`, `parse_palette_entry` (`N=COLOR` config lines), `default_palette`, `generate_palette` (fill the 256-color cube and gray ramp around a theme), `luminance`, `perceived_luminance`, `contrast_ratio` and `x11_colors` |
 | `libghostty_mojo.unicode` | `codepoint_width`, `first_grapheme` and `text_width`: cell widths with the terminal's own width table and grapheme cluster rules (mode 2027 on or off) |
 | `libghostty_mojo.build_info` | `version()` and `build_info()`: the loaded library's version, optimization mode and which features it was built with |
 
-Not bound yet: Kitty graphics and the render state's image iterator, snapshots
-(encode/decode), `ghostty_terminal_vt_write_until` and the continuation API,
+Not bound yet: snapshots (encode/decode), `ghostty_terminal_vt_write_until` and the continuation API,
 the writer-callback and allocating formatter variants
 (`ghostty_formatter_format`, `_format_alloc`), the bulk `CELLS_RAW` row view,
-the `*_get_multi` batch getters, the win32 key event fields, `ghostty_osc_set`
-and the `ghostty_sys_*` logging hooks. Some accessors are also left out on purpose:
+the `*_get_multi` batch getters other than those for images (the render state's
+image list uses `ghostty_render_state_image_get_multi`), the win32 key event fields, `ghostty_osc_set`
+and the `ghostty_sys_*` hooks. Without `ghostty_sys_set` there is no way to
+install a PNG decoder, so Kitty graphics PNG images are rejected; RGB and RGBA
+images, zlib-compressed or not, work. Some accessors are also left out on purpose:
 `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
@@ -163,11 +167,12 @@ libghostty_mojo/
   c/keys.mojo          the 176-entry GhosttyKey enum (generated from event.h)
   c/terminal.mojo      terminal and formatter types and constants (generated from terminal.h, formatter.h)
   c/modes.mojo         GhosttyMode constants and helpers (generated from modes.h)
-  c/render.mojo        render state types and constants (generated from render.h)
+  c/render.mojo        render state types and constants, image layers and the image list keys (generated from render.h, types.h)
   c/mouse.mojo         mouse event and encoder types and constants (generated from mouse/*.h)
   c/screen.mojo        cell, row, point, grid ref and style types and constants (generated from screen.h, point.h, style.h)
   c/selection.mojo     selection, option and gesture types and constants (generated from selection.h)
   c/search.mojo        search constants (generated from search.h)
+  c/kitty_graphics.mojo  Kitty graphics handles, render-info struct and constants (generated from kitty_graphics.h)
   c/color.mojo         palette mask, X11 table entry and named color constants (color.h)
   c/build_info.mojo    build info keys and optimization modes (generated from build_info.h)
   c/effects.mojo       callback types, effect and encoder structs, and constants (enums generated from terminal.h and the encoder headers)
@@ -177,7 +182,7 @@ libghostty_mojo/
   _ptr.mojo            helpers for handing Mojo values to C (see the pitfalls above)
   osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
   screen.mojo selection.mojo search.mojo effects.mojo encode.mojo color.mojo
-  unicode.mojo build_info.mojo
+  unicode.mojo build_info.mojo kitty.mojo
                        idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/

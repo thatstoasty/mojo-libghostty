@@ -23,8 +23,19 @@ from libghostty_mojo.effects import (
 )
 from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.selection import GhosttySelection
+from libghostty_mojo.c.kitty_graphics import GhosttyKittyGraphics
 from libghostty_mojo.c.terminal import (
     GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES,
+    GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS,
+    GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_MEDIUM_FILE,
+    GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_MEDIUM_SHARED_MEM,
+    GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_MEDIUM_TEMP_FILE,
+    GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_STORAGE_LIMIT,
+    GHOSTTY_TERMINAL_OPT_APC_MAX_BYTES_KITTY,
+    GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_FILE,
+    GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_SHARED_MEM,
+    GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_TEMP_FILE,
+    GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT,
     GHOSTTY_FORMATTER_FORMAT_HTML,
     GHOSTTY_FORMATTER_FORMAT_PLAIN,
     GHOSTTY_FORMATTER_FORMAT_VT,
@@ -476,6 +487,163 @@ struct Terminal(Movable):
         if limit < 0:
             raise Error("limit must not be negative")
         self._set(GHOSTTY_TERMINAL_OPT_UNKNOWN_MAX_BYTES, c_size_t(limit))
+
+    # --- Kitty graphics ---
+
+    def tick_kitty_animations(mut self, now_ms: Int) raises -> Optional[Int]:
+        """Move playing Kitty image animations to the frame due now.
+
+        Call it once per frame you draw. Each animation moves at most one
+        frame per call. Like `write`, it invalidates `KittyImage` handles
+        and pixels read before it.
+
+        Args:
+            now_ms: The time in milliseconds on a clock you choose, such as
+                time since your app started. It must never go backward.
+
+        Returns:
+            When the next frame is due, on the same clock, or None if no
+            animation is playing.
+
+        Raises:
+            Error: If `now_ms` is negative or the library has no Kitty graphics.
+        """
+        if now_ms < 0:
+            raise Error("now_ms must not be negative")
+        var storage = _Out(Optional[GhosttyKittyGraphics](None))
+        _check(
+            ghostty_ffi()[].terminal_get(self._ptr, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, storage.any()),
+            "ghostty_terminal_get",
+        )
+        var next_ms = _Out(UInt64(0))
+        var code = ghostty_ffi()[].kitty_graphics_animation_tick(storage.value().value(), UInt64(now_ms), next_ms.ptr())
+        if code == GHOSTTY_NO_VALUE:
+            return None
+        _check(code, "ghostty_kitty_graphics_animation_tick")
+        return Int(next_ms.value())
+
+    def kitty_image_storage_limit(self) raises -> Int:
+        """Get the most bytes of Kitty images the active screen keeps.
+
+        Returns:
+            The limit. 0 means Kitty graphics are off.
+
+        Raises:
+            Error: If the library has no Kitty graphics.
+        """
+        return Int(self._get_value(GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_STORAGE_LIMIT, UInt64(0)))
+
+    def set_kitty_image_storage_limit(mut self, limit: Optional[Int]) raises:
+        """Set the most bytes of Kitty images to keep; past it, the oldest are evicted.
+
+        Args:
+            limit: The limit in bytes, 0 to turn Kitty graphics off, or None
+                for the default of 10 MB.
+
+        Raises:
+            Error: If `limit` is negative or the library has no Kitty graphics.
+        """
+        if not limit:
+            self.reset_option(GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT)
+            return
+        if limit.value() < 0:
+            raise Error("limit must not be negative")
+        self._set(GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, UInt64(limit.value()))
+
+    def set_kitty_max_command_bytes(mut self, limit: Optional[Int]) raises:
+        """Set the most bytes the terminal buffers for one Kitty graphics command.
+
+        Args:
+            limit: The limit in bytes, or None for the built-in default.
+
+        Raises:
+            Error: If `limit` is negative or the library rejected it.
+        """
+        if not limit:
+            self.reset_option(GHOSTTY_TERMINAL_OPT_APC_MAX_BYTES_KITTY)
+            return
+        if limit.value() < 0:
+            raise Error("limit must not be negative")
+        self._set(GHOSTTY_TERMINAL_OPT_APC_MAX_BYTES_KITTY, c_size_t(limit.value()))
+
+    def kitty_file_medium(self) raises -> Bool:
+        """Whether programs may send Kitty images as paths to files they name.
+
+        Returns:
+            True when allowed. Off by default.
+
+        Raises:
+            Error: If the library has no Kitty graphics.
+        """
+        return self._get_bool(GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_MEDIUM_FILE)
+
+    def set_kitty_file_medium(mut self, allowed: Bool) raises:
+        """Allow or refuse Kitty images sent as file paths. This lets programs read any file you can.
+
+        Args:
+            allowed: Whether to allow it.
+
+        Raises:
+            Error: If the library has no Kitty graphics.
+        """
+        self._set(GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_FILE, UInt8(1 if allowed else 0))
+
+    def kitty_temp_file_directory(self) raises -> Optional[String]:
+        """Get the directory programs may send Kitty images through as temporary files.
+
+        Returns:
+            The directory, or None when the medium is off (the default).
+
+        Raises:
+            Error: If the library has no Kitty graphics.
+        """
+        var directory = self._get_string(GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_MEDIUM_TEMP_FILE)
+        if directory.byte_length() == 0:
+            return None
+        return directory^
+
+    def set_kitty_temp_file_directory(mut self, directory: Optional[String]) raises:
+        """Allow Kitty images sent as temporary files in one directory, which the terminal deletes after reading.
+
+        Args:
+            directory: The only directory allowed, or None to turn the medium off.
+
+        Raises:
+            Error: If the library has no Kitty graphics.
+        """
+        if not directory or directory.value().byte_length() == 0:
+            self.reset_option(GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_TEMP_FILE)
+            return
+        var text = directory.value()
+        self._set(
+            GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_TEMP_FILE,
+            GhosttyString(
+                text.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(text.byte_length())
+            ),
+        )
+        _ = text^  # The terminal copies the string during the call.
+
+    def kitty_shared_memory_medium(self) raises -> Bool:
+        """Whether programs may send Kitty images through POSIX shared memory.
+
+        Returns:
+            True when allowed. Off by default.
+
+        Raises:
+            Error: If the library has no Kitty graphics.
+        """
+        return self._get_bool(GHOSTTY_TERMINAL_DATA_KITTY_IMAGE_MEDIUM_SHARED_MEM)
+
+    def set_kitty_shared_memory_medium(mut self, allowed: Bool) raises:
+        """Allow or refuse Kitty images sent through POSIX shared memory.
+
+        Args:
+            allowed: Whether to allow it.
+
+        Raises:
+            Error: If the library has no Kitty graphics.
+        """
+        self._set(GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_SHARED_MEM, UInt8(1 if allowed else 0))
 
     # --- Low-level access ---
 

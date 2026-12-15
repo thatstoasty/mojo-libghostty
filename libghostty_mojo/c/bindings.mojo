@@ -14,6 +14,16 @@ from libghostty_mojo.c.effects import (
     GhosttySizeReportSize,
     GhosttySizeReportStyle,
 )
+from libghostty_mojo.c.kitty_graphics import (
+    GhosttyKittyGraphics,
+    GhosttyKittyGraphicsData,
+    GhosttyKittyGraphicsImage,
+    GhosttyKittyGraphicsImageData,
+    GhosttyKittyGraphicsPlacementData,
+    GhosttyKittyGraphicsPlacementIterator,
+    GhosttyKittyGraphicsPlacementIteratorOption,
+    GhosttyKittyGraphicsPlacementRenderInfo,
+)
 from libghostty_mojo.c.modes import GhosttyMode
 from libghostty_mojo.c.mouse import (
     GhosttyMouseAction,
@@ -26,6 +36,8 @@ from libghostty_mojo.c.mouse import (
 from libghostty_mojo.c.render import (
     GhosttyRenderState,
     GhosttyRenderStateData,
+    GhosttyRenderStateImageData,
+    GhosttyRenderStateImageIterator,
     GhosttyRenderStateOption,
     GhosttyRenderStateRowCells,
     GhosttyRenderStateRowCellsData,
@@ -2060,3 +2072,301 @@ struct ghostty_vt(Movable):
             A NUL-terminated string the library owns.
         """
         return self.lib._fn_ghostty_version()
+
+    # --- Kitty graphics ---
+
+    def kitty_graphics_get(self, graphics: GhosttyKittyGraphics, data: GhosttyKittyGraphicsData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read a value from a screen's image storage.
+
+        Args:
+            graphics: The storage, from `GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS`.
+            data: One of the `GHOSTTY_KITTY_GRAPHICS_DATA_*` constants.
+            out_ptr: Receives the value; its type depends on `data`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_get(graphics, data, out_ptr)
+
+    def kitty_graphics_animation_tick(self, graphics: GhosttyKittyGraphics, now_ms: UInt64, out_next_ms: MutExternalPointer[UInt64]) -> GhosttyResult:
+        """Advance playing animations to the frame due at `now_ms`. Invalidates image handles.
+
+        Args:
+            graphics: The storage.
+            now_ms: The time in milliseconds on a clock that only moves forward.
+            out_next_ms: Receives when the next frame is due, on the same clock.
+
+        Returns:
+            The result code: `GHOSTTY_NO_VALUE` if nothing is playing.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_animation_tick(graphics, now_ms, out_next_ms)
+
+    def kitty_graphics_image(self, graphics: GhosttyKittyGraphics, image_id: UInt32) -> Optional[GhosttyKittyGraphicsImage]:
+        """Look up a stored image by ID.
+
+        Args:
+            graphics: The storage.
+            image_id: The image ID.
+
+        Returns:
+            The image handle, or None if there is no such image.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_image(graphics, image_id)
+
+    def kitty_graphics_image_get(self, image: GhosttyKittyGraphicsImage, data: GhosttyKittyGraphicsImageData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read a value from a stored image.
+
+        Args:
+            image: The image.
+            data: One of the `GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_*` constants.
+            out_ptr: Receives the value; its type depends on `data`.
+
+        Returns:
+            The result code: `GHOSTTY_NO_VALUE` for pixels that have not arrived.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_image_get(image, data, out_ptr)
+
+    def kitty_graphics_image_get_multi(self, image: GhosttyKittyGraphicsImage, count: c_size_t, keys: ImmutExternalPointer[GhosttyKittyGraphicsImageData], values: MutExternalPointer[MutExternalPointer[NoneType]], out_written: Optional[MutExternalPointer[c_size_t]]) -> GhosttyResult:
+        """Read several values from a stored image in one call.
+
+        Args:
+            image: The image.
+            count: The number of keys.
+            keys: The data keys.
+            values: One output pointer for each key.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            The result code of the first key that failed, or success.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_image_get_multi(image, count, keys, values, out_written)
+
+    def kitty_graphics_placement_iterator_new(self) raises -> GhosttyKittyGraphicsPlacementIterator:
+        """Create an empty placement iterator. Fill it with `GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR`.
+
+        Returns:
+            The new handle. The caller owns it and must free it with `kitty_graphics_placement_iterator_free`.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out = _Out(Optional[GhosttyKittyGraphicsPlacementIterator](None))
+        var code = self.lib._fn_ghostty_kitty_graphics_placement_iterator_new(None, out.ptr())
+        _check(code, "ghostty_kitty_graphics_placement_iterator_new")
+        if not out.value():
+            raise Error("ghostty_kitty_graphics_placement_iterator_new succeeded but returned NULL")
+        return out.value().value()
+
+    def kitty_graphics_placement_iterator_free(self, iterator: GhosttyKittyGraphicsPlacementIterator):
+        """Free a placement iterator.
+
+        Args:
+            iterator: The iterator.
+        """
+        self.lib._fn_ghostty_kitty_graphics_placement_iterator_free(iterator)
+
+    def kitty_graphics_placement_iterator_set(self, iterator: GhosttyKittyGraphicsPlacementIterator, option: GhosttyKittyGraphicsPlacementIteratorOption, value: Optional[ImmutExternalPointer[NoneType]]) -> GhosttyResult:
+        """Set a placement iterator option.
+
+        Args:
+            iterator: The iterator.
+            option: One of the `GHOSTTY_KITTY_GRAPHICS_PLACEMENT_ITERATOR_OPT_*` constants.
+            value: The value, or None to reset the option.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_iterator_set(iterator, option, value)
+
+    def kitty_graphics_placement_next(self, iterator: GhosttyKittyGraphicsPlacementIterator) -> c_bool:
+        """Move a placement iterator to the next placement.
+
+        Args:
+            iterator: The iterator.
+
+        Returns:
+            1 if it moved to a placement, 0 at the end.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_next(iterator)
+
+    def kitty_graphics_placement_get(self, iterator: GhosttyKittyGraphicsPlacementIterator, data: GhosttyKittyGraphicsPlacementData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read a value from the iterator's current placement.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            data: One of the `GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_*` constants.
+            out_ptr: Receives the value; its type depends on `data`.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_get(iterator, data, out_ptr)
+
+    def kitty_graphics_placement_get_multi(self, iterator: GhosttyKittyGraphicsPlacementIterator, count: c_size_t, keys: ImmutExternalPointer[GhosttyKittyGraphicsPlacementData], values: MutExternalPointer[MutExternalPointer[NoneType]], out_written: Optional[MutExternalPointer[c_size_t]]) -> GhosttyResult:
+        """Read several values from the iterator's current placement in one call.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            count: The number of keys.
+            keys: The data keys.
+            values: One output pointer for each key.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            The result code of the first key that failed, or success.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_get_multi(iterator, count, keys, values, out_written)
+
+    def kitty_graphics_placement_rect(self, iterator: GhosttyKittyGraphicsPlacementIterator, image: GhosttyKittyGraphicsImage, terminal: GhosttyTerminal, out_selection: MutExternalPointer[GhosttySelection]) -> GhosttyResult:
+        """Get the cells the current placement covers, as a rectangular selection.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            image: The placement's image.
+            terminal: The terminal.
+            out_selection: Receives the rectangle.
+
+        Returns:
+            The result code: `GHOSTTY_NO_VALUE` for a virtual placement.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_rect(iterator, image, terminal, out_selection)
+
+    def kitty_graphics_placement_pixel_size(self, iterator: GhosttyKittyGraphicsPlacementIterator, image: GhosttyKittyGraphicsImage, terminal: GhosttyTerminal, out_width: MutExternalPointer[UInt32], out_height: MutExternalPointer[UInt32]) -> GhosttyResult:
+        """Get the size to draw the current placement at, in pixels.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            image: The placement's image.
+            terminal: The terminal.
+            out_width: Receives the width.
+            out_height: Receives the height.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_pixel_size(iterator, image, terminal, out_width, out_height)
+
+    def kitty_graphics_placement_grid_size(self, iterator: GhosttyKittyGraphicsPlacementIterator, image: GhosttyKittyGraphicsImage, terminal: GhosttyTerminal, out_cols: MutExternalPointer[UInt32], out_rows: MutExternalPointer[UInt32]) -> GhosttyResult:
+        """Get how many columns and rows the current placement covers.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            image: The placement's image.
+            terminal: The terminal.
+            out_cols: Receives the columns.
+            out_rows: Receives the rows.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_grid_size(iterator, image, terminal, out_cols, out_rows)
+
+    def kitty_graphics_placement_viewport_pos(self, iterator: GhosttyKittyGraphicsPlacementIterator, image: GhosttyKittyGraphicsImage, terminal: GhosttyTerminal, out_col: MutExternalPointer[Int32], out_row: MutExternalPointer[Int32]) -> GhosttyResult:
+        """Get the current placement's top-left cell relative to the viewport.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            image: The placement's image.
+            terminal: The terminal.
+            out_col: Receives the column.
+            out_row: Receives the row, negative when scrolled above the viewport.
+
+        Returns:
+            The result code: `GHOSTTY_NO_VALUE` when it is not in the viewport or is virtual.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_viewport_pos(iterator, image, terminal, out_col, out_row)
+
+    def kitty_graphics_placement_source_rect(self, iterator: GhosttyKittyGraphicsPlacementIterator, image: GhosttyKittyGraphicsImage, out_x: MutExternalPointer[UInt32], out_y: MutExternalPointer[UInt32], out_width: MutExternalPointer[UInt32], out_height: MutExternalPointer[UInt32]) -> GhosttyResult:
+        """Get the part of the image the current placement shows, clamped to the image.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            image: The placement's image.
+            out_x: Receives the left edge in image pixels.
+            out_y: Receives the top edge in image pixels.
+            out_width: Receives the width in image pixels.
+            out_height: Receives the height in image pixels.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_source_rect(iterator, image, out_x, out_y, out_width, out_height)
+
+    def kitty_graphics_placement_render_info(self, iterator: GhosttyKittyGraphicsPlacementIterator, image: GhosttyKittyGraphicsImage, terminal: GhosttyTerminal, out_info: MutExternalPointer[GhosttyKittyGraphicsPlacementRenderInfo]) -> GhosttyResult:
+        """Get all of the current placement's geometry in one call.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            image: The placement's image.
+            terminal: The terminal.
+            out_info: Receives the geometry. Its `size` must be set.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_kitty_graphics_placement_render_info(iterator, image, terminal, out_info)
+
+    # --- Render state images ---
+
+    def render_state_image_iterator_new(self) raises -> GhosttyRenderStateImageIterator:
+        """Create an empty image iterator. Fill it with `GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR`.
+
+        Returns:
+            The new handle. The caller owns it and must free it with `render_state_image_iterator_free`.
+
+        Raises:
+            Error: If it could not be created.
+        """
+        var out = _Out(Optional[GhosttyRenderStateImageIterator](None))
+        var code = self.lib._fn_ghostty_render_state_image_iterator_new(None, out.ptr())
+        _check(code, "ghostty_render_state_image_iterator_new")
+        if not out.value():
+            raise Error("ghostty_render_state_image_iterator_new succeeded but returned NULL")
+        return out.value().value()
+
+    def render_state_image_iterator_free(self, iterator: GhosttyRenderStateImageIterator):
+        """Free an image iterator.
+
+        Args:
+            iterator: The iterator.
+        """
+        self.lib._fn_ghostty_render_state_image_iterator_free(iterator)
+
+    def render_state_image_iterator_next(self, iterator: GhosttyRenderStateImageIterator) -> c_bool:
+        """Move an image iterator to the next placement.
+
+        Args:
+            iterator: The iterator.
+
+        Returns:
+            1 if it moved to a placement, 0 at the end.
+        """
+        return self.lib._fn_ghostty_render_state_image_iterator_next(iterator)
+
+    def render_state_image_get(self, iterator: GhosttyRenderStateImageIterator, data: GhosttyRenderStateImageData, out_ptr: MutExternalPointer[NoneType]) -> GhosttyResult:
+        """Read a value from the image iterator's current placement.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            data: One of the `GHOSTTY_RENDER_STATE_IMAGE_DATA_*` constants.
+            out_ptr: Receives the value; its type depends on `data`.
+
+        Returns:
+            The result code: `GHOSTTY_NO_VALUE` for a key of another protocol.
+        """
+        return self.lib._fn_ghostty_render_state_image_get(iterator, data, out_ptr)
+
+    def render_state_image_get_multi(self, iterator: GhosttyRenderStateImageIterator, count: c_size_t, keys: ImmutExternalPointer[GhosttyRenderStateImageData], values: MutExternalPointer[MutExternalPointer[NoneType]], out_written: Optional[MutExternalPointer[c_size_t]]) -> GhosttyResult:
+        """Read several values from the image iterator's current placement in one call.
+
+        Args:
+            iterator: The iterator, moved to a placement.
+            count: The number of keys.
+            keys: The data keys.
+            values: One output pointer for each key.
+            out_written: Receives how many values were written, or None.
+
+        Returns:
+            The result code of the first key that failed, or success.
+        """
+        return self.lib._fn_ghostty_render_state_image_get_multi(iterator, count, keys, values, out_written)

@@ -1,4 +1,6 @@
-"""Render state: a snapshot of a terminal's rows, cells, cursor and colors for drawing a frame."""
+"""Render state: a snapshot of a terminal's rows, cells, cursor, colors and images for drawing a frame."""
+
+from std.ffi import c_size_t
 
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
@@ -11,10 +13,31 @@ from libghostty_mojo.c.render import (
     GHOSTTY_RENDER_STATE_DATA_COLS,
     GHOSTTY_RENDER_STATE_DATA_CURSOR,
     GHOSTTY_RENDER_STATE_DATA_DIRTY,
+    GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR,
+    GHOSTTY_RENDER_STATE_DATA_IMAGE_PLACEMENTS_GENERATION,
     GHOSTTY_RENDER_STATE_DATA_OVERSCAN,
     GHOSTTY_RENDER_STATE_DATA_OVERSCAN_REQUEST,
     GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR,
     GHOSTTY_RENDER_STATE_DATA_ROWS,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_X,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_Y,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_COLS,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_ROWS,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_GENERATION,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_KIND,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_PLACEMENT_ID,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_HEIGHT,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_WIDTH,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_PROTOCOL,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_X,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_COL,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_ROW,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_Z,
     GHOSTTY_RENDER_STATE_OPT_DIRTY,
     GHOSTTY_RENDER_STATE_OPT_OVERSCAN,
     GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_BG_COLOR,
@@ -33,10 +56,15 @@ from libghostty_mojo.c.render import (
     GHOSTTY_RENDER_STATE_ROW_DATA_VIEWPORT_Y,
     GHOSTTY_RENDER_STATE_ROW_OPT_DIRTY,
     GhosttyBuffer,
+    GhosttyImageLayer,
+    GhosttyImageProtocol,
     GhosttyRenderState,
     GhosttyRenderStateCursor,
     GhosttyRenderStateData,
     GhosttyRenderStateDirty,
+    GhosttyRenderStateImageData,
+    GhosttyRenderStateImageIterator,
+    GhosttyRenderStateKittyPlacementKind,
     GhosttyRenderStateOverscan,
     GhosttyRenderStateRowCells,
     GhosttyRenderStateRowCellsData,
@@ -381,6 +409,64 @@ struct RenderState(Movable):
         var code = ghostty_ffi()[].render_state_set(self._ptr, GHOSTTY_RENDER_STATE_OPT_OVERSCAN, _in(slot))
         _ = slot
         _check(code, "ghostty_render_state_set")
+
+    # --- Images ---
+
+    def image_placements_generation(self) raises -> UInt64:
+        """Get a value that changes whenever an update changes the image placements.
+
+        If it matches the value from the last frame, the placements are the
+        same and need not be read again. Compare it only for equality.
+
+        Returns:
+            The value; always 0 when the library has no Kitty graphics.
+
+        Raises:
+            Error: If the read failed.
+        """
+        var out = _Out(UInt64(0))
+        _ = self._get(GHOSTTY_RENDER_STATE_DATA_IMAGE_PLACEMENTS_GENERATION, out.any())
+        return out.value()
+
+    def image_iterator[origin: Origin, //](ref[origin] self) raises -> ImageIterator[origin]:
+        """Iterate over the image placements the last update found, in no particular order.
+
+        Parameters:
+            origin: The origin of this render state, inferred at the call site.
+
+        Returns:
+            An iterator positioned before the first placement. Call `next` to move onto it.
+
+        Raises:
+            Error: If the iterator could not be created.
+        """
+        return ImageIterator[origin](Pointer(to=self))
+
+    def image_placements(self) raises -> List[ImagePlacement]:
+        """List the image placements to draw, in drawing order.
+
+        The order is by layer, then by z-index within a layer: draw
+        `GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND` images, then the cell
+        backgrounds, then `BELOW_TEXT` images, the text, and last the
+        `ABOVE_TEXT` images. Read each image's pixels with
+        `KittyGraphics(terminal).image(placement.image_id)`.
+
+        Returns:
+            The placements.
+
+        Raises:
+            Error: If they could not be read.
+        """
+        var placements = List[ImagePlacement]()
+        var images = self.image_iterator()
+        while images.next():
+            var placement = images.placement()
+            # Insertion sort: lists are short, and it keeps equal entries in order.
+            var at = len(placements)
+            while at > 0 and placement._draws_before(placements[at - 1]):
+                at -= 1
+            placements.insert(at, placement)
+        return placements^
 
     def row_iterator[origin: Origin, //](ref[origin] self) raises -> RowIterator[origin]:
         """Iterate over the rows the last update captured, top to bottom.
@@ -789,3 +875,205 @@ struct RowCells[origin: Origin](Movable):
         var value = _Out(UInt8(0))
         _ = self._get(GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_HAS_STYLING, value.any())
         return value.value() != 0
+
+
+@fieldwise_init
+struct ImagePlacement(ImplicitlyCopyable, Movable, Writable):
+    """One image to draw: which image, where, how big, and which part of it.
+
+    Fixed and relative placements are reported at full size, so they can
+    start left of or above the viewport and need clipping.
+    """
+
+    var protocol: GhosttyImageProtocol
+    """Where the image came from: `GHOSTTY_IMAGE_PROTOCOL_KITTY`."""
+    var image_id: Int
+    """The image's ID within its protocol."""
+    var image_generation: UInt64
+    """Changes whenever the image's pixels change; with `image_id`, a texture cache key."""
+    var layer: GhosttyImageLayer
+    """The `GHOSTTY_IMAGE_LAYER_*` layer to draw it in."""
+    var z: Int
+    """The z-index, which orders images within a layer. Virtual placements are -1."""
+    var viewport_col: Int
+    """The column of the top-left cell, 0 at the viewport's left edge. Can be negative."""
+    var viewport_row: Int
+    """The row of the top-left cell, 0 at the viewport's top. Negative above it."""
+    var grid_cols: Int
+    """The number of columns of cells it covers."""
+    var grid_rows: Int
+    """The number of rows of cells it covers."""
+    var cell_offset_x: Int
+    """Pixels from the left edge of the top-left cell to the image."""
+    var cell_offset_y: Int
+    """Pixels from the top edge of the top-left cell to the image."""
+    var pixel_width: Int
+    """The width to draw the image at, in pixels."""
+    var pixel_height: Int
+    """The height to draw the image at, in pixels."""
+    var source_x: Int
+    """The left edge of the part of the image to draw, in image pixels."""
+    var source_y: Int
+    """The top edge of the part of the image to draw, in image pixels."""
+    var source_width: Int
+    """The width of the part of the image to draw; scale it to `pixel_width`."""
+    var source_height: Int
+    """The height of the part of the image to draw; scale it to `pixel_height`."""
+    var kitty_placement_id: Int
+    """Kitty only: the placement ID, or 0 if there is none."""
+    var kitty_kind: Optional[GhosttyRenderStateKittyPlacementKind]
+    """Kitty only: a `GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_*` constant; None for other protocols."""
+
+    def _draws_before(self, other: Self) -> Bool:
+        """Compare drawing order: by layer, then z-index.
+
+        Args:
+            other: The other placement.
+
+        Returns:
+            True if this one is drawn first.
+        """
+        if self.layer != other.layer:
+            return self.layer < other.layer
+        return self.z < other.z
+
+
+comptime _IMAGE_KEYS: List[GhosttyRenderStateImageData] = [
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_PROTOCOL,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_GENERATION,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_LAYER,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_Z,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_COL,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_ROW,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_COLS,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_ROWS,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_X,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_CELL_OFFSET_Y,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_WIDTH,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_PIXEL_HEIGHT,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_X,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_Y,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_WIDTH,
+    GHOSTTY_RENDER_STATE_IMAGE_DATA_SOURCE_HEIGHT,
+]
+"""The image keys every protocol has, read together with one `get_multi` call."""
+
+
+struct ImageIterator[origin: Origin](Movable):
+    """A cursor over a render state's image placements. Create one with `RenderState.image_iterator()`.
+
+    It starts before the first placement: call `next` and read the placement
+    while it returns True. For drawing order, use `RenderState.image_placements`.
+
+    Parameters:
+        origin: The origin of the `RenderState` being read.
+    """
+
+    var _state: Pointer[RenderState, Self.origin]
+    """Keeps the render state alive and unchanged while placements are read."""
+    var _ptr: GhosttyRenderStateImageIterator
+    """The underlying iterator handle."""
+
+    def __init__(out self, state: Pointer[RenderState, Self.origin]) raises:
+        """Create an iterator over a render state's image placements.
+
+        Args:
+            state: The render state.
+
+        Raises:
+            Error: If the iterator could not be created.
+        """
+        self._state = state
+        self._ptr = ghostty_ffi()[].render_state_image_iterator_new()
+        # C reads the handle through this pointer and fills in the iterator.
+        var handle = _Out(self._ptr)
+        _ = state[]._get(GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR, handle.any())
+        _ = handle^
+
+    def __deinit__(deinit self):
+        """Free the iterator."""
+        ghostty_ffi()[].render_state_image_iterator_free(self._ptr)
+
+    def next(mut self) -> Bool:
+        """Move to the next placement.
+
+        Returns:
+            True if there is a placement to read, False at the end.
+        """
+        return ghostty_ffi()[].render_state_image_iterator_next(self._ptr) != 0
+
+    def placement(self) raises -> ImagePlacement:
+        """Read the current placement.
+
+        Returns:
+            The placement.
+
+        Raises:
+            Error: If it could not be read, for example before the first `next`.
+        """
+        # Every key's value fits in 8 bytes, so each gets one slot of a heap
+        # buffer and C writes its value at the start of the slot.
+        comptime count = len(_IMAGE_KEYS)
+        var keys = materialize[_IMAGE_KEYS]()
+        var slots = List[UInt64](length=count, fill=0)
+        var base = slots.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+        var values = List[MutExternalPointer[NoneType]](capacity=count)
+        for i in range(count):
+            values.append(base.unsafe_offset(i).unsafe_bitcast[NoneType]())
+        var code = ghostty_ffi()[].render_state_image_get_multi(
+            self._ptr,
+            c_size_t(count),
+            keys.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            None,
+        )
+        _ = keys^
+        _ = values^
+        _check(code, "ghostty_render_state_image_get_multi")
+
+        @always_inline
+        def u32(i: Int) {imm base} -> Int:
+            return Int(base.unsafe_offset(i).unsafe_bitcast[UInt32]()[])
+
+        @always_inline
+        def i32(i: Int) {imm base} -> Int:
+            return Int(base.unsafe_offset(i).unsafe_bitcast[Int32]()[])
+
+        var placement = ImagePlacement(
+            GhosttyImageProtocol(i32(0)),
+            u32(1),
+            base[unsafe_offset=2],
+            GhosttyImageLayer(i32(3)),
+            i32(4),
+            i32(5),
+            i32(6),
+            u32(7),
+            u32(8),
+            u32(9),
+            u32(10),
+            u32(11),
+            u32(12),
+            u32(13),
+            u32(14),
+            u32(15),
+            u32(16),
+            0,
+            None,
+        )
+        _ = slots^
+        var placement_id = _Out(UInt32(0))
+        var code_id = ghostty_ffi()[].render_state_image_get(
+            self._ptr, GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_PLACEMENT_ID, placement_id.any()
+        )
+        if code_id != GHOSTTY_NO_VALUE:
+            _check(code_id, "ghostty_render_state_image_get")
+            placement.kitty_placement_id = Int(placement_id.value())
+        var kind = _Out(GhosttyRenderStateKittyPlacementKind(0))
+        var code_kind = ghostty_ffi()[].render_state_image_get(
+            self._ptr, GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_KIND, kind.any()
+        )
+        if code_kind != GHOSTTY_NO_VALUE:
+            _check(code_kind, "ghostty_render_state_image_get")
+            placement.kitty_kind = kind.value()
+        return placement

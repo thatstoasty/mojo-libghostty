@@ -35,12 +35,14 @@ from libghostty_mojo.encode import (
 from libghostty_mojo.key import KeyEncoder, KeyEvent
 from libghostty_mojo.kitty import KittyGraphics, KittyImage, KittyPlacementGeometry, KittyPlacements
 from libghostty_mojo.mouse import MouseEncoder, MouseEvent
+from libghostty_mojo.manifest import TypeLayout, check_layouts, field_offset, type_layout, type_manifest
 from libghostty_mojo.osc import (
     OSC_TERMINATOR_BEL,
     OSC_TERMINATOR_NONE,
     OSC_TERMINATOR_ST,
     OscCommand,
     OscParser,
+    UnknownOsc,
 )
 from libghostty_mojo.paste import encode_paste, is_paste_safe
 from libghostty_mojo.png import DecodedImage, decode_png, png_size
@@ -89,5 +91,5 @@ from libghostty_mojo.sys import (
     set_log_handler,
     set_secure_random,
 )
-from libghostty_mojo.terminal import Formatter, Terminal, WriteStop
+from libghostty_mojo.terminal import ByteWriter, Formatter, Terminal, WriteStop
 from libghostty_mojo.unicode import GraphemeCluster, codepoint_width, first_grapheme, text_width

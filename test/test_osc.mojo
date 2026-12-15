@@ -4,6 +4,9 @@ from libghostty_mojo import OSC_TERMINATOR_BEL, OSC_TERMINATOR_ST, OscParser
 from libghostty_mojo.c.types import (
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_ICON,
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
+    GHOSTTY_OSC_COMMAND_UNKNOWN,
+    GHOSTTY_OSC_TERMINATOR_BEL,
+    GHOSTTY_OSC_TERMINATOR_ST,
 )
 
 
@@ -96,6 +99,63 @@ def test_empty_title() raises -> None:
     var command = parser.finish(OSC_TERMINATOR_BEL)
     assert_equal(command.value().type(), GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE)
     assert_equal(command.value().window_title().value(), "")
+
+
+def test_unknown_numbers_are_dropped_by_default() raises -> None:
+    var parser = OscParser()
+    parser.feed("7400;status=busy")
+    assert_false(parser.finish(OSC_TERMINATOR_BEL))
+
+
+def test_unknown_numbers_reported_with_a_limit() raises -> None:
+    var parser = OscParser()
+    parser.set_unknown_max_bytes(1024)
+    parser.feed("7400;status=busy")
+    var command = parser.finish(OSC_TERMINATOR_ST)
+    assert_equal(command.value().type(), GHOSTTY_OSC_COMMAND_UNKNOWN)
+    var unknown = command.value().unknown().value().copy()
+    assert_equal(unknown.text(), "7400;status=busy")
+    assert_false(unknown.truncated)
+    assert_equal(unknown.terminator, GHOSTTY_OSC_TERMINATOR_ST)
+
+
+def test_unknown_content_truncated_at_limit() raises -> None:
+    var parser = OscParser()
+    parser.set_unknown_max_bytes(4)
+    parser.feed("7400;status=busy")
+    var unknown = parser.finish(OSC_TERMINATOR_BEL).value().unknown().value().copy()
+    assert_equal(unknown.text(), "7400")
+    assert_true(unknown.truncated)
+    assert_equal(unknown.terminator, GHOSTTY_OSC_TERMINATOR_BEL)
+
+
+def test_unknown_limit_survives_reset_and_zero_turns_it_off() raises -> None:
+    var parser = OscParser()
+    parser.set_unknown_max_bytes(64)
+    parser.reset()
+    parser.feed("7400;x")
+    assert_true(parser.finish(OSC_TERMINATOR_BEL))
+    parser.set_unknown_max_bytes(0)
+    parser.reset()
+    parser.feed("7400;x")
+    assert_false(parser.finish(OSC_TERMINATOR_BEL))
+
+
+def test_known_commands_have_no_unknown_data() raises -> None:
+    var parser = OscParser()
+    parser.set_unknown_max_bytes(64)
+    parser.feed("0;title")
+    assert_false(parser.finish(OSC_TERMINATOR_BEL).value().unknown())
+
+
+def test_negative_unknown_limit_raises() raises -> None:
+    var parser = OscParser()
+    var raised = False
+    try:
+        parser.set_unknown_max_bytes(-1)
+    except:
+        raised = True
+    assert_true(raised)
 
 
 def main() raises -> None:

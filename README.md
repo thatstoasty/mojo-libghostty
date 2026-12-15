@@ -21,11 +21,11 @@ decoding, logging and secure random bytes, and terminal snapshots:
 
 | Module | What it does |
 | --- | --- |
-| `libghostty_mojo.osc` | Incremental OSC sequence parsing (window title, icon, hyperlinks, ConEmu, …) |
+| `libghostty_mojo.osc` | Incremental OSC sequence parsing (window title, icon, hyperlinks, ConEmu, …); `set_unknown_max_bytes` reports OSC numbers the parser does not implement, read with `OscCommand.unknown` as an `UnknownOsc` |
 | `libghostty_mojo.sgr` | SGR attribute parsing (bold, italic, underline styles, 8/256/24-bit color) |
 | `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol; `KeyEncoder.set_from_terminal` copies a terminal's key modes into the encoder |
 | `libghostty_mojo.paste` | Paste safety checks and `encode_paste` (bracketed or plain, with unsafe bytes stripped) |
-| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program; `write_until` to stop at the start or end of an OSC, APC or DCS string or at ground, returning a `WriteStop`, and `at_ground`; Kitty image storage limit, transmission mediums and animation ticks) and `Formatter` (plain text, VT or HTML snapshots) |
+| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program; `write_until` to stop at the start or end of an OSC, APC or DCS string or at ground, returning a `WriteStop`, and `at_ground`; Kitty image storage limit, transmission mediums and animation ticks) and `Formatter` (plain text, VT or HTML snapshots, in memory with `format`/`format_bytes` or streamed through a `ByteWriter` with `format_to`) |
 | `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors), batched `read()` calls on all three returning `RenderFrame`, `RenderRow` and `RenderCell` (one library call per frame, row or cell instead of one per value), and `image_placements` (every image to draw as an `ImagePlacement`, in drawing order: layer, cell, pixel size and source rectangle) |
 | `libghostty_mojo.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
 | `libghostty_mojo.screen` | `Point` (active, viewport, screen and history coordinates), `GridRef` (one cell: text, grapheme codepoints, style, hyperlink, position), `TrackedGridRef` (follows its cell as the terminal scrolls and reflows), and `Cell`/`Row` values (width, content, semantic prompt marks, wrap flags) |
@@ -34,16 +34,15 @@ decoding, logging and secure random bytes, and terminal snapshots:
 | `libghostty_mojo.effects` | `TerminalEffects`: the trait whose methods the terminal calls when the program writes back to its pty, rings the bell, sets the title or working directory, queries size, colors, version or device attributes, holds rendering, asks to resize the window, posts notifications, progress or prompt marks, sends unknown sequences, or uses the clipboard |
 | `libghostty_mojo.encode` | `encode_focus`, `encode_size_report`, `encode_mode_report` and `encode_color_scheme_report`: reports an app sends to the program on its own |
 | `libghostty_mojo.kitty` | `KittyGraphics`: the Kitty graphics images a program stored, as `KittyImage` (size, format, decoded pixels, generation for texture caching) and `KittyPlacements` (stored placements with their IDs, z-index, geometry and covered cells) |
-| `libghostty_mojo.snapshot` | `encode_snapshot`/`encode_snapshot_to` (save a terminal's complete state, in memory or streamed through a `SnapshotWriter`) and `SnapshotDecoder` (restore it from bytes or a `SnapshotReader`, in one `decode` call or as `ready` then `next` with `SnapshotProgress` for each history page and image's pixels; continuation, history compression and image storage options) |
+| `libghostty_mojo.snapshot` | `encode_snapshot`/`encode_snapshot_to` (save a terminal's complete state, in memory or streamed through a `SnapshotWriter`, another name for `ByteWriter`) and `SnapshotDecoder` (restore it from bytes or a `SnapshotReader`, in one `decode` call or as `ready` then `next` with `SnapshotProgress` for each history page and image's pixels; continuation, history compression and image storage options) |
 | `libghostty_mojo.sys` | Process-wide hooks: `enable_png_decoding`/`disable_png_decoding` (lets Kitty graphics accept PNG images), `set_log_handler` with a `LogHandler`, `log_to_stderr` and `disable_logging`, and `set_secure_random` with a `SecureRandom` source / `reset_secure_random` |
 | `libghostty_mojo.png` | `decode_png` and `png_size`: a PNG decoder to 8-bit RGBA (every color type and bit depth, `tRNS` transparency, Adam7 interlacing), inflating with zlib loaded at run time |
 | `libghostty_mojo.color` | `parse_color` (X11 names, hex, `rgb:`/`rgbi:`), `parse_x11_color`, `parse_palette_entry` (`N=COLOR` config lines), `default_palette`, `generate_palette` (fill the 256-color cube and gray ramp around a theme), `luminance`, `perceived_luminance`, `contrast_ratio` and `x11_colors` |
 | `libghostty_mojo.unicode` | `codepoint_width`, `first_grapheme` and `text_width`: cell widths with the terminal's own width table and grapheme cluster rules (mode 2027 on or off) |
 | `libghostty_mojo.build_info` | `version()` and `build_info()`: the loaded library's version, optimization mode and which features it was built with |
+| `libghostty_mojo.manifest` | `type_manifest()` (the loaded library's C type manifest as JSON), `type_layout` and `field_offset` (sizes, alignments and field offsets from it), and `check_layouts()`, which confirms at startup that every struct the bindings pass to C matches the installed library |
 
-Not bound yet: the writer-callback and allocating formatter variants
-(`ghostty_formatter_format`, `_format_alloc`), the bulk `CELLS_RAW` row view, the win32 key event fields,
-`ghostty_osc_set`, the `GHOSTTY_SYS_OPT_USERDATA` option (the hooks take static
+Not bound yet: the bulk `CELLS_RAW` row view, the `GHOSTTY_SYS_OPT_USERDATA` option (the hooks take static
 handlers instead), and custom allocators (`ghostty_alloc`/`ghostty_free` are
 bound at the raw layer for the PNG decoder, always with the allocator the
 library passes in). Some accessors are also left out on purpose:
@@ -52,13 +51,19 @@ library passes in). Some accessors are also left out on purpose:
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
 and `GhosttySgrUnknown` in `libghostty_mojo/c/types.mojo`).
 
+Left for later: the win32 key event fields (`ghostty_key_event_set_win32`,
+`_get_win32` and `GhosttyKeyEventWin32`). They only matter to apps running on
+Windows, which Mojo cannot target yet; bind them once it can. Until then,
+`KeyEncoder.set_win32_input(True)` encodes keys without Windows key details.
+
 Bound only at the raw layer (`ghostty_ffi()[]` in `libghostty_mojo/c/bindings.mojo`),
 with no wrapper of their own: the batch getters for terminals, screen cells and
 rows, searches, selection gestures and the snapshot decoder
 (`ghostty_terminal_get_multi`, `ghostty_cell_get_multi`, `ghostty_row_get_multi`,
 `ghostty_search_get_multi`, `ghostty_selection_gesture_get_multi`,
-`ghostty_snapshot_decoder_get_multi`), plus `ghostty_snapshot_encode_alloc` and
-`ghostty_terminal_continuation_write`/`_alloc`, which the existing wrappers cover.
+`ghostty_snapshot_decoder_get_multi`), plus `ghostty_snapshot_encode_alloc`,
+`ghostty_terminal_continuation_write`/`_alloc` and `ghostty_sized_init`, which the
+existing wrappers cover.
 A batch read stops at the first key with no value, so put keys that may have none
 last.
 
@@ -197,6 +202,7 @@ libghostty_mojo/
   osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
   screen.mojo selection.mojo search.mojo effects.mojo encode.mojo color.mojo
   unicode.mojo build_info.mojo kitty.mojo sys.mojo png.mojo snapshot.mojo
+  manifest.mojo
                        idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
 test/ examples/

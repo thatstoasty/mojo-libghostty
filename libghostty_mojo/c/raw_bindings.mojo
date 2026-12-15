@@ -102,6 +102,7 @@ from libghostty_mojo.c.types import (
     GhosttyOscCommand,
     GhosttyOscCommandData,
     GhosttyOscCommandType,
+    GhosttyOscOption,
     GhosttyOscParser,
     GhosttyResult,
     GhosttySgrAttribute,
@@ -635,6 +636,16 @@ comptime ghostty_search_get_multi = def(GhosttySearch, c_size_t, ImmutExternalPo
 """Raw `ghostty_search_get_multi`."""
 comptime ghostty_selection_gesture_get_multi = def(GhosttySelectionGesture, GhosttyTerminal, c_size_t, ImmutExternalPointer[GhosttySelectionGestureData], MutExternalPointer[MutExternalPointer[NoneType]], Optional[MutExternalPointer[c_size_t]]) abi("C") thin -> GhosttyResult
 """Raw `ghostty_selection_gesture_get_multi`."""
+comptime ghostty_formatter_format = def(GhosttyFormatter, GhosttyWriter) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_formatter_format`."""
+comptime ghostty_formatter_format_alloc = def(GhosttyFormatter, Optional[GhosttyAllocator], MutExternalPointer[Optional[MutExternalPointer[UInt8]]], MutExternalPointer[c_size_t]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_formatter_format_alloc`."""
+comptime ghostty_osc_set = def(GhosttyOscParser, GhosttyOscOption, Optional[ImmutExternalPointer[NoneType]]) abi("C") thin -> GhosttyResult
+"""Raw `ghostty_osc_set`."""
+comptime ghostty_sized_init = def(Optional[MutExternalPointer[NoneType]], c_size_t) abi("C") thin -> NoneType
+"""Raw `ghostty_sized_init`."""
+comptime ghostty_type_json = def() abi("C") thin -> ImmutExternalPointer[c_char]
+"""Raw `ghostty_type_json`."""
 
 
 struct _ghostty_vt(Movable):
@@ -851,6 +862,11 @@ struct _ghostty_vt(Movable):
     var _fn_ghostty_row_get_multi: ghostty_row_get_multi
     var _fn_ghostty_search_get_multi: ghostty_search_get_multi
     var _fn_ghostty_selection_gesture_get_multi: ghostty_selection_gesture_get_multi
+    var _fn_ghostty_formatter_format: ghostty_formatter_format
+    var _fn_ghostty_formatter_format_alloc: ghostty_formatter_format_alloc
+    var _fn_ghostty_osc_set: ghostty_osc_set
+    var _fn_ghostty_sized_init: ghostty_sized_init
+    var _fn_ghostty_type_json: ghostty_type_json
 
     def __init__(out self) raises:
         """Load `libghostty-vt` and resolve every bound symbol.
@@ -1066,3 +1082,8 @@ struct _ghostty_vt(Movable):
         self._fn_ghostty_row_get_multi = _load_symbol[ghostty_row_get_multi](self.lib, "ghostty_row_get_multi")
         self._fn_ghostty_search_get_multi = _load_symbol[ghostty_search_get_multi](self.lib, "ghostty_search_get_multi")
         self._fn_ghostty_selection_gesture_get_multi = _load_symbol[ghostty_selection_gesture_get_multi](self.lib, "ghostty_selection_gesture_get_multi")
+        self._fn_ghostty_formatter_format = _load_symbol[ghostty_formatter_format](self.lib, "ghostty_formatter_format")
+        self._fn_ghostty_formatter_format_alloc = _load_symbol[ghostty_formatter_format_alloc](self.lib, "ghostty_formatter_format_alloc")
+        self._fn_ghostty_osc_set = _load_symbol[ghostty_osc_set](self.lib, "ghostty_osc_set")
+        self._fn_ghostty_sized_init = _load_symbol[ghostty_sized_init](self.lib, "ghostty_sized_init")
+        self._fn_ghostty_type_json = _load_symbol[ghostty_type_json](self.lib, "ghostty_type_json")

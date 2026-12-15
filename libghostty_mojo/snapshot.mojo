@@ -31,7 +31,7 @@ from std.memory import Allocation, Layout, alloc, dealloc
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.effects import GhosttyUserdata, GhosttyWriter
+from libghostty_mojo.c.effects import GhosttyUserdata
 from libghostty_mojo.c.snapshot import (
     GHOSTTY_SNAPSHOT_DECODER_DATA_COMPRESS_HISTORY,
     GHOSTTY_SNAPSHOT_DECODER_DATA_HISTORY_ROWS_ALTERNATE,
@@ -68,81 +68,14 @@ from libghostty_mojo.c.terminal import (
     GhosttyTerminalScreen,
 )
 from libghostty_mojo.c.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, ImmutExternalPointer, MutExternalPointer
-from libghostty_mojo.terminal import Terminal
+from libghostty_mojo.terminal import ByteWriter, Terminal, _ListWriter, _writer
 
 
 # --- Encoding ---
 
 
-trait SnapshotWriter:
-    """Receives snapshot bytes as `encode_snapshot_to` produces them, for example to stream them to a file."""
-
-    def write_bytes(mut self, data: Span[UInt8, _]) -> Bool:
-        """Take the next bytes of the snapshot.
-
-        Args:
-            data: The bytes, valid only during the call.
-
-        Returns:
-            True if all of them were accepted; False stops encoding with an error.
-        """
-        ...
-
-
-struct _ListWriter(SnapshotWriter):
-    """Collects snapshot bytes in memory."""
-
-    var bytes: List[UInt8]
-    """The bytes so far."""
-
-    def __init__(out self):
-        """Start empty."""
-        self.bytes = []
-
-    def write_bytes(mut self, data: Span[UInt8, _]) -> Bool:
-        """Append bytes.
-
-        Args:
-            data: The bytes.
-
-        Returns:
-            Always True.
-        """
-        self.bytes.extend(data)
-        return True
-
-    def into_bytes(deinit self) -> List[UInt8]:
-        """Give up the collected bytes.
-
-        Returns:
-            The bytes.
-        """
-        return self.bytes^
-
-
-comptime _WriteFn = def(GhosttyUserdata, Optional[ImmutExternalPointer[UInt8]], c_size_t) abi("C") thin -> Bool
-"""The `GhosttyWriterFn` shape, with a nullable data pointer."""
-
-
-def _on_write[
-    W: SnapshotWriter
-](userdata: GhosttyUserdata, data: Optional[ImmutExternalPointer[UInt8]], length: c_size_t) abi("C") -> Bool:
-    """C writer callback that hands bytes to a `SnapshotWriter`.
-
-    Parameters:
-        W: The writer type.
-
-    Args:
-        userdata: The writer.
-        data: The bytes.
-        length: How many there are.
-
-    Returns:
-        Whether the writer accepted them.
-    """
-    if length == 0 or not data:
-        return True
-    return userdata.unsafe_bitcast[W]()[].write_bytes(Span(unsafe_ptr=data.value(), length=Int(length)))
+comptime SnapshotWriter = ByteWriter
+"""Receives snapshot bytes as `encode_snapshot_to` produces them. The same trait as `ByteWriter`."""
 
 
 def encode_snapshot_to[W: SnapshotWriter](terminal: Terminal, mut writer: W) raises:
@@ -159,13 +92,7 @@ def encode_snapshot_to[W: SnapshotWriter](terminal: Terminal, mut writer: W) rai
         Error: If the writer refused bytes (I/O error), or the terminal's parser
             is mid-sequence without continuation tracking (invalid value).
     """
-    var write: _WriteFn = _on_write[W]
-    var write_address = Pointer(to=write).unsafe_bitcast[UInt]()[]
-    var writer_address = UInt(Int(Pointer(to=writer)))
-    _check(
-        ghostty_ffi()[].snapshot_encode(terminal._ptr, GhosttyWriter(write_address, writer_address)),
-        "ghostty_snapshot_encode",
-    )
+    _check(ghostty_ffi()[].snapshot_encode(terminal._ptr, _writer(writer)), "ghostty_snapshot_encode")
 
 
 def encode_snapshot(terminal: Terminal) raises -> List[UInt8]:

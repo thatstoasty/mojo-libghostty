@@ -1,15 +1,23 @@
 """OSC (Operating System Command) sequence parsing."""
 
+from std.ffi import c_size_t
+
 from libghostty_mojo._ptr import _Out
 from libghostty_mojo.c.api import ghostty_ffi
 from libghostty_mojo.c.bindings import _check
 from libghostty_mojo.c.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
+    GHOSTTY_OSC_COMMAND_UNKNOWN,
     GHOSTTY_OSC_DATA_CHANGE_WINDOW_TITLE_STR,
+    GHOSTTY_OSC_DATA_UNKNOWN_CONTENT,
+    GHOSTTY_OSC_DATA_UNKNOWN_TERMINATOR,
+    GHOSTTY_OSC_DATA_UNKNOWN_TRUNCATED,
+    GHOSTTY_OSC_OPT_UNKNOWN_MAX_BYTES,
     GhosttyOscCommand,
     GhosttyOscCommandType,
     GhosttyOscParser,
+    GhosttyOscTerminator,
     GhosttyString,
 )
 
@@ -19,6 +27,26 @@ comptime OSC_TERMINATOR_BEL: UInt8 = 0x07
 """The sequence was terminated by BEL."""
 comptime OSC_TERMINATOR_ST: UInt8 = 0x5C
 """The sequence was terminated by ST (the backslash of `ESC \\`)."""
+
+
+@fieldwise_init
+struct UnknownOsc(Copyable, Movable):
+    """An OSC sequence whose number the parser does not implement, from `OscCommand.unknown`."""
+
+    var content: List[UInt8]
+    """The bytes between `ESC ]` and the terminator, number included, up to the parser's limit."""
+    var truncated: Bool
+    """Whether the sequence was longer than the limit, so `content` holds only its start."""
+    var terminator: GhosttyOscTerminator
+    """How it ended: `GHOSTTY_OSC_TERMINATOR_ST` or `GHOSTTY_OSC_TERMINATOR_BEL`."""
+
+    def text(self) -> String:
+        """Get the content as text, replacing bytes that are not UTF-8.
+
+        Returns:
+            The content.
+        """
+        return String(from_utf8_lossy=Span(self.content))
 
 
 @fieldwise_init
@@ -77,6 +105,41 @@ struct OscCommand[origin: Origin](Copyable, Movable):
         _check(code, "ghostty_osc_command_data")
         return title.value().to_string()
 
+    def unknown(self) raises -> Optional[UnknownOsc]:
+        """Get the raw sequence, if this is an OSC number the parser does not implement.
+
+        Such commands are only produced after `OscParser.set_unknown_max_bytes`
+        sets a nonzero limit.
+
+        Returns:
+            A copy of the sequence, or `None` for any other command.
+
+        Raises:
+            Error: If the data could not be read.
+        """
+        if self.type() != GHOSTTY_OSC_COMMAND_UNKNOWN:
+            return None
+        var content = _Out(GhosttyString.empty())
+        _check(
+            ghostty_ffi()[].osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_CONTENT, content.any()),
+            "ghostty_osc_command_data",
+        )
+        var truncated = _Out(UInt8(0))
+        _check(
+            ghostty_ffi()[].osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_TRUNCATED, truncated.any()),
+            "ghostty_osc_command_data",
+        )
+        var terminator = _Out(GhosttyOscTerminator(0))
+        _check(
+            ghostty_ffi()[].osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_TERMINATOR, terminator.any()),
+            "ghostty_osc_command_data",
+        )
+        var bytes = List[UInt8]()
+        var raw = content.value()
+        if raw.len > 0:
+            bytes.extend(Span(unsafe_ptr=raw.ptr, length=Int(raw.len)))
+        return UnknownOsc(bytes^, truncated.value() != 0, terminator.value())
+
 
 struct OscParser(Movable):
     """An incremental parser for OSC sequences.
@@ -110,6 +173,42 @@ struct OscParser(Movable):
     def __deinit__(deinit self):
         """Free the parser."""
         ghostty_ffi()[].osc_free(self._ptr)
+
+    def set_unknown_max_bytes(mut self, max_bytes: Int) raises:
+        """Report OSC numbers the parser does not implement, keeping up to `max_bytes` of each.
+
+        With a limit of 0, the default, such sequences are discarded and
+        `finish` returns `None`. Otherwise `finish` returns a command of type
+        `GHOSTTY_OSC_COMMAND_UNKNOWN`; read it with `OscCommand.unknown`.
+        Limits up to 2048 bytes never allocate. The setting survives `reset`.
+
+        ```mojo
+        from libghostty_mojo import OscParser, OSC_TERMINATOR_BEL
+
+        def main() raises:
+            var parser = OscParser()
+            parser.set_unknown_max_bytes(1024)
+            parser.feed("7400;status=busy")
+            var command = parser.finish(OSC_TERMINATOR_BEL)
+            print(command.value().unknown().value().text())  # 7400;status=busy
+        ```
+
+        Args:
+            max_bytes: The most bytes to keep from each sequence.
+
+        Raises:
+            Error: If `max_bytes` is negative, or the library rejected the option.
+        """
+        if max_bytes < 0:
+            raise Error(t"max_bytes must not be negative, got {max_bytes}")
+        var value = c_size_t(max_bytes)
+        var code = ghostty_ffi()[].osc_set(
+            self._ptr,
+            GHOSTTY_OSC_OPT_UNKNOWN_MAX_BYTES,
+            Pointer(to=value).unsafe_bitcast[NoneType]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+        )
+        _ = value
+        _check(code, "ghostty_osc_set")
 
     def reset(mut self):
         """Reset the parser to its initial state, discarding any partial sequence."""

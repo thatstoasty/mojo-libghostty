@@ -111,6 +111,7 @@ from libghostty_mojo.c.types import (
     GhosttyOscCommand,
     GhosttyOscCommandData,
     GhosttyOscCommandType,
+    GhosttyOscOption,
     GhosttyOscParser,
     GhosttyResult,
     GhosttySgrAttribute,
@@ -2878,3 +2879,73 @@ struct ghostty_vt(Movable):
             `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
         """
         return self.lib._fn_ghostty_selection_gesture_get_multi(gesture, terminal, count, keys, values, out_written)
+
+    # --- Formatter output variants, OSC parser options and type metadata ---
+
+    def formatter_format(self, formatter: GhosttyFormatter, writer: GhosttyWriter) -> GhosttyResult:
+        """Format the terminal's current state, passing the output to a writer as it is produced.
+
+        Args:
+            formatter: The formatter.
+            writer: Receives the output. Its callback must not use the formatter or its terminal.
+
+        Returns:
+            The result code. `GHOSTTY_IO_ERROR` if the writer refused output;
+            output already written stays written.
+        """
+        return self.lib._fn_ghostty_formatter_format(formatter, writer)
+
+    def formatter_format_alloc(
+        self,
+        formatter: GhosttyFormatter,
+        allocator: Optional[GhosttyAllocator],
+        out_ptr: MutExternalPointer[Optional[MutExternalPointer[UInt8]]],
+        out_len: MutExternalPointer[c_size_t],
+    ) -> GhosttyResult:
+        """Format the terminal's current state into memory the library allocates.
+
+        Free it with `free` and the same allocator. Empty output gives no
+        memory and length 0.
+
+        Args:
+            formatter: The formatter.
+            allocator: The allocator, or None for the default.
+            out_ptr: Receives the bytes, or None when empty.
+            out_len: Receives their length.
+
+        Returns:
+            The result code.
+        """
+        return self.lib._fn_ghostty_formatter_format_alloc(formatter, allocator, out_ptr, out_len)
+
+    def osc_set(
+        self, parser: GhosttyOscParser, option: GhosttyOscOption, value: Optional[ImmutExternalPointer[NoneType]]
+    ) -> GhosttyResult:
+        """Set an option on an OSC parser. Options survive `osc_reset`.
+
+        Args:
+            parser: The parser.
+            option: One of the `GHOSTTY_OSC_OPT_*` constants.
+            value: The option's input value, or None to restore its default.
+
+        Returns:
+            The result code. `GHOSTTY_UNSUPPORTED` for an option this library does not know.
+        """
+        return self.lib._fn_ghostty_osc_set(parser, option, value)
+
+    def sized_init(self, ptr: Optional[MutExternalPointer[NoneType]], size: c_size_t):
+        """Zero a sized struct and store `size` in its `size` field, like `GHOSTTY_INIT_SIZED`.
+
+        Args:
+            ptr: The struct, or None to do nothing.
+            size: The struct's size in bytes.
+        """
+        self.lib._fn_ghostty_sized_init(ptr, size)
+
+    def type_json(self) -> ImmutExternalPointer[c_char]:
+        """Get the loaded library's C type manifest: layouts, enum values and getter key types, as JSON.
+
+        Returns:
+            A NUL-terminated string valid for the life of the process.
+        """
+        return self.lib._fn_ghostty_type_json()

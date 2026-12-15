@@ -35,6 +35,11 @@ comptime _ENCODE_INITIAL_CAPACITY = 128
 """Starting size of the encode buffer. Grown on demand if a sequence is longer."""
 
 
+# TODO(win32): bind `ghostty_key_event_set_win32`/`_get_win32` and the
+# `GhosttyKeyEventWin32` struct (virtual key code, scan code, UTF-16 unit and
+# control key state) once Mojo can target Windows. Without them, keys encoded
+# with `KeyEncoder.set_win32_input(True)` carry no Windows key details. See
+# the "Not bound yet" note in README.md.
 struct KeyEvent(Movable):
     """A single key press, release or repeat.
 

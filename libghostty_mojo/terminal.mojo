@@ -10,6 +10,8 @@ from libghostty_mojo.c.effects import (
     GHOSTTY_PASTE_SOURCE_CLIPBOARD,
     GhosttyClipboardLocation,
     GhosttyPasteSource,
+    GhosttyUserdata,
+    GhosttyWriter,
 )
 from libghostty_mojo.effects import (
     TerminalEffects,
@@ -107,6 +109,7 @@ from libghostty_mojo.c.types import (
     GhosttyColorRgb,
     GhosttyResult,
     GhosttyString,
+    ImmutExternalPointer,
     MutExternalPointer,
 )
 
@@ -146,21 +149,94 @@ def _continuation_buf(
     return ghostty_ffi()[].terminal_continuation_buf(handle, buf, buf_len, out_written)
 
 
-def _format_buf(
-    handle: GhosttyFormatter, buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]
-) -> GhosttyResult:
-    """Adapter giving `formatter_format_buf` the shape `_read_buffer` expects.
+trait ByteWriter:
+    """Receives bytes as they are produced, for example to stream them to a file.
+
+    `Formatter.format_to` and `encode_snapshot_to` take one.
+    """
+
+    def write_bytes(mut self, data: Span[UInt8, _]) -> Bool:
+        """Take the next bytes.
+
+        Args:
+            data: The bytes, valid only during the call.
+
+        Returns:
+            True if all of them were accepted; False stops the producer with an error.
+        """
+        ...
+
+
+struct _ListWriter(ByteWriter):
+    """Collects bytes in memory."""
+
+    var bytes: List[UInt8]
+    """The bytes so far."""
+
+    def __init__(out self):
+        """Start empty."""
+        self.bytes = []
+
+    def write_bytes(mut self, data: Span[UInt8, _]) -> Bool:
+        """Append bytes.
+
+        Args:
+            data: The bytes.
+
+        Returns:
+            Always True.
+        """
+        self.bytes.extend(data)
+        return True
+
+    def into_bytes(deinit self) -> List[UInt8]:
+        """Give up the collected bytes.
+
+        Returns:
+            The bytes.
+        """
+        return self.bytes^
+
+
+comptime _WriteFn = def(GhosttyUserdata, Optional[ImmutExternalPointer[UInt8]], c_size_t) abi("C") thin -> Bool
+"""The `GhosttyWriterFn` shape, with a nullable data pointer."""
+
+
+def _on_write[
+    W: ByteWriter
+](userdata: GhosttyUserdata, data: Optional[ImmutExternalPointer[UInt8]], length: c_size_t) abi("C") -> Bool:
+    """C writer callback that hands bytes to a `ByteWriter`.
+
+    Parameters:
+        W: The writer type.
 
     Args:
-        handle: The formatter.
-        buf: The buffer to write into.
-        buf_len: The size of `buf`.
-        out_written: Receives the bytes written or needed.
+        userdata: The writer.
+        data: The bytes.
+        length: How many there are.
 
     Returns:
-        The result code.
+        Whether the writer accepted them.
     """
-    return ghostty_ffi()[].formatter_format_buf(handle, buf, buf_len, out_written)
+    if length == 0 or not data:
+        return True
+    return userdata.unsafe_bitcast[W]()[].write_bytes(Span(unsafe_ptr=data.value(), length=Int(length)))
+
+
+def _writer[W: ByteWriter](mut writer: W) -> GhosttyWriter:
+    """Make a C writer that passes bytes to `writer`.
+
+    Parameters:
+        W: The writer type.
+
+    Args:
+        writer: The writer. It must outlive every use of the result.
+
+    Returns:
+        The C writer.
+    """
+    var write: _WriteFn = _on_write[W]
+    return GhosttyWriter(Pointer(to=write).unsafe_bitcast[UInt]()[], UInt(Int(Pointer(to=writer))))
 
 
 def _read_buffer[
@@ -1699,7 +1775,38 @@ struct Formatter[origin: Origin](Movable):
         Raises:
             Error: If formatting failed.
         """
-        return _read_buffer[_format_buf](self._ptr)
+        # One formatting pass into library memory, then a copy; a caller
+        # buffer could need a second pass when the first guess is too small.
+        var ptr = _Out(Optional[MutExternalPointer[UInt8]](None))
+        var length = _Out(c_size_t(0))
+        _check(
+            ghostty_ffi()[].formatter_format_alloc(self._ptr, None, ptr.ptr(), length.ptr()),
+            "ghostty_formatter_format_alloc",
+        )
+        var bytes = List[UInt8]()
+        if ptr.value():
+            bytes.extend(Span(unsafe_ptr=ptr.value().value(), length=Int(length.value())))
+            ghostty_ffi()[].free(None, ptr.value().value(), length.value())
+        return bytes^
+
+    def format_to[W: ByteWriter](self, mut writer: W) raises:
+        """Format the terminal's current state, passing the output to `writer` as it is produced.
+
+        Use this to stream large output, such as a whole scrollback as HTML,
+        without holding all of it in memory.
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: Receives the output. Its `write_bytes` must not use this
+                formatter or its terminal.
+
+        Raises:
+            Error: If the writer refused bytes (I/O error) or formatting failed.
+                Bytes already passed to the writer stay there.
+        """
+        _check(ghostty_ffi()[].formatter_format(self._ptr, _writer(writer)), "ghostty_formatter_format")
 
     def format(self) raises -> String:
         """Format the terminal's current state as a string.

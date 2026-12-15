@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import Terminal
+from libghostty_mojo import ByteWriter, Terminal
 from libghostty_mojo.c.modes import GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_INSERT, GHOSTTY_MODE_WRAPAROUND
 from libghostty_mojo.c.terminal import (
     GHOSTTY_FORMATTER_EXTRA_CURSOR,
@@ -304,6 +304,64 @@ def test_formatter_invalid_format_raises() raises -> None:
     var formatter = term.formatter()
     with assert_raises(contains="invalid value"):
         formatter.set_format(99)
+
+
+struct Chunks(ByteWriter):
+    var bytes: List[UInt8]
+    var calls: Int
+    var accept: Bool
+
+    def __init__(out self, accept: Bool = True):
+        self.bytes = []
+        self.calls = 0
+        self.accept = accept
+
+    def write_bytes(mut self, data: Span[UInt8, _]) -> Bool:
+        self.calls += 1
+        self.bytes.extend(data)
+        return self.accept
+
+
+def test_format_to_matches_format_bytes() raises -> None:
+    var term = Terminal(cols=20, rows=4)
+    term.write("\x1b[1mbold\x1b[0m line\r\nsecond")
+    var formatter = term.formatter()
+    formatter.set_format(GHOSTTY_FORMATTER_FORMAT_VT)
+    var writer = Chunks()
+    formatter.format_to(writer)
+    assert_true(writer.calls > 0)
+    assert_true(writer.bytes == formatter.format_bytes())
+
+
+def test_format_to_large_html_output() raises -> None:
+    var term = Terminal(cols=80, rows=24)
+    for i in range(200):
+        term.write(String(t"\x1b[3{i % 8}mline {i}\x1b[0m\r\n"))
+    var formatter = term.formatter()
+    formatter.set_format(GHOSTTY_FORMATTER_FORMAT_HTML)
+    var writer = Chunks()
+    formatter.format_to(writer)
+    assert_true(len(writer.bytes) > 4096)
+    assert_true(writer.bytes == formatter.format_bytes())
+
+
+def test_format_to_writer_refusal_raises() raises -> None:
+    var term = Terminal(cols=10, rows=2)
+    term.write("hello")
+    var formatter = term.formatter()
+    var writer = Chunks(accept=False)
+    with assert_raises():
+        formatter.format_to(writer)
+    assert_equal(writer.calls, 1)
+
+
+def test_format_empty_terminal() raises -> None:
+    var term = Terminal(cols=10, rows=2)
+    var formatter = term.formatter()
+    assert_equal(len(formatter.format_bytes()), 0)
+    var writer = Chunks()
+    formatter.format_to(writer)
+    assert_equal(writer.calls, 0)
 
 
 def main() raises -> None:

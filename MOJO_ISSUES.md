@@ -1,70 +1,18 @@
-# Mojo issues hit while binding libghostty-vt
+# Open Mojo issues
 
-Gaps and bugs in Mojo that blocked parts of these bindings or forced a
-workaround. Most were found on Mojo nightly `1.4.0.dev2026121417` on
-osx-arm64. The package now uses Mojo 1.3.0, where the compiler crash, the two
-`TrivialRegisterPassable` limits, the size of an `Optional` function and the
-`Layout` gap were rechecked and still apply. Recheck each entry when moving to
-another version.
+Mojo bugs and limits that these bindings work around. Checked on Mojo 1.3.0,
+osx-arm64, except entries marked †, which were not retested there. Recheck each
+one when moving to another version, and delete it once its workaround is gone.
 
-Each entry says what happened, what the bindings do about it, and where.
+## Bugs
 
-## Blockers
+| Issue | Where it matters | Workaround |
+|---|---|---|
+| [`size_of` crashes the compiler](#size_of-crashes-the-compiler) on some structs with a callback field | `check_layouts()`, on `GhosttyClipboardRead` | `GhosttyClipboardReadReplyFn` in `ghoul/ghostty/effects.mojo` takes the reply as `void*`; `_on_clipboard_read` names the exact type when it calls it |
 
-### No Windows target
+### `size_of` crashes the compiler
 
-Mojo cannot build for Windows, so the win32 key event fields
-(`ghostty_key_event_set_win32`, `_get_win32` and the `GhosttyKeyEventWin32`
-struct) are not bound: nothing could use or test them. A `TODO(win32)` above
-`KeyEvent` in `ghoul/key.mojo` and the README's "Left for later" note
-track it. `KeyEncoder.set_win32_input(True)` still works, without Windows key
-details.
-
-## Bugs that needed workarounds
-
-### Not a Mojo bug: untracked origins hide C's reads and writes
-
-These were first logged as three Mojo bugs: C writes to a local not being seen,
-stores that only C reads being dropped, and values being destroyed before the
-call that uses them. The cause is in these bindings. They cast pointers to
-`ImmUntrackedOrigin` / `MutUntrackedOrigin`, which tells Mojo the pointer has
-nothing to do with the value. Pointers that keep their real origin work, checked
-with a small C library at `-O0` and `-O3`.
-
-What the bindings do now:
-
-- Raw wrapper functions take `ImmPointer[T, _]` and `MutPointer[T, _]`, and
-  callers pass `Pointer(to=local)`.
-- Library functions are loaded with `_resolve` as a `_DLCallable`, which fixes
-  only the return type, so the origin survives up to the call. A NULL argument
-  must be a typed `Optional`, never a bare `None`.
-- A type that owns a C object has an `unsafe_ptr()` that returns the handle with
-  the origin of `self`. This keeps the owner and all its fields alive through
-  the call, in `__deinit__` too, so `_ = self._allocator^` is not needed.
-- C structs that point to Mojo memory (`GhosttyString`, `GhosttyBuffer`,
-  `GhosttySelectionBuffer`, `GhosttyWriter`, `GhosttyPaste` and others) have an
-  `origin` parameter.
-
-Untracked origins remain for memory the library owns and for pointers it keeps
-after the call: the key event text, the snapshot reader, the
-allocator record and the effects context. The effects context is a local, so
-`terminal.mojo` still ends those calls with `_ = ctx^`.
-
-Mojo rejects a list of pointers to several mutable locals, because each element
-would alias all of them. Batch reads build the list untracked with `_slot` and
-put the combined origin back at the call with `_slots`
-(`ghoul/_ptr.mojo`).
-
-### Not a Mojo bug: `None` for an optional output pointer
-
-The C "pass NULL to ask for the size, then call again" pattern was dropped while
-working around the stale reads above. It works with real origins and a typed
-`Optional`. `Terminal.continuation` still starts with a 256-byte buffer and grows
-it on `GHOSTTY_OUT_OF_SPACE`, which usually saves a call.
-
-### Compiler crash on the size of a struct with a callback field
-
-This crashes the compiler (a segfault on Mojo 1.3.0). It needs two files:
+Not reported to Modular yet. It needs two files:
 
 ```mojo
 # reqs.mojo
@@ -91,84 +39,38 @@ def main():
     print(size_of[Request]())
 ```
 
-It needs all of these: the structs are imported from another module, the callback
-names a struct with an origin parameter, and that struct has an `Optional` pointer
-using the origin. It works if `size_of[Reply[ImmUntrackedOrigin]]()` runs first,
-or if the pointer is not `Optional`. That suggests the compiler reads the layout
-of `Reply` before working it out, but this is a guess. Not reported yet.
+It needs all of these:
 
-Here `GhosttyClipboardRead` is `Request` and `GhosttyClipboardReadReply` is
-`Reply`. The struct itself works; `check_layouts()` is what hit it. Instead,
-`GhosttyClipboardReadReplyFn` in `ghoul/ghostty/effects.mojo` takes the
-reply as `void*`, and `_on_clipboard_read` names the exact type when it calls it.
+- The structs are imported from another module.
+- The callback names a struct with an origin parameter.
+- That struct has an `Optional` pointer using the origin.
 
-## Gaps that shaped the API
+It works if `size_of[Reply[ImmUntrackedOrigin]]()` runs first, or if the pointer
+is not `Optional`. That suggests the compiler reads the layout of `Reply` before
+working it out, but this is a guess. In the bindings `Request` is
+`GhosttyClipboardRead` and `Reply` is `GhosttyClipboardReadReply`.
 
-- **A struct with a union cannot be `TrivialRegisterPassable`.** `UnsafeUnion` in
-  `std.ffi` matches the C layout and passes by value to C, but does not conform
-  to that trait. `GhosttySgrAttribute`, `GhosttyTerminalScrollViewport` and
-  `GhosttyTerminalUnknownSequence` use it and are copyable instead. The others
-  stay plain structs: `GhosttyPoint` and `GhosttyTerminalResizeWindow` have only
-  one real union member, and `GhosttyStyleColor` is four bytes with accessors
-  that check the tag. `check_layouts()` in `ghoul/manifest.mojo` checks
-  all of these against the loaded library.
-- **An `Optional` function pointer is 16 bytes, not 8.** Optional data pointers
-  use NULL for `None`, but functions do not, so a nullable C function pointer
-  cannot be a typed struct field. Callback fields hold a plain typed function
-  instead. Only three of them may be NULL in C: `resize` and `remap` in
-  `GhosttyAllocatorVtable` and `read` in `GhosttyMimeReader`. The bindings always
-  set all three.
-- **Passing a function as `void*` takes an extra load.** `ghostty_terminal_set`
-  and `ghostty_sys_set` take callbacks as `const void*`. Casting
-  `Pointer(to=f)` to `Pointer[NoneType]` gives the address of the local holding
-  the function, so `_fn_ptr` in `effects.mojo` casts to a pointer to a pointer and
-  reads the function's address from it.
-- **`OwnedDLHandle.get_function` returns an untyped callable.** It fixes only the
-  return type, so nothing checks the arguments against the C signature except
-  the raw wrapper functions. `_load_symbol` remains only for
-  `ghostty_sys_log_stderr`, which is passed to C as a function pointer.
-- **A struct with an `Optional` pointer field cannot be `TrivialRegisterPassable`,**
-  because `Optional` is not. `GhosttyCellsView`, `GhosttySysImage`,
-  `GhosttyClipboardReadReply`, `GhosttyPaste`, `GhosttyCodepoints` and the three
-  `GhosttyTerminalSelect*Options` structs are `ImplicitlyCopyable` instead.
-- **No byte string literals.** A non-ASCII escape such as `"\x89"` in a string
-  literal is UTF-8 encoded into 2 bytes, so binary test data (PNG signatures,
-  C1 control bytes) is built as `List[UInt8]`. A `String` would only work for
-  bytes that are valid UTF-8.
-- **`Layout` takes its alignment from the type only.** There is no way to ask
-  `std.memory` for bytes at a runtime alignment, so `SystemAllocator` calls
-  libc's `posix_memalign` and `free` through `external_call`.
+## Missing features
 
-## Design choices, not Mojo limits
+| Limit | Workaround |
+|---|---|
+| A struct with an `UnsafeUnion` cannot be `TrivialRegisterPassable` | `GhosttySgrAttribute`, `GhosttyTerminalScrollViewport` and `GhosttyTerminalUnknownSequence` are copyable instead |
+| A struct with an `Optional` pointer cannot be `TrivialRegisterPassable` | `GhosttyCellsView`, `GhosttySysImage`, `GhosttyClipboardReadReply`, `GhosttyPaste`, `GhosttyCodepoints` and the three `GhosttyTerminalSelect*Options` are `ImplicitlyCopyable` instead |
+| An `Optional` function pointer is 16 bytes, not 8, so it cannot mirror a nullable C callback | Callback fields hold a plain typed function. C allows NULL for the allocator's `resize` and `remap` and for `GhosttyMimeReader.read`; the bindings always set them |
+| A function cannot be passed as `void*`: casting `Pointer(to=f)` gives the address of the local, not of the function | `_fn_ptr` in `ghoul/effects.mojo` casts to a pointer to a pointer and loads the function's address |
+| `OwnedDLHandle.get_function` does not check argument types † | The raw functions in `ghoul/ghostty/` declare them |
+| A list cannot hold pointers to several mutable locals, because each would alias all of them † | `_slot` and `_slots` in `ghoul/_ptr.mojo` build the list untracked and restore the origins at the call |
+| `Layout` takes its alignment from the type, not from a runtime value | `SystemAllocator` in `ghoul/allocator.mojo` calls `posix_memalign` and `free` |
+| No byte string literals: `"\x89"` is UTF-8 encoded into 2 bytes | Binary test data is a `List[UInt8]` |
+| No Windows target † | The win32 key event fields are not bound; see `TODO(win32)` in `ghoul/key.mojo` |
 
-- **Effects are passed into each call** (`term.write(data, effects)`), not stored
-  on the terminal. ghostty has one slot per callback and one `userdata` per
-  terminal, so one handler is active at a time, but different calls can use
-  different handler types. `Terminal[E]` would fix one type per terminal and
-  spread `E` to everything that points at a terminal. To send events to several
-  handlers, write a `TerminalEffects` that forwards to them.
-- **Copies use `List.extend` with a `Span`.** `std.memory` has `unsafe_memcpy`,
-  but `extend` is the safe API. Revisit only if a copy shows up as slow.
+## Small friction
 
-## Smaller friction
-
-- An origin keeps a borrowed value alive but does not stop the owner from being
-  mutated in a later statement. A `RowIterator`, `RowCells` or `raw_cells()`
-  span can outlive a `RenderState.update()` that invalidates it, and the
-  compiler accepts it; the docs say so instead.
-- A span over memory that C owns as `const` takes the mutability of the
-  owner's origin, so `raw_cells()` builds it with the owner's origin and then
-  converts it to an `ImmSpan`.
-
-- `Optional.value()` on a temporary of a non-`ImplicitlyCopyable` type cannot be
-  moved out, so callers write `.value().copy()` (for example on `UnknownOsc`).
-- `ord("x")` returns `Int`, which does not compare with a `UInt8` byte without
-  `UInt8(ord("x"))`.
-- A t-string is not accepted where a `StringSpan` is expected; wrap it in
-  `String(...)`.
-- A trait used with `unsafe_deinit_pointee` must refine `Deinitable`.
-- `out` is a reserved word, so C parameters named `out` are renamed.
-- Breaking renames between nightlies (`UnsafePointer` merged into `Pointer`,
-  `InlineArray` to `Array`, `StringSlice` to `StringSpan`, `__del__` to
-  `__deinit__`, `bitcast`/`free` to `unsafe_bitcast`/`unsafe_free`) needed a
-  pass over the whole package.
+| Issue | Workaround |
+|---|---|
+| An origin keeps the owner alive but does not stop later changes to it, so a view can go stale | The docs of `RowIterator`, `RowCells` and `raw_cells()` say when they stop being valid |
+| A span over C `const` memory takes the mutability of the owner's origin † | `raw_cells()` converts it to an `ImmSpan` |
+| `Optional.value()` and `take()` cannot move out of a temporary | Store the `Optional` first, or use `.value().copy()` |
+| A t-string is not accepted as a `StringSpan` | Wrap it in `String(...)` |
+| `unsafe_deinit_pointee` needs a type that is `Deinitable` | Traits for boxed values refine `Deinitable` |
+| `out` is a reserved word | C parameters named `out` are renamed |

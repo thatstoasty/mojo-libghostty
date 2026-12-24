@@ -98,10 +98,18 @@ adding bindings:
   call holds the memory in a field, as `KeyEvent` does with its text.
 - Symbols are loaded by return type only, so the raw functions are what checks
   argument types. Pass a typed `Optional` for NULL, never a bare `None`.
+- Copy C memory with `List.extend` and a `Span`. It is safe, unlike
+  `unsafe_memcpy`; revisit only if a copy shows up as slow.
+
+[MOJO_ISSUES.md](MOJO_ISSUES.md) lists the Mojo bugs and limits the bindings work
+around.
 
 Terminal effects are passed into each call (`term.write(data, effects)`)
-rather than stored on the terminal: `Terminal` has no type parameter for a
-handler, so owning one would need a type-erased box like `CustomAllocator`'s.
+rather than stored on the terminal. The library has one slot per callback and one
+`userdata` per terminal, so one handler is active at a time, but different calls
+can use different handler types. A `Terminal[E]` would fix one type per terminal
+and spread `E` to everything that points at a terminal. To send events to several
+handlers, write a `TerminalEffects` that forwards to them.
 During the call the C userdata points at a stack context, and the callbacks
 are registered once per effects type and removed by any call without effects.
 Clipboard reads are opt-in (`comptime READS_CLIPBOARD = True`), because

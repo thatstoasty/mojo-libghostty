@@ -4,7 +4,9 @@ The enum constants are generated from `ghostty/vt/build_info.h`
 (libghostty-vt 1.1.0). Data keys note their C output type.
 """
 
-from std.ffi import c_int
+from std.ffi import c_char, c_int
+from libghostty_mojo.ghostty.api import ghostty
+from libghostty_mojo.ghostty.types import GhosttyResult, ImmutExternalPointer, MutExternalPointer
 
 comptime GhosttyOptimizeMode = c_int
 """Type alias for the build optimization mode enumeration."""
@@ -62,3 +64,25 @@ comptime GHOSTTY_BUILD_INFO_FEATURE_GRID_INTROSPECTION = 18
 """Whether this build includes the `%grid_introspection` feature, which provides the `ghostty_grid_ref_*`, `ghostty_tracked_grid_ref_*`, `ghostty_cell_get*` and `ghostty_row_get*` functions. Output type: `bool *`."""
 comptime GHOSTTY_BUILD_INFO_FEATURE_GLYPH_PROTOCOL = 19
 """Whether this build includes the `%glyph_protocol` feature, which lets applications register custom glyphs with Ghostty's glyph protocol. Output type: `bool *`."""
+
+
+def ghostty_build_info(data: GhosttyBuildInfo, out_value: MutPointer[NoneType, _]) -> GhosttyResult:
+    """Read one fact about how the library was built.
+
+    Args:
+        data: One of the `GHOSTTY_BUILD_INFO_*` constants.
+        out_value: Receives the value; its type depends on `data`.
+
+    Returns:
+        The result code: `GHOSTTY_UNSUPPORTED` if this library does not know `data`.
+    """
+    return ghostty()._fn_ghostty_build_info(data, out_value)
+
+
+def ghostty_version() -> ImmutExternalPointer[c_char]:
+    """Get the loaded library's version string.
+
+    Returns:
+        A NUL-terminated string the library owns.
+    """
+    return ghostty()._fn_ghostty_version()

@@ -1,7 +1,7 @@
 """Parse OSC sequences out of a stream of terminal output."""
 
 from libghostty_mojo import OSC_TERMINATOR_BEL, OscParser
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_ICON,
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
 )

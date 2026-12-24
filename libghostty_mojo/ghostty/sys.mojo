@@ -5,8 +5,13 @@ decoding PNG images, delivering log messages and drawing secure random bytes.
 """
 
 from std.ffi import c_int, c_size_t
-
-from libghostty_mojo.c.types import GhosttyAllocator, ImmutExternalPointer, MutExternalPointer
+from libghostty_mojo.ghostty.api import ghostty
+from libghostty_mojo.ghostty.types import (
+    GhosttyAllocator,
+    GhosttyResult,
+    ImmutExternalPointer,
+    MutExternalPointer,
+)
 
 comptime GhosttySysOption = c_int
 """Type alias for the system option enumeration."""
@@ -74,3 +79,49 @@ comptime GhosttySysRandomSecureFn = def(
     Optional[MutExternalPointer[NoneType]], Optional[MutExternalPointer[UInt8]], c_size_t
 ) abi("C") thin -> UInt8
 """Secure random callback: userdata, buffer and length to fill. Returns a C bool."""
+
+
+def ghostty_sys_set(option: GhosttySysOption, value: Optional[ImmPointer[NoneType, _]]) -> GhosttyResult:
+    """Set a process-global system hook. Not thread-safe: set hooks before other threads use the library.
+
+    Args:
+        option: One of the `GHOSTTY_SYS_OPT_*` constants.
+        value: The function pointer or userdata, or None to clear it.
+
+    Returns:
+        The result code: `GHOSTTY_UNSUPPORTED` if this library does not know `option`.
+    """
+    return ghostty()._fn_ghostty_sys_set(option, value)
+
+
+def ghostty_sys_log_stderr() -> GhosttySysLogFn:
+    """Get the library's built-in log callback, which writes `[level](scope): message` to stderr.
+
+    Returns:
+        The callback, ready to pass to `GHOSTTY_SYS_OPT_LOG`.
+    """
+    return ghostty()._fn_ghostty_sys_log_stderr
+
+
+def ghostty_alloc(allocator: Optional[GhosttyAllocator], length: c_size_t) -> Optional[MutExternalPointer[UInt8]]:
+    """Allocate bytes with a library allocator.
+
+    Args:
+        allocator: The allocator, or None for the default.
+        length: The number of bytes.
+
+    Returns:
+        The memory, or None if the allocation failed.
+    """
+    return ghostty()._fn_ghostty_alloc(allocator, length)
+
+
+def ghostty_free(allocator: Optional[GhosttyAllocator], ptr: MutPointer[UInt8, _], length: c_size_t):
+    """Free bytes allocated with `ghostty_alloc` and the same allocator.
+
+    Args:
+        allocator: The allocator, or None for the default.
+        ptr: The memory.
+        length: Its length in bytes, as allocated.
+    """
+    ghostty()._fn_ghostty_free(allocator, ptr, length)

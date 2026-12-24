@@ -3,10 +3,29 @@
 from std.ffi import c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.mouse import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.mouse import (
+    ghostty_mouse_encoder_encode,
+    ghostty_mouse_encoder_free,
+    ghostty_mouse_encoder_new,
+    ghostty_mouse_encoder_reset,
+    ghostty_mouse_encoder_set,
+    ghostty_mouse_encoder_set_from_terminal,
+    ghostty_mouse_event_clear_button,
+    ghostty_mouse_event_free,
+    ghostty_mouse_event_get_action,
+    ghostty_mouse_event_get_button,
+    ghostty_mouse_event_get_mods,
+    ghostty_mouse_event_get_position,
+    ghostty_mouse_event_new,
+    ghostty_mouse_event_set_action,
+    ghostty_mouse_event_set_button,
+    ghostty_mouse_event_set_mods,
+    ghostty_mouse_event_set_position,
+)
+from libghostty_mojo.ghostty.types import _NULL
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.mouse import (
     GHOSTTY_MOUSE_ACTION_PRESS,
     GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED,
     GHOSTTY_MOUSE_ENCODER_OPT_EVENT,
@@ -23,7 +42,7 @@ from libghostty_mojo.c.mouse import (
     GhosttyMousePosition,
     GhosttyMouseTrackingMode,
 )
-from libghostty_mojo.c.types import GHOSTTY_NO_VALUE, GHOSTTY_OUT_OF_SPACE, GhosttyMods
+from libghostty_mojo.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_OUT_OF_SPACE, GhosttyMods
 from libghostty_mojo.terminal import Terminal
 
 comptime _ENCODE_INITIAL_CAPACITY = 128
@@ -35,7 +54,7 @@ struct MouseEvent(Movable):
 
     ```mojo
     from libghostty_mojo import MouseEvent
-    from libghostty_mojo.c.mouse import GHOSTTY_MOUSE_BUTTON_LEFT
+    from libghostty_mojo.ghostty.mouse import GHOSTTY_MOUSE_BUTTON_LEFT
 
     def main() raises:
         var event = MouseEvent()
@@ -58,16 +77,28 @@ struct MouseEvent(Movable):
         Raises:
             Error: If the event could not be created.
         """
-        self._ptr = ghostty_ffi()[].mouse_event_new(_handle(allocator))
+        self._ptr = ghostty_mouse_event_new(_handle(allocator))
         self._allocator = allocator^
-        _check(ghostty_ffi()[].mouse_event_set_action(self._ptr, GHOSTTY_MOUSE_ACTION_PRESS), "set_action")
+        _check(ghostty_mouse_event_set_action(self._ptr, GHOSTTY_MOUSE_ACTION_PRESS), "set_action")
 
     def __deinit__(deinit self):
         """Free the event."""
-        ghostty_ffi()[].mouse_event_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_mouse_event_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
+
     def set_action(mut self, action: GhosttyMouseAction) raises:
         """Set whether this is a press, release or motion.
 
@@ -77,7 +108,7 @@ struct MouseEvent(Movable):
         Raises:
             Error: If the action is unknown.
         """
-        _check(ghostty_ffi()[].mouse_event_set_action(self._ptr, action), "ghostty_mouse_event_set_action")
+        _check(ghostty_mouse_event_set_action(self.unsafe_ptr(), action), "ghostty_mouse_event_set_action")
 
     def action(self) -> GhosttyMouseAction:
         """Get whether this is a press, release or motion.
@@ -85,7 +116,7 @@ struct MouseEvent(Movable):
         Returns:
             One of the `GHOSTTY_MOUSE_ACTION_*` constants.
         """
-        return ghostty_ffi()[].mouse_event_get_action(self._ptr)
+        return ghostty_mouse_event_get_action(self.unsafe_ptr())
 
     def set_button(mut self, button: GhosttyMouseButton) raises:
         """Set the button.
@@ -96,7 +127,7 @@ struct MouseEvent(Movable):
         Raises:
             Error: If the button is unknown.
         """
-        _check(ghostty_ffi()[].mouse_event_set_button(self._ptr, button), "ghostty_mouse_event_set_button")
+        _check(ghostty_mouse_event_set_button(self.unsafe_ptr(), button), "ghostty_mouse_event_set_button")
 
     def clear_button(mut self) raises:
         """Set the button to none, as for motion with no button held. New events have no button.
@@ -104,7 +135,7 @@ struct MouseEvent(Movable):
         Raises:
             Error: If the library rejected the call.
         """
-        _check(ghostty_ffi()[].mouse_event_clear_button(self._ptr), "ghostty_mouse_event_clear_button")
+        _check(ghostty_mouse_event_clear_button(self.unsafe_ptr()), "ghostty_mouse_event_clear_button")
 
     def button(self) raises -> Optional[GhosttyMouseButton]:
         """Get the button.
@@ -115,14 +146,12 @@ struct MouseEvent(Movable):
         Raises:
             Error: If the button could not be read.
         """
-        var button = _Out(GhosttyMouseButton(0))
-        var code = ghostty_ffi()[].mouse_event_get_button(
-            self._ptr, button.ptr()
-        )
+        var button = GhosttyMouseButton(0)
+        var code = ghostty_mouse_event_get_button(self.unsafe_ptr(), Pointer(to=button))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_mouse_event_get_button")
-        return button.value()
+        return button
 
     def set_mods(mut self, mods: GhosttyMods) raises:
         """Set the keyboard modifiers held during the event.
@@ -133,7 +162,7 @@ struct MouseEvent(Movable):
         Raises:
             Error: If the library rejected the value.
         """
-        _check(ghostty_ffi()[].mouse_event_set_mods(self._ptr, mods), "ghostty_mouse_event_set_mods")
+        _check(ghostty_mouse_event_set_mods(self.unsafe_ptr(), mods), "ghostty_mouse_event_set_mods")
 
     def mods(self) -> GhosttyMods:
         """Get the keyboard modifiers held during the event.
@@ -141,7 +170,7 @@ struct MouseEvent(Movable):
         Returns:
             A bitmask of `GHOSTTY_MODS_*` values.
         """
-        return ghostty_ffi()[].mouse_event_get_mods(self._ptr)
+        return ghostty_mouse_event_get_mods(self.unsafe_ptr())
 
     def set_position(mut self, x: Float32, y: Float32) raises:
         """Set the position in surface pixels, with (0, 0) at the top-left of the surface.
@@ -154,7 +183,7 @@ struct MouseEvent(Movable):
             Error: If the library rejected the value.
         """
         _check(
-            ghostty_ffi()[].mouse_event_set_position(self._ptr, GhosttyMousePosition(x, y)),
+            ghostty_mouse_event_set_position(self.unsafe_ptr(), GhosttyMousePosition(x, y)),
             "ghostty_mouse_event_set_position",
         )
 
@@ -164,7 +193,7 @@ struct MouseEvent(Movable):
         Returns:
             The position.
         """
-        return ghostty_ffi()[].mouse_event_get_position(self._ptr)
+        return ghostty_mouse_event_get_position(self.unsafe_ptr())
 
 
 struct MouseEncoder(Movable):
@@ -176,7 +205,7 @@ struct MouseEncoder(Movable):
 
     ```mojo
     from libghostty_mojo import MouseEncoder, MouseEvent
-    from libghostty_mojo.c.mouse import (
+    from libghostty_mojo.ghostty.mouse import (
         GHOSTTY_MOUSE_BUTTON_LEFT,
         GHOSTTY_MOUSE_FORMAT_SGR,
         GHOSTTY_MOUSE_TRACKING_NORMAL,
@@ -210,15 +239,27 @@ struct MouseEncoder(Movable):
         Raises:
             Error: If the encoder could not be created.
         """
-        self._ptr = ghostty_ffi()[].mouse_encoder_new(_handle(allocator))
+        self._ptr = ghostty_mouse_encoder_new(_handle(allocator))
         self._allocator = allocator^
 
     def __deinit__(deinit self):
         """Free the encoder."""
-        ghostty_ffi()[].mouse_encoder_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_mouse_encoder_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
+
     def _set[T: TrivialRegisterPassable](mut self, option: GhosttyMouseEncoderOption, value: T) raises:
         """Set an option, passing `value` to C by pointer.
 
@@ -233,14 +274,11 @@ struct MouseEncoder(Movable):
             Error: If the library rejected the option or value.
         """
         var slot = value
-        var code = ghostty_ffi()[].mouse_encoder_set(
-            self._ptr,
+        var code = ghostty_mouse_encoder_set(
+            self.unsafe_ptr(),
             option,
-            Pointer(to=slot).unsafe_bitcast[NoneType]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            Optional(_void(slot)),
         )
-        # The untracked-origin cast hides this use of `slot` from Mojo, which
-        # would otherwise end its lifetime -- and drop the store -- before the call.
-        _ = slot
         _check(code, "ghostty_mouse_encoder_set")
 
     def reset_option(mut self, option: GhosttyMouseEncoderOption) raises:
@@ -252,7 +290,7 @@ struct MouseEncoder(Movable):
         Raises:
             Error: If the option is unknown.
         """
-        _check(ghostty_ffi()[].mouse_encoder_set(self._ptr, option, None), "ghostty_mouse_encoder_set")
+        _check(ghostty_mouse_encoder_set(self.unsafe_ptr(), option, _NULL), "ghostty_mouse_encoder_set")
 
     def set_tracking_mode(mut self, mode: GhosttyMouseTrackingMode) raises:
         """Set which events are reported. The default, `NONE`, reports nothing.
@@ -324,7 +362,7 @@ struct MouseEncoder(Movable):
             Error: If the library rejected the call.
         """
         _check(
-            ghostty_ffi()[].mouse_encoder_set_from_terminal(self._ptr, terminal._ptr),
+            ghostty_mouse_encoder_set_from_terminal(self.unsafe_ptr(), terminal.unsafe_ptr()),
             "ghostty_mouse_encoder_set_from_terminal",
         )
 
@@ -334,7 +372,7 @@ struct MouseEncoder(Movable):
         Raises:
             Error: If the library rejected the call.
         """
-        _check(ghostty_ffi()[].mouse_encoder_reset(self._ptr), "ghostty_mouse_encoder_reset")
+        _check(ghostty_mouse_encoder_reset(self.unsafe_ptr()), "ghostty_mouse_encoder_reset")
 
     def encode(mut self, event: MouseEvent) raises -> String:
         """Encode a mouse event into the bytes a terminal would send.
@@ -350,16 +388,16 @@ struct MouseEncoder(Movable):
         """
         var buf = List[UInt8](length=_ENCODE_INITIAL_CAPACITY, fill=0)
         while True:
-            var written = _Out(c_size_t(0))
-            var code = ghostty_ffi()[].mouse_encoder_encode(
-                self._ptr,
-                event._ptr,
-                buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            var written = c_size_t(0)
+            var code = ghostty_mouse_encoder_encode(
+                self.unsafe_ptr(),
+                event.unsafe_ptr(),
+                buf.unsafe_ptr(),
                 c_size_t(len(buf)),
-                written.ptr(),
+                Pointer(to=written),
             )
-            if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
-                buf = List[UInt8](length=Int(written.value()), fill=0)
+            if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
+                buf = List[UInt8](length=Int(written), fill=0)
                 continue
             _check(code, "ghostty_mouse_encoder_encode")
-            return String(unsafe_from_utf8=Span(buf)[0 : Int(written.value())])
+            return String(unsafe_from_utf8=Span(buf)[0 : Int(written)])

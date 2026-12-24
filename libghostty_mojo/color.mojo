@@ -18,10 +18,20 @@ def main():
 
 from std.ffi import c_char, c_size_t
 
-from libghostty_mojo._ptr import _Out, _imm
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.color import GHOSTTY_COLOR_PALETTE_SIZE, GhosttyColorPaletteMask
-from libghostty_mojo.c.types import GHOSTTY_SUCCESS, GhosttyColorRgb, ImmutExternalPointer, MutExternalPointer
+from libghostty_mojo.ghostty.color import (
+    ghostty_color_contrast,
+    ghostty_color_luminance,
+    ghostty_color_palette_default,
+    ghostty_color_palette_generate,
+    ghostty_color_parse,
+    ghostty_color_parse_palette_entry,
+    ghostty_color_parse_x11,
+    ghostty_color_perceived_luminance,
+    ghostty_color_x11_name_count,
+    ghostty_color_x11_names,
+)
+from libghostty_mojo.ghostty.color import GHOSTTY_COLOR_PALETTE_SIZE, GhosttyColorPaletteMask
+from libghostty_mojo.ghostty.types import GHOSTTY_SUCCESS, GhosttyColorRgb, ImmutExternalPointer, MutExternalPointer
 
 
 @fieldwise_init
@@ -44,28 +54,16 @@ struct X11Color(Copyable, Movable, Writable):
     """The color."""
 
 
-def _text_ptr(text: StringSpan) -> ImmutExternalPointer[c_char]:
+def _text_ptr(text: StringSpan) -> Pointer[c_char, text.origin]:
     """Point C at a string's bytes.
 
     Args:
-        text: The text. It must outlive the call.
+        text: The text.
 
     Returns:
-        A pointer to the first byte.
+        A pointer to the first byte, with the origin of the text.
     """
-    return text.unsafe_ptr().unsafe_bitcast[c_char]().unsafe_origin_cast[ImmUntrackedOrigin]()
-
-
-def _palette_ptr(mut palette: List[GhosttyColorRgb]) -> MutExternalPointer[GhosttyColorRgb]:
-    """Point C at a palette's colors.
-
-    Args:
-        palette: The palette.
-
-    Returns:
-        A pointer to the first color.
-    """
-    return palette.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    return text.unsafe_ptr().unsafe_bitcast[c_char]()
 
 
 def _black() -> GhosttyColorRgb:
@@ -90,11 +88,11 @@ def parse_color(text: StringSpan) -> Optional[GhosttyColorRgb]:
     Returns:
         The color, or None if `text` is not one.
     """
-    var color = _Out(_black())
-    var code = ghostty_ffi()[].color_parse(_text_ptr(text), c_size_t(text.byte_length()), color.ptr())
+    var color = _black()
+    var code = ghostty_color_parse(_text_ptr(text), c_size_t(text.byte_length()), Pointer(to=color))
     if code != GHOSTTY_SUCCESS:
         return None
-    return color.value()
+    return color
 
 
 def parse_x11_color(name: StringSpan) -> Optional[GhosttyColorRgb]:
@@ -106,11 +104,11 @@ def parse_x11_color(name: StringSpan) -> Optional[GhosttyColorRgb]:
     Returns:
         The color, or None if no color has that name.
     """
-    var color = _Out(_black())
-    var code = ghostty_ffi()[].color_parse_x11(_text_ptr(name), c_size_t(name.byte_length()), color.ptr())
+    var color = _black()
+    var code = ghostty_color_parse_x11(_text_ptr(name), c_size_t(name.byte_length()), Pointer(to=color))
     if code != GHOSTTY_SUCCESS:
         return None
-    return color.value()
+    return color
 
 
 def parse_palette_entry(text: StringSpan) -> Optional[PaletteEntry]:
@@ -125,14 +123,14 @@ def parse_palette_entry(text: StringSpan) -> Optional[PaletteEntry]:
     Returns:
         The entry, or None if `text` is not one.
     """
-    var index = _Out(UInt8(0))
-    var color = _Out(_black())
-    var code = ghostty_ffi()[].color_parse_palette_entry(
-        _text_ptr(text), c_size_t(text.byte_length()), index.ptr(), color.ptr()
+    var index = UInt8(0)
+    var color = _black()
+    var code = ghostty_color_parse_palette_entry(
+        _text_ptr(text), c_size_t(text.byte_length()), Pointer(to=index), Pointer(to=color)
     )
     if code != GHOSTTY_SUCCESS:
         return None
-    return PaletteEntry(index.value(), color.value())
+    return PaletteEntry(index, color)
 
 
 def default_palette() -> List[GhosttyColorRgb]:
@@ -142,7 +140,7 @@ def default_palette() -> List[GhosttyColorRgb]:
         256 colors: Ghostty's 16 base colors, the xterm 6x6x6 cube and the gray ramp.
     """
     var palette = List[GhosttyColorRgb](length=GHOSTTY_COLOR_PALETTE_SIZE, fill=_black())
-    ghostty_ffi()[].color_palette_default(_palette_ptr(palette))
+    ghostty_color_palette_default(palette.unsafe_ptr())
     return palette^
 
 
@@ -185,22 +183,16 @@ def generate_palette(
         palette = base.take()
     else:
         palette = default_palette()
-    var masks = _Out(mask)
-    var colors = _Out(background.copy())
-    var fg = _Out(foreground.copy())
-    var ptr = _palette_ptr(palette)
-    ghostty_ffi()[].color_palette_generate(
-        ImmutExternalPointer[GhosttyColorRgb](ptr.as_imm()),
-        ImmutExternalPointer[GhosttyColorPaletteMask](masks.ptr().as_imm()),
-        colors.ptr().as_imm(),
-        fg.ptr().as_imm(),
+    var generated = List[GhosttyColorRgb](length=GHOSTTY_COLOR_PALETTE_SIZE, fill=_black())
+    ghostty_color_palette_generate(
+        Optional(palette.unsafe_ptr().as_imm()),
+        Optional(Pointer(to=mask).as_imm()),
+        Pointer(to=background),
+        Pointer(to=foreground),
         harmonious,
-        ptr,
+        generated.unsafe_ptr(),
     )
-    _ = masks^  # Keep the slots alive until C has read them.
-    _ = colors^
-    _ = fg^
-    return palette^
+    return generated^
 
 
 def luminance(color: GhosttyColorRgb) -> Float64:
@@ -212,10 +204,7 @@ def luminance(color: GhosttyColorRgb) -> Float64:
     Returns:
         0.0 for black to 1.0 for white.
     """
-    var slot = _Out(color.copy())
-    var value = ghostty_ffi()[].color_luminance(slot.ptr().as_imm())
-    _ = slot^  # Keep the slot alive until C has read it.
-    return value
+    return ghostty_color_luminance(Pointer(to=color))
 
 
 def perceived_luminance(color: GhosttyColorRgb) -> Float64:
@@ -229,10 +218,7 @@ def perceived_luminance(color: GhosttyColorRgb) -> Float64:
     Returns:
         0.0 for black to 1.0 for white.
     """
-    var slot = _Out(color.copy())
-    var value = ghostty_ffi()[].color_perceived_luminance(slot.ptr().as_imm())
-    _ = slot^  # Keep the slot alive until C has read it.
-    return value
+    return ghostty_color_perceived_luminance(Pointer(to=color))
 
 
 def contrast_ratio(a: GhosttyColorRgb, b: GhosttyColorRgb) -> Float64:
@@ -247,12 +233,7 @@ def contrast_ratio(a: GhosttyColorRgb, b: GhosttyColorRgb) -> Float64:
     Returns:
         1.0 for identical colors up to 21.0 for black and white.
     """
-    var first = _Out(a.copy())
-    var second = _Out(b.copy())
-    var value = ghostty_ffi()[].color_contrast(first.ptr().as_imm(), second.ptr().as_imm())
-    _ = first^  # Keep the slots alive until C has read them.
-    _ = second^
-    return value
+    return ghostty_color_contrast(Pointer(to=a), Pointer(to=b))
 
 
 def x11_colors() -> List[X11Color]:
@@ -264,9 +245,8 @@ def x11_colors() -> List[X11Color]:
     Returns:
         Every entry, in `rgb.txt` order.
     """
-    var ffi = ghostty_ffi()
-    var count = Int(ffi[].color_x11_name_count())
-    var table = ffi[].color_x11_names()
+    var count = Int(ghostty_color_x11_name_count())
+    var table = ghostty_color_x11_names()
     var colors = List[X11Color](capacity=count)
     for i in range(count):
         ref entry = table[unsafe_offset=i]

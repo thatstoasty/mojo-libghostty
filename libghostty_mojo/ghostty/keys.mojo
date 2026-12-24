@@ -4,7 +4,24 @@ Generated from `include/ghostty/vt/key/event.h`. The C enum assigns no
 explicit values past 0, so these are sequential.
 """
 
-from libghostty_mojo.c.types import GhosttyKey
+from std.ffi import c_size_t
+from libghostty_mojo.ghostty.api import ghostty
+from libghostty_mojo.ghostty.terminal import GhosttyTerminal
+from libghostty_mojo.ghostty.types import (
+    GhosttyAllocator,
+    GhosttyKey,
+    GhosttyKeyAction,
+    GhosttyKeyEncoder,
+    GhosttyKeyEncoderOption,
+    GhosttyKeyEvent,
+    GhosttyMods,
+    GhosttyResult,
+    GhosttyExternalString,
+    GhosttyString,
+    ImmutExternalPointer,
+    MutExternalPointer,
+    _check,
+)
 
 comptime GHOSTTY_KEY_UNIDENTIFIED: GhosttyKey = 0
 """The Unidentified key."""
@@ -358,3 +375,281 @@ comptime GHOSTTY_KEY_CUT: GhosttyKey = 174
 """The Cut key."""
 comptime GHOSTTY_KEY_PASTE: GhosttyKey = 175
 """The Paste key."""
+
+
+def ghostty_key_event_new(allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyKeyEvent:
+    """Create a new key event using the given or default allocator.
+
+    Args:
+        allocator: The allocator, or None for the library's default.
+
+    Returns:
+        The new event. The caller owns it and must free it with `ghostty_key_event_free`.
+
+    Raises:
+        Error: If the event could not be created.
+    """
+    var handle: Optional[GhosttyKeyEvent] = None
+    var code = ghostty()._fn_ghostty_key_event_new(allocator, Pointer(to=handle))
+    _check(code, "ghostty_key_event_new")
+    if not handle:
+        raise Error("ghostty_key_event_new succeeded but returned NULL")
+    return handle.value()
+
+
+def ghostty_key_event_free(event: MutPointer[NoneType, _]):
+    """Free a key event.
+
+    Args:
+        event: The event to free.
+    """
+    ghostty()._fn_ghostty_key_event_free(event)
+
+
+def ghostty_key_event_set_action(event: MutPointer[NoneType, _], action: GhosttyKeyAction):
+    """Set the action of a key event.
+
+    Args:
+        event: The event to modify.
+        action: One of the `GHOSTTY_KEY_ACTION_*` constants.
+    """
+    ghostty()._fn_ghostty_key_event_set_action(event, action)
+
+
+def ghostty_key_event_get_action(event: ImmPointer[NoneType, _]) -> GhosttyKeyAction:
+    """Get the action of a key event.
+
+    Args:
+        event: The event to inspect.
+
+    Returns:
+        One of the `GHOSTTY_KEY_ACTION_*` constants.
+    """
+    return ghostty()._fn_ghostty_key_event_get_action(event)
+
+
+def ghostty_key_event_set_key(event: MutPointer[NoneType, _], key: GhosttyKey):
+    """Set the physical key of a key event.
+
+    Args:
+        event: The event to modify.
+        key: One of the `GHOSTTY_KEY_*` constants.
+    """
+    ghostty()._fn_ghostty_key_event_set_key(event, key)
+
+
+def ghostty_key_event_get_key(event: ImmPointer[NoneType, _]) -> GhosttyKey:
+    """Get the physical key of a key event.
+
+    Args:
+        event: The event to inspect.
+
+    Returns:
+        One of the `GHOSTTY_KEY_*` constants.
+    """
+    return ghostty()._fn_ghostty_key_event_get_key(event)
+
+
+def ghostty_key_event_set_mods(event: MutPointer[NoneType, _], mods: GhosttyMods):
+    """Set the modifiers held during a key event.
+
+    Args:
+        event: The event to modify.
+        mods: A bitmask of `GHOSTTY_MODS_*` constants.
+    """
+    ghostty()._fn_ghostty_key_event_set_mods(event, mods)
+
+
+def ghostty_key_event_get_mods(event: ImmPointer[NoneType, _]) -> GhosttyMods:
+    """Get the modifiers held during a key event.
+
+    Args:
+        event: The event to inspect.
+
+    Returns:
+        A bitmask of `GHOSTTY_MODS_*` constants.
+    """
+    return ghostty()._fn_ghostty_key_event_get_mods(event)
+
+
+def ghostty_key_event_set_consumed_mods(event: MutPointer[NoneType, _], mods: GhosttyMods):
+    """Set the modifiers consumed while translating a key event.
+
+    Args:
+        event: The event to modify.
+        mods: A bitmask of `GHOSTTY_MODS_*` constants.
+    """
+    ghostty()._fn_ghostty_key_event_set_consumed_mods(event, mods)
+
+
+def ghostty_key_event_get_consumed_mods(event: ImmPointer[NoneType, _]) -> GhosttyMods:
+    """Get the modifiers consumed while translating a key event.
+
+    Args:
+        event: The event to inspect.
+
+    Returns:
+        A bitmask of `GHOSTTY_MODS_*` constants.
+    """
+    return ghostty()._fn_ghostty_key_event_get_consumed_mods(event)
+
+
+def ghostty_key_event_set_composing(event: MutPointer[NoneType, _], composing: Bool):
+    """Set whether a key event occurred during IME composition.
+
+    Args:
+        event: The event to modify.
+        composing: True if the event occurred while composing.
+    """
+    ghostty()._fn_ghostty_key_event_set_composing(event, UInt8(1) if composing else UInt8(0))
+
+
+def ghostty_key_event_get_composing(event: ImmPointer[NoneType, _]) -> Bool:
+    """Get whether a key event occurred during IME composition.
+
+    Args:
+        event: The event to inspect.
+
+    Returns:
+        True if the event occurred while composing.
+    """
+    return ghostty()._fn_ghostty_key_event_get_composing(event) != 0
+
+
+def ghostty_key_event_set_utf8(event: MutPointer[NoneType, _], utf8: GhosttyString[_]) -> GhosttyResult:
+    """Set the UTF-8 text associated with a key event.
+
+    The caller must keep the referenced bytes alive for as long as the event
+    uses them; `libghostty-vt` does not copy them. An empty string clears
+    the text.
+
+    Args:
+        event: The event to modify.
+        utf8: The UTF-8 bytes. They do not need to be null-terminated.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_key_event_set_utf8(event, utf8)
+
+
+def ghostty_key_event_get_utf8(event: ImmPointer[NoneType, _]) -> GhosttyExternalString:
+    """Get the UTF-8 text associated with a key event.
+
+    Args:
+        event: The event to inspect.
+
+    Returns:
+        The bytes, borrowed from the event: the same ones passed to
+        `ghostty_key_event_set_utf8`. Zero-length if no text is set.
+    """
+    return ghostty()._fn_ghostty_key_event_get_utf8(event)
+
+
+def ghostty_key_event_set_unshifted_codepoint(event: MutPointer[NoneType, _], codepoint: UInt32):
+    """Set the unshifted Unicode codepoint of a key event.
+
+    Args:
+        event: The event to modify.
+        codepoint: The codepoint the key would produce without modifiers.
+    """
+    ghostty()._fn_ghostty_key_event_set_unshifted_codepoint(event, codepoint)
+
+
+def ghostty_key_event_get_unshifted_codepoint(event: ImmPointer[NoneType, _]) -> UInt32:
+    """Get the unshifted Unicode codepoint of a key event.
+
+    Args:
+        event: The event to inspect.
+
+    Returns:
+        The codepoint the key would produce without modifiers.
+    """
+    return ghostty()._fn_ghostty_key_event_get_unshifted_codepoint(event)
+
+
+def ghostty_key_encoder_new(allocator: Optional[GhosttyAllocator] = None) raises -> GhosttyKeyEncoder:
+    """Create a new key encoder using the given or default allocator.
+
+    Args:
+        allocator: The allocator, or None for the library's default.
+
+    Returns:
+        The new encoder. The caller owns it and must free it with `ghostty_key_encoder_free`.
+
+    Raises:
+        Error: If the encoder could not be created.
+    """
+    var handle: Optional[GhosttyKeyEncoder] = None
+    var code = ghostty()._fn_ghostty_key_encoder_new(allocator, Pointer(to=handle))
+    _check(code, "ghostty_key_encoder_new")
+    if not handle:
+        raise Error("ghostty_key_encoder_new succeeded but returned NULL")
+    return handle.value()
+
+
+def ghostty_key_encoder_free(encoder: MutPointer[NoneType, _]):
+    """Free a key encoder.
+
+    Args:
+        encoder: The encoder to free.
+    """
+    ghostty()._fn_ghostty_key_encoder_free(encoder)
+
+
+def ghostty_key_encoder_set(
+    encoder: MutPointer[NoneType, _],
+    option: GhosttyKeyEncoderOption,
+    value: Optional[ImmPointer[NoneType, _]],
+) -> GhosttyResult:
+    """Set an encoder option.
+
+    Args:
+        encoder: The encoder to modify.
+        option: One of the `GHOSTTY_KEY_ENCODER_OPT_*` constants.
+        value: Pointer to the option value, whose pointee type depends on
+            `option`, or `None` to reset the option to its default.
+
+    Returns:
+        The result code. `GHOSTTY_INVALID_VALUE` for `GHOSTTY_KEY_ENCODER_OPT_INVALID`
+        or a bad value, `GHOSTTY_UNSUPPORTED` for an option newer than the library.
+    """
+    return ghostty()._fn_ghostty_key_encoder_set(encoder, option, value)
+
+
+def ghostty_key_encoder_encode(
+    encoder: ImmPointer[NoneType, _],
+    event: ImmPointer[NoneType, _],
+    out_buf: MutPointer[UInt8, _],
+    out_buf_size: c_size_t,
+    out_len: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Encode a key event into a terminal escape sequence.
+
+    Args:
+        encoder: The encoder to use.
+        event: The event to encode.
+        out_buf: The destination buffer.
+        out_buf_size: The capacity of `out_buf`.
+        out_len: Receives the number of bytes written, or the required size if the buffer is too small.
+
+    Returns:
+        The result code. `GHOSTTY_OUT_OF_SPACE` means `out_buf` was too small.
+    """
+    return ghostty()._fn_ghostty_key_encoder_encode(encoder, event, out_buf, out_buf_size, out_len)
+
+
+def ghostty_key_encoder_set_from_terminal(
+    encoder: MutPointer[NoneType, _],
+    terminal: ImmPointer[NoneType, _],
+) -> GhosttyResult:
+    """Set a key encoder's options from a terminal's current modes and Kitty keyboard flags.
+
+    Args:
+        encoder: The encoder.
+        terminal: The terminal.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_key_encoder_set_from_terminal(encoder, terminal)

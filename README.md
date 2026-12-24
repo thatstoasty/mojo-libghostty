@@ -48,14 +48,14 @@ handlers instead). Some accessors are also left out on purpose:
 `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
-and `GhosttySgrUnknown` in `libghostty_mojo/c/types.mojo`).
+and `GhosttySgrUnknown` in `libghostty_mojo/ghostty/types.mojo`).
 
 Left for later: the win32 key event fields (`ghostty_key_event_set_win32`,
 `_get_win32` and `GhosttyKeyEventWin32`). They only matter to apps running on
 Windows, which Mojo cannot target yet; bind them once it can. Until then,
 `KeyEncoder.set_win32_input(True)` encodes keys without Windows key details.
 
-Bound only at the raw layer (`ghostty_ffi()[]` in `libghostty_mojo/c/bindings.mojo`),
+Bound only at the raw layer (the `ghostty_*` free functions in `libghostty_mojo/ghostty/`),
 with no wrapper of their own: the batch getters for terminals, screen cells and
 rows, searches, selection gestures and the snapshot decoder
 (`ghostty_terminal_get_multi`, `ghostty_cell_get_multi`, `ghostty_row_get_multi`,
@@ -80,23 +80,24 @@ Mojo types holding them (`GridRef`, `Selection`, `Search`, …) keep an immutabl
 `Pointer` to their `Terminal`, so the terminal outlives them, but they cannot
 stop you from writing to it and then reading a stale reference.
 
-Two Mojo nightly pitfalls to know when adding bindings, both caused by C
-reading or writing a Mojo stack local through a pointer cast to an untracked
-origin:
+Pointers passed to C keep the origin of the Mojo value they point to, so Mojo
+keeps the value alive through the call and knows C may read or write it. When
+adding bindings:
 
-- Outputs: Mojo may keep using the old value of the local instead of what C
-  wrote. Declaring the local in a caller of the function that makes the C
-  call avoids this only some of the time (a loop in `Search` still read a
-  stale length that way), so every value C writes, including the handles the
-  `*_new` constructors return, goes through an `_Out` heap slot
-  (`libghostty_mojo/_ptr.mojo`) and is read back with `value()`.
-- Inputs: a local that only C reads needs `_ = local` after the call, or its
-  store can be dropped. That includes a field of a register-passable `self`:
-  copy it to a local first, as `GridRef` does.
-- Slot lifetime: Mojo frees a value after its last use. For an `_Out` slot
-  that C only reads, the last use is `ptr()`, so the slot is freed before the
-  C call runs and C reads freed memory. The color functions returned wrong
-  luminances this way until they ended with `_ = slot^`.
+- Raw functions take `ImmPointer[T, _]` and `MutPointer[T, _]`; pass
+  `Pointer(to=local)`, or `_void(local)` (`libghostty_mojo/_ptr.mojo`) for a
+  `void*`. Do not cast to an untracked origin for a value C only uses during
+  the call: Mojo may then destroy it early or miss what C wrote.
+- Types that own a C object have an `unsafe_ptr()` that returns the handle with
+  the origin of `self`. Pass that, not `self._ptr`, so the owner and its fields
+  stay alive, in `__deinit__` too.
+- C structs holding pointers to Mojo memory, such as `GhosttyString` and
+  `GhosttyBuffer`, have an `origin` parameter.
+- Untracked origins are for memory the library owns, and for pointers the
+  library keeps after the call. In the second case the Mojo object that made the
+  call holds the memory in a field, as `KeyEvent` does with its text.
+- Symbols are loaded by return type only, so the raw functions are what checks
+  argument types. Pass a typed `Optional` for NULL, never a bare `None`.
 
 Terminal effects are passed into each call (`term.write(data, effects)`)
 rather than stored on the terminal: `Terminal` has no type parameter for a
@@ -104,20 +105,14 @@ handler, so owning one would need a type-erased box like `CustomAllocator`'s.
 During the call the C userdata points at a stack context, and the callbacks
 are registered once per effects type and removed by any call without effects.
 Clipboard reads are opt-in (`comptime READS_CLIPBOARD = True`), because
-registering that callback also turns on Kitty paste events. Replies C reads
-back from a callback, such as the clipboard read reply, go in `_Out` heap slots
-too: with a stack local the reply arrived empty.
-
-Avoid passing `None` for an `Optional[Pointer]` output buffer too; the buffer
-helpers start with a real buffer and grow it on `GHOSTTY_OUT_OF_SPACE` instead
-of doing a NULL size query.
+registering that callback also turns on Kitty paste events.
 
 ## Usage
 
 ```mojo
 from libghostty_mojo import GridRef, KeyEncoder, KeyEvent, OscParser, Point, Search, SgrParser, Terminal, TerminalEffects, is_paste_safe, select_word, OSC_TERMINATOR_BEL
-from libghostty_mojo.c.keys import GHOSTTY_KEY_ARROW_UP
-from libghostty_mojo.c.types import GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
+from libghostty_mojo.ghostty.keys import GHOSTTY_KEY_ARROW_UP
+from libghostty_mojo.ghostty.types import GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
 
 def main() raises:
     # Parse an OSC sequence.
@@ -179,25 +174,27 @@ See `examples/` for more.
 ```
 recipe/recipe.yaml     rattler-build recipe for the libghostty-vt conda package
 libghostty_mojo/
-  c/types.mojo         C types, enums and constants
-  c/keys.mojo          the 176-entry GhosttyKey enum (generated from event.h)
-  c/terminal.mojo      terminal and formatter types and constants (generated from terminal.h, formatter.h)
-  c/modes.mojo         GhosttyMode constants and helpers (generated from modes.h)
-  c/render.mojo        render state types and constants, image layers and the image list keys (generated from render.h, types.h)
-  c/mouse.mojo         mouse event and encoder types and constants (generated from mouse/*.h)
-  c/screen.mojo        cell, row, point, grid ref and style types and constants (generated from screen.h, point.h, style.h)
-  c/selection.mojo     selection, option and gesture types and constants (generated from selection.h)
-  c/search.mojo        search constants (generated from search.h)
-  c/kitty_graphics.mojo  Kitty graphics handles, render-info struct and constants (generated from kitty_graphics.h)
-  c/snapshot.mojo      snapshot decoder handle, reader struct and constants (generated from snapshot.h)
-  c/sys.mojo           system hook types, callback signatures and constants (generated from sys.h)
-  c/color.mojo         palette mask, X11 table entry and named color constants (color.h)
-  c/build_info.mojo    build info keys and optimization modes (generated from build_info.h)
-  c/effects.mojo       callback types, effect and encoder structs, and constants (enums generated from terminal.h and the encoder headers)
-  c/raw_bindings.mojo  dlopen + raw C function pointers
-  c/bindings.mojo      safe wrappers over the raw bindings
-  c/api.mojo           process-wide library handle
-  _ptr.mojo            helpers for handing Mojo values to C (see the pitfalls above)
+  ghostty/types.mojo    C types, enums and constants
+  ghostty/keys.mojo     the 176-entry GhosttyKey enum (generated from event.h)
+  ghostty/terminal.mojo terminal and formatter types and constants (generated from terminal.h, formatter.h)
+  ghostty/modes.mojo    GhosttyMode constants and helpers (generated from modes.h)
+  ghostty/render.mojo   render state types and constants, image layers and the image list keys (generated from render.h, types.h)
+  ghostty/mouse.mojo    mouse event and encoder types and constants (generated from mouse/*.h)
+  ghostty/screen.mojo   cell, row, point, grid ref and style types and constants (generated from screen.h, point.h, style.h)
+  ghostty/selection.mojo selection, option and gesture types and constants (generated from selection.h)
+  ghostty/search.mojo   search constants (generated from search.h)
+  ghostty/kitty_graphics.mojo Kitty graphics handles, render-info struct and constants (generated from kitty_graphics.h)
+  ghostty/snapshot.mojo snapshot decoder handle, reader struct and constants (generated from snapshot.h)
+  ghostty/sys.mojo      system hook types, callback signatures and constants (generated from sys.h)
+  ghostty/color.mojo    palette mask, X11 table entry and named color constants (color.h)
+  ghostty/build_info.mojo build info keys and optimization modes (generated from build_info.h)
+  ghostty/effects.mojo  callback types, effect and encoder structs, and constants (enums generated from terminal.h and the encoder headers)
+  ghostty/handle.mojo  dlopen + raw C function pointers (`ghostty_vt_handle`)
+  ghostty/api.mojo     process-wide library handle (`ghostty()`)
+                       (each ghostty/*.mojo topic file also holds the `ghostty_*` free functions for its area)
+  ghostty/osc.mojo ghostty/sgr.mojo ghostty/unicode.mojo
+                       OSC parser, SGR parser and Unicode width functions
+  _ptr.mojo            helpers for handing Mojo values to C (see above)
   osc.mojo sgr.mojo key.mojo paste.mojo terminal.mojo render.mojo mouse.mojo
   screen.mojo selection.mojo search.mojo effects.mojo encode.mojo color.mojo
   unicode.mojo build_info.mojo kitty.mojo sys.mojo png.mojo snapshot.mojo

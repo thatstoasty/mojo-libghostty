@@ -1,7 +1,7 @@
 """Encode key events the way a terminal would send them."""
 
 from libghostty_mojo import KeyEncoder, KeyEvent
-from libghostty_mojo.c.keys import (
+from libghostty_mojo.ghostty.keys import (
     GHOSTTY_KEY_A,
     GHOSTTY_KEY_ARROW_LEFT,
     GHOSTTY_KEY_ARROW_UP,
@@ -9,7 +9,7 @@ from libghostty_mojo.c.keys import (
     GHOSTTY_KEY_ESCAPE,
     GHOSTTY_KEY_F1,
 )
-from libghostty_mojo.c.types import GHOSTTY_KITTY_KEY_DISAMBIGUATE, GHOSTTY_MODS_CTRL
+from libghostty_mojo.ghostty.types import GHOSTTY_KITTY_KEY_DISAMBIGUATE, GHOSTTY_MODS_CTRL
 
 
 def show(mut encoder: KeyEncoder, label: String, key: Int32, mods: UInt16 = 0) raises:

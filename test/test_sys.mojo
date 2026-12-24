@@ -17,7 +17,7 @@ from libghostty_mojo import (
     set_secure_random,
 )
 
-from libghostty_mojo.c.types import MutExternalPointer
+from libghostty_mojo.ghostty.types import MutExternalPointer
 
 comptime PNG_1X1_BLUE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC"
 """A 1x1 RGB PNG with one blue pixel."""

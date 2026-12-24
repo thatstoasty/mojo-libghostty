@@ -7,8 +7,16 @@ and data keys note the C type their value pointer must point to.
 """
 
 from std.ffi import c_int, c_size_t
-
-from libghostty_mojo.c.types import MutExternalPointer
+from libghostty_mojo.ghostty.api import ghostty
+from libghostty_mojo.ghostty.effects import GhosttyPaste, GhosttyWriter
+from libghostty_mojo.ghostty.handle import c_bool
+from libghostty_mojo.ghostty.types import (
+    GhosttyAllocator,
+    GhosttyResult,
+    ImmutExternalPointer,
+    MutExternalPointer,
+    _check,
+)
 
 comptime GhosttyTerminal = MutExternalPointer[NoneType]
 """Opaque handle for a terminal instance."""
@@ -464,3 +472,426 @@ struct GhosttyTerminalWriteStop(TrivialRegisterPassable):
         """
         return Self(c_size_t(40), 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
+
+def ghostty_terminal_new(
+    cols: UInt16,
+    rows: UInt16,
+    allocator: Optional[GhosttyAllocator] = None,
+) raises -> GhosttyTerminal:
+    """Create a new terminal using the given or default allocator.
+
+    Args:
+        cols: Width in cells. Must be greater than zero.
+        rows: Height in cells. Must be greater than zero.
+        allocator: The allocator, or None for the library's default.
+
+    Returns:
+        The new terminal. The caller owns it and must free it with `ghostty_terminal_free`.
+
+    Raises:
+        Error: If the terminal could not be created.
+    """
+    var handle: Optional[GhosttyTerminal] = None
+    var code = ghostty()._fn_ghostty_terminal_new(allocator, Pointer(to=handle), cols, rows)
+    _check(code, "ghostty_terminal_new")
+    if not handle:
+        raise Error("ghostty_terminal_new succeeded but returned NULL")
+    return handle.value()
+
+
+def ghostty_terminal_free(terminal: MutPointer[NoneType, _]):
+    """Free a terminal.
+
+    Args:
+        terminal: The terminal to free.
+    """
+    ghostty()._fn_ghostty_terminal_free(terminal)
+
+
+def ghostty_terminal_reset(terminal: MutPointer[NoneType, _]):
+    """Perform a full reset (RIS). The dimensions are preserved.
+
+    Args:
+        terminal: The terminal to reset.
+    """
+    ghostty()._fn_ghostty_terminal_reset(terminal)
+
+
+def ghostty_terminal_resize(
+    terminal: MutPointer[NoneType, _],
+    cols: UInt16,
+    rows: UInt16,
+    cell_width_px: UInt32,
+    cell_height_px: UInt32,
+) -> GhosttyResult:
+    """Resize a terminal.
+
+    Args:
+        terminal: The terminal to resize.
+        cols: New width in cells. Must be greater than zero.
+        rows: New height in cells. Must be greater than zero.
+        cell_width_px: Width of one cell in pixels.
+        cell_height_px: Height of one cell in pixels.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_resize(terminal, cols, rows, cell_width_px, cell_height_px)
+
+
+def ghostty_terminal_set(
+    terminal: MutPointer[NoneType, _],
+    option: GhosttyTerminalOption,
+    value: Optional[ImmPointer[NoneType, _]],
+) -> GhosttyResult:
+    """Set a terminal option.
+
+    Args:
+        terminal: The terminal to modify.
+        option: One of the `GHOSTTY_TERMINAL_OPT_*` constants.
+        value: Pointer to the value, whose type is listed on the option, or
+            `None` to reset or clear it.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_set(terminal, option, value)
+
+
+def ghostty_terminal_vt_write(terminal: MutPointer[NoneType, _], data: ImmPointer[UInt8, _], length: c_size_t):
+    """Feed VT-encoded bytes through the terminal's parser. This never fails.
+
+    Args:
+        terminal: The terminal to write to.
+        data: The bytes.
+        length: The number of bytes.
+    """
+    ghostty()._fn_ghostty_terminal_vt_write(terminal, data, length)
+
+
+def ghostty_terminal_scroll_viewport(
+    terminal: MutPointer[NoneType, _],
+    behavior: GhosttyTerminalScrollViewport,
+) -> GhosttyResult:
+    """Scroll the terminal viewport.
+
+    Args:
+        terminal: The terminal to scroll.
+        behavior: How to scroll.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_scroll_viewport(terminal, behavior)
+
+
+def ghostty_terminal_get(
+    terminal: ImmPointer[NoneType, _],
+    data: GhosttyTerminalData,
+    out_ptr: MutPointer[NoneType, _],
+) -> GhosttyResult:
+    """Read a piece of terminal state.
+
+    Args:
+        terminal: The terminal to read.
+        data: One of the `GHOSTTY_TERMINAL_DATA_*` constants.
+        out_ptr: Where to write the value. Its type is listed on the data key.
+
+    Returns:
+        The result code. `GHOSTTY_NO_VALUE` if the value is unset.
+    """
+    return ghostty()._fn_ghostty_terminal_get(terminal, data, out_ptr)
+
+
+def ghostty_terminal_compression_activity(
+    terminal: ImmPointer[NoneType, _],
+    out_activity: MutPointer[UInt64, _],
+) -> GhosttyResult:
+    """Read the scrollback compression activity token.
+
+    Args:
+        terminal: The terminal to read.
+        out_activity: Receives an opaque token. Only equality comparisons are meaningful.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_compression_activity(terminal, out_activity)
+
+
+def ghostty_terminal_compress(
+    terminal: MutPointer[NoneType, _],
+    mode: GhosttyTerminalCompressionMode,
+    out_result: MutPointer[GhosttyTerminalCompressionResult, _],
+) -> GhosttyResult:
+    """Compress eligible scrollback.
+
+    Args:
+        terminal: The terminal to compress.
+        mode: One of the `GHOSTTY_TERMINAL_COMPRESSION_MODE_*` constants.
+        out_result: Receives one of the `GHOSTTY_TERMINAL_COMPRESSION_RESULT_*` constants.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_compress(terminal, mode, out_result)
+
+
+def ghostty_terminal_continuation_buf(
+    terminal: ImmPointer[NoneType, _],
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Copy the terminal's replay-safe VT continuation into a buffer.
+
+    Continuation tracking must be enabled with
+    `GHOSTTY_TERMINAL_OPT_CONTINUATION_MAX_BYTES` before the input that
+    produced the continuation was written.
+
+    Args:
+        terminal: The terminal to read.
+        buf: The buffer to write into.
+        buf_len: The size of `buf` in bytes.
+        out_written: Receives the bytes written, or the size needed if the
+            result is `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_continuation_buf(terminal, buf, buf_len, out_written)
+
+
+def ghostty_formatter_terminal_new(
+    terminal: ImmPointer[NoneType, _],
+    allocator: Optional[GhosttyAllocator] = None,
+) raises -> GhosttyFormatter:
+    """Create a formatter for a terminal's active screen.
+
+    The terminal must outlive the formatter.
+
+    Args:
+        terminal: The terminal to format.
+        allocator: The allocator, or None for the library's default.
+
+    Returns:
+        The new formatter. The caller owns it and must free it with `ghostty_formatter_free`.
+
+    Raises:
+        Error: If the formatter could not be created.
+    """
+    var handle: Optional[GhosttyFormatter] = None
+    var code = ghostty()._fn_ghostty_formatter_terminal_new(allocator, Pointer(to=handle), terminal)
+    _check(code, "ghostty_formatter_terminal_new")
+    if not handle:
+        raise Error("ghostty_formatter_terminal_new succeeded but returned NULL")
+    return handle.value()
+
+
+def ghostty_formatter_free(formatter: MutPointer[NoneType, _]):
+    """Free a formatter.
+
+    Args:
+        formatter: The formatter to free.
+    """
+    ghostty()._fn_ghostty_formatter_free(formatter)
+
+
+def ghostty_formatter_set(
+    formatter: MutPointer[NoneType, _],
+    option: GhosttyFormatterOption,
+    value: Optional[ImmPointer[NoneType, _]],
+) -> GhosttyResult:
+    """Set a formatter option. The formatter copies the value.
+
+    Args:
+        formatter: The formatter to modify.
+        option: One of the `GHOSTTY_FORMATTER_OPT_*` constants.
+        value: Pointer to the value, or `None` to reset the option to its default.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_formatter_set(formatter, option, value)
+
+
+def ghostty_formatter_get(
+    formatter: ImmPointer[NoneType, _],
+    option: GhosttyFormatterOption,
+    out_ptr: MutPointer[NoneType, _],
+) -> GhosttyResult:
+    """Read a formatter option.
+
+    Args:
+        formatter: The formatter to read.
+        option: One of the `GHOSTTY_FORMATTER_OPT_*` constants.
+        out_ptr: Where to write the value.
+
+    Returns:
+        The result code. `GHOSTTY_NO_VALUE` if the option is unset.
+    """
+    return ghostty()._fn_ghostty_formatter_get(formatter, option, out_ptr)
+
+
+def ghostty_formatter_format_buf(
+    formatter: ImmPointer[NoneType, _],
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Format the terminal's current state into a buffer.
+
+    Args:
+        formatter: The formatter to run.
+        buf: The buffer to write into.
+        buf_len: The size of `buf` in bytes.
+        out_written: Receives the bytes written, or the size needed if the
+            result is `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_formatter_format_buf(formatter, buf, buf_len, out_written)
+
+
+def ghostty_terminal_paste[
+    o: Origin, //
+](
+    terminal: MutPointer[NoneType, _],
+    paste: ImmPointer[GhosttyPaste[o], _],
+    out_pasted: MutPointer[c_bool, _],
+) -> GhosttyResult:
+    """Paste into a terminal per its current modes; output goes to the write_pty callback.
+
+    Parameters:
+        o: The origin of the memory `paste` points to.
+
+    Args:
+        terminal: The terminal.
+        paste: The paste request.
+        out_pasted: Receives nonzero if anything was written.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_paste(terminal, paste, out_pasted)
+
+
+def ghostty_terminal_vt_write_until(
+    terminal: MutPointer[NoneType, _],
+    data: Optional[ImmPointer[UInt8, _]],
+    length: c_size_t,
+    boundaries: UInt32,
+    out_stop: MutPointer[GhosttyTerminalWriteStop, _],
+) -> GhosttyResult:
+    """Feed VT data, stopping right after the first byte that reaches one of `boundaries`.
+
+    Args:
+        terminal: The terminal.
+        data: The bytes, or None when `length` is 0.
+        length: How many there are.
+        boundaries: `GHOSTTY_TERMINAL_BOUNDARY_*` flags; nonzero.
+        out_stop: Receives where the call stopped. Its `size` must be set.
+
+    Returns:
+        `GHOSTTY_SUCCESS` if a boundary was reached, `GHOSTTY_NO_VALUE` if
+        all input was consumed without reaching one, or an error.
+    """
+    return ghostty()._fn_ghostty_terminal_vt_write_until(terminal, data, length, boundaries, out_stop)
+
+
+def ghostty_terminal_continuation_write(terminal: ImmPointer[NoneType, _], writer: GhosttyWriter[_]) -> GhosttyResult:
+    """Write the terminal's replay-safe VT continuation through a writer callback.
+
+    Args:
+        terminal: The terminal. Continuation tracking must have been on before the input.
+        writer: Receives the bytes. It must not use `terminal`.
+
+    Returns:
+        The result code. `GHOSTTY_INVALID_VALUE` if tracking is off.
+    """
+    return ghostty()._fn_ghostty_terminal_continuation_write(terminal, writer)
+
+
+def ghostty_terminal_continuation_alloc(
+    terminal: ImmPointer[NoneType, _],
+    allocator: Optional[GhosttyAllocator],
+    out_ptr: MutPointer[Optional[MutExternalPointer[UInt8]], _],
+    out_len: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Copy the terminal's replay-safe VT continuation into memory the library allocates.
+
+    Free it with `ghostty_free` and the same allocator. An empty continuation
+    gives no memory and length 0.
+
+    Args:
+        terminal: The terminal. Continuation tracking must have been on before the input.
+        allocator: The allocator, or None for the default.
+        out_ptr: Receives the bytes, or None when empty.
+        out_len: Receives their length.
+
+    Returns:
+        The result code. `GHOSTTY_INVALID_VALUE` if tracking is off.
+    """
+    return ghostty()._fn_ghostty_terminal_continuation_alloc(terminal, allocator, out_ptr, out_len)
+
+
+def ghostty_terminal_get_multi(
+    terminal: ImmPointer[NoneType, _],
+    count: c_size_t,
+    keys: ImmPointer[GhosttyTerminalData, _],
+    values: MutPointer[MutPointer[NoneType, _], _],
+    out_written: Optional[MutPointer[c_size_t, _]],
+) -> GhosttyResult:
+    """Read several values from a terminal in one call.
+
+    Processing stops at the first key that fails, including one with no value.
+
+    Args:
+        terminal: The terminal.
+        count: How many keys there are.
+        keys: The `GHOSTTY_TERMINAL_DATA_*` constants to read.
+        values: One output pointer per key, each of the type its key documents.
+        out_written: Receives how many values were written, or None.
+
+    Returns:
+        `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+    """
+    return ghostty()._fn_ghostty_terminal_get_multi(terminal, count, keys, values, out_written)
+
+
+def ghostty_formatter_format(formatter: ImmPointer[NoneType, _], writer: GhosttyWriter[_]) -> GhosttyResult:
+    """Format the terminal's current state, passing the output to a writer as it is produced.
+
+    Args:
+        formatter: The formatter.
+        writer: Receives the output. Its callback must not use the formatter or its terminal.
+
+    Returns:
+        The result code. `GHOSTTY_IO_ERROR` if the writer refused output;
+        output already written stays written.
+    """
+    return ghostty()._fn_ghostty_formatter_format(formatter, writer)
+
+
+def ghostty_formatter_format_alloc(
+    formatter: ImmPointer[NoneType, _],
+    allocator: Optional[GhosttyAllocator],
+    out_ptr: MutPointer[Optional[MutExternalPointer[UInt8]], _],
+    out_len: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Format the terminal's current state into memory the library allocates.
+
+    Free it with `ghostty_free` and the same allocator. Empty output gives no
+    memory and length 0.
+
+    Args:
+        formatter: The formatter.
+        allocator: The allocator, or None for the default.
+        out_ptr: Receives the bytes, or None when empty.
+        out_len: Receives their length.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_formatter_format_alloc(formatter, allocator, out_ptr, out_len)

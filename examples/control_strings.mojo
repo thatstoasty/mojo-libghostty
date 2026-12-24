@@ -1,7 +1,7 @@
 """Sit between a program and a terminal: pull out each OSC, APC and DCS string as it is parsed, and only insert your own output between sequences."""
 
 from libghostty_mojo import Terminal
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_TERMINAL_BOUNDARY_APC_END,
     GHOSTTY_TERMINAL_BOUNDARY_APC_START,
     GHOSTTY_TERMINAL_BOUNDARY_DCS_END,
@@ -57,7 +57,10 @@ struct Proxy:
                 var ending = "ST" if stop.end == GHOSTTY_TERMINAL_STRING_END_ST_ESC else (
                     "BEL" if stop.end == GHOSTTY_TERMINAL_STRING_END_BEL else "a control byte"
                 )
-                print(t"  {kind_name(stop.kind)} string: {repr(String(unsafe_from_utf8=self.content))} (ended by {ending})")
+                print(
+                    t"  {kind_name(stop.kind)} string: {repr(String(unsafe_from_utf8=self.content))} (ended by"
+                    t" {ending})"
+                )
                 self.content.clear()
             self.in_string = not self.in_string
 

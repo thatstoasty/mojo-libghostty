@@ -31,10 +31,22 @@ only valid until the terminal next changes.
 from std.ffi import c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out, _imm_any
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.kitty_graphics import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.kitty_graphics import (
+    ghostty_kitty_graphics_get,
+    ghostty_kitty_graphics_image,
+    ghostty_kitty_graphics_image_get,
+    ghostty_kitty_graphics_placement_get,
+    ghostty_kitty_graphics_placement_iterator_free,
+    ghostty_kitty_graphics_placement_iterator_new,
+    ghostty_kitty_graphics_placement_iterator_set,
+    ghostty_kitty_graphics_placement_next,
+    ghostty_kitty_graphics_placement_rect,
+    ghostty_kitty_graphics_placement_render_info,
+)
+from libghostty_mojo.ghostty.terminal import ghostty_terminal_get
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.kitty_graphics import (
     GHOSTTY_KITTY_GRAPHICS_DATA_GENERATION,
     GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR,
     GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_COMPRESSION,
@@ -68,10 +80,10 @@ from libghostty_mojo.c.kitty_graphics import (
     GhosttyKittyImageCompression,
     GhosttyKittyImageFormat,
 )
-from libghostty_mojo.c.raw_bindings import c_bool
-from libghostty_mojo.c.selection import GhosttySelection
-from libghostty_mojo.c.terminal import GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS
-from libghostty_mojo.c.types import GHOSTTY_NO_VALUE, GhosttyString, MutExternalPointer
+from libghostty_mojo.ghostty.handle import c_bool
+from libghostty_mojo.ghostty.selection import GhosttySelection
+from libghostty_mojo.ghostty.terminal import GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS
+from libghostty_mojo.ghostty.types import GHOSTTY_NO_VALUE, GhosttyExternalString, MutExternalPointer
 from libghostty_mojo.selection import Selection
 from libghostty_mojo.terminal import Terminal
 
@@ -88,14 +100,14 @@ def _storage(terminal: Terminal) raises -> GhosttyKittyGraphics:
     Raises:
         Error: If the library was built without Kitty graphics.
     """
-    var out = _Out(Optional[GhosttyKittyGraphics](None))
+    var out = Optional[GhosttyKittyGraphics](None)
     _check(
-        ghostty_ffi()[].terminal_get(terminal._ptr, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, out.any()),
+        ghostty_terminal_get(terminal.unsafe_ptr(), GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, _void(out)),
         "ghostty_terminal_get",
     )
-    if not out.value():
+    if not out:
         raise Error("the terminal has no Kitty graphics storage")
-    return out.value().value()
+    return out.value()
 
 
 struct KittyGraphics[origin: ImmOrigin](TrivialRegisterPassable):
@@ -134,12 +146,12 @@ struct KittyGraphics[origin: ImmOrigin](TrivialRegisterPassable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(UInt64(0))
+        var out = UInt64(0)
         _check(
-            ghostty_ffi()[].kitty_graphics_get(self._ptr, GHOSTTY_KITTY_GRAPHICS_DATA_GENERATION, out.any()),
+            ghostty_kitty_graphics_get(self._ptr, GHOSTTY_KITTY_GRAPHICS_DATA_GENERATION, _void(out)),
             "ghostty_kitty_graphics_get",
         )
-        return out.value()
+        return out
 
     def image(self, id: Int) -> Optional[KittyImage[Self.origin]]:
         """Look up an image by its ID.
@@ -152,7 +164,7 @@ struct KittyGraphics[origin: ImmOrigin](TrivialRegisterPassable):
         """
         if id < 0 or id > Int(UInt32.max):
             return None
-        var handle = ghostty_ffi()[].kitty_graphics_image(self._ptr, UInt32(id))
+        var handle = ghostty_kitty_graphics_image(self._ptr, UInt32(id))
         if not handle:
             return None
         return KittyImage[Self.origin](self._terminal, handle.value())
@@ -215,12 +227,12 @@ struct KittyImage[origin: ImmOrigin](TrivialRegisterPassable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(initial)
-        var code = ghostty_ffi()[].kitty_graphics_image_get(self._ptr, data, out.any())
+        var out = initial.copy()
+        var code = ghostty_kitty_graphics_image_get(self._ptr, data, _void(out))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_kitty_graphics_image_get")
-        return out.value()
+        return out^
 
     def _u32(self, data: GhosttyKittyGraphicsImageData) raises -> Int:
         """Read a `uint32_t` key.
@@ -337,7 +349,7 @@ struct KittyImage[origin: ImmOrigin](TrivialRegisterPassable):
         Raises:
             Error: If the read failed.
         """
-        var value = self._get(GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, GhosttyString.empty())
+        var value = self._get(GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, GhosttyExternalString.empty())
         if not value:
             return None
         var raw = value.value()
@@ -401,25 +413,37 @@ struct KittyPlacements[origin: ImmOrigin](Movable):
             Error: If the iterator could not be created or the mask is invalid.
         """
         self._graphics = graphics
-        self._ptr = ghostty_ffi()[].kitty_graphics_placement_iterator_new(_handle(graphics._terminal[]._allocator))
+        self._ptr = ghostty_kitty_graphics_placement_iterator_new(_handle(graphics._terminal[]._allocator))
         if layers != 0:
             var mask = layers
-            var code = ghostty_ffi()[].kitty_graphics_placement_iterator_set(
-                self._ptr, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_ITERATOR_OPT_LAYER, _imm_any(mask)
+            var code = ghostty_kitty_graphics_placement_iterator_set(
+                self._ptr, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_ITERATOR_OPT_LAYER, Optional(_void(mask))
             )
-            _ = mask
             _check(code, "ghostty_kitty_graphics_placement_iterator_set")
         # C reads the handle through this pointer and fills in the iterator.
-        var handle = _Out(self._ptr)
+        var handle = self._ptr
         _check(
-            ghostty_ffi()[].kitty_graphics_get(graphics._ptr, GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR, handle.any()),
+            ghostty_kitty_graphics_get(graphics._ptr, GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR, _void(handle)),
             "ghostty_kitty_graphics_get",
         )
-        _ = handle^
 
     def __deinit__(deinit self):
         """Free the iterator."""
-        ghostty_ffi()[].kitty_graphics_placement_iterator_free(self._ptr)
+        ghostty_kitty_graphics_placement_iterator_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
 
     def next(mut self) -> Bool:
         """Move to the next placement.
@@ -427,7 +451,7 @@ struct KittyPlacements[origin: ImmOrigin](Movable):
         Returns:
             True if there is a placement to read, False at the end.
         """
-        return ghostty_ffi()[].kitty_graphics_placement_next(self._ptr) != 0
+        return ghostty_kitty_graphics_placement_next(self.unsafe_ptr()) != 0
 
     def _get[T: Copyable & Deinitable](self, data: GhosttyKittyGraphicsPlacementData, initial: T) raises -> T:
         """Read one data key of the current placement.
@@ -445,9 +469,12 @@ struct KittyPlacements[origin: ImmOrigin](Movable):
         Raises:
             Error: If the read failed, for example before the first `next`.
         """
-        var out = _Out(initial)
-        _check(ghostty_ffi()[].kitty_graphics_placement_get(self._ptr, data, out.any()), "ghostty_kitty_graphics_placement_get")
-        return out.value()
+        var out = initial.copy()
+        _check(
+            ghostty_kitty_graphics_placement_get(self.unsafe_ptr(), data, _void(out)),
+            "ghostty_kitty_graphics_placement_get",
+        )
+        return out^
 
     def _u32(self, data: GhosttyKittyGraphicsPlacementData) raises -> Int:
         """Read a `uint32_t` key of the current placement.
@@ -594,14 +621,14 @@ struct KittyPlacements[origin: ImmOrigin](Movable):
         Raises:
             Error: If it could not be computed.
         """
-        var info = _Out(GhosttyKittyGraphicsPlacementRenderInfo.empty())
+        var info = GhosttyKittyGraphicsPlacementRenderInfo.empty()
         _check(
-            ghostty_ffi()[].kitty_graphics_placement_render_info(
-                self._ptr, self._image(), self._graphics._terminal[]._ptr, info.ptr()
+            ghostty_kitty_graphics_placement_render_info(
+                self.unsafe_ptr(), self._image(), self._graphics._terminal[]._ptr, Pointer(to=info)
             ),
             "ghostty_kitty_graphics_placement_render_info",
         )
-        var v = info.value()
+        var v = info
         return KittyPlacementGeometry(
             Int(v.pixel_width),
             Int(v.pixel_height),
@@ -625,11 +652,11 @@ struct KittyPlacements[origin: ImmOrigin](Movable):
         Raises:
             Error: If it could not be computed.
         """
-        var out = _Out(GhosttySelection.zero())
-        var code = ghostty_ffi()[].kitty_graphics_placement_rect(
-            self._ptr, self._image(), self._graphics._terminal[]._ptr, out.ptr()
+        var out = GhosttySelection.zero()
+        var code = ghostty_kitty_graphics_placement_rect(
+            self.unsafe_ptr(), self._image(), self._graphics._terminal[]._ptr, Pointer(to=out)
         )
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_kitty_graphics_placement_rect")
-        return Selection[Self.origin](self._graphics._terminal, out.value())
+        return Selection[Self.origin](self._graphics._terminal, out)

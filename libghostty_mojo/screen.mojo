@@ -6,10 +6,26 @@ They are not fast enough to draw a frame; use `RenderState` for that.
 
 from std.ffi import c_size_t
 
-from libghostty_mojo._ptr import _Out, _imm
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.screen import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.screen import (
+    ghostty_cell_get,
+    ghostty_grid_ref_cell,
+    ghostty_grid_ref_graphemes,
+    ghostty_grid_ref_hyperlink_uri,
+    ghostty_grid_ref_row,
+    ghostty_grid_ref_style,
+    ghostty_row_get,
+    ghostty_terminal_grid_ref,
+    ghostty_terminal_grid_ref_track,
+    ghostty_terminal_point_from_grid_ref,
+    ghostty_tracked_grid_ref_free,
+    ghostty_tracked_grid_ref_has_value,
+    ghostty_tracked_grid_ref_point,
+    ghostty_tracked_grid_ref_set,
+    ghostty_tracked_grid_ref_snapshot,
+)
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.screen import (
     GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE,
     GHOSTTY_CELL_CONTENT_BG_COLOR_RGB,
     GHOSTTY_CELL_DATA_CODEPOINT,
@@ -51,7 +67,7 @@ from libghostty_mojo.c.screen import (
     GhosttyStyleId,
     GhosttyTrackedGridRef,
 )
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_INVALID_VALUE,
     GHOSTTY_NO_VALUE,
     GHOSTTY_OUT_OF_SPACE,
@@ -189,9 +205,9 @@ struct Cell(Equatable, TrivialRegisterPassable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(initial)
-        _check(ghostty_ffi()[].cell_get(self.raw, data, out.any()), "ghostty_cell_get")
-        return out.value()
+        var out = initial
+        _check(ghostty_cell_get(self.raw, data, _void(out)), "ghostty_cell_get")
+        return out
 
     def codepoint(self) raises -> UInt32:
         """Get the cell's base codepoint.
@@ -346,9 +362,9 @@ struct Row(Equatable, TrivialRegisterPassable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(initial)
-        _check(ghostty_ffi()[].row_get(self.raw, data, out.any()), "ghostty_row_get")
-        return out.value()
+        var out = initial
+        _check(ghostty_row_get(self.raw, data, _void(out)), "ghostty_row_get")
+        return out
 
     def _flag(self, data: GhosttyRowData) raises -> Bool:
         """Read a `bool` field.
@@ -495,9 +511,9 @@ struct GridRef[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the point is outside its coordinate system.
         """
         self._terminal = Pointer(to=terminal)
-        var out = _Out(GhosttyGridRef.zero())
-        var code = ghostty_ffi()[].terminal_grid_ref(terminal._ptr, point._c(), out.ptr())
-        self.raw = out.value()
+        var out = GhosttyGridRef.zero()
+        var code = ghostty_terminal_grid_ref(terminal.unsafe_ptr(), point._c(), Pointer(to=out))
+        self.raw = out
         if code == GHOSTTY_INVALID_VALUE:
             raise Error(t"point ({point.x}, {point.y}) is outside the terminal")
         _check(code, "ghostty_terminal_grid_ref")
@@ -516,15 +532,14 @@ struct GridRef[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the conversion failed.
         """
         var raw = self.raw
-        var out = _Out(GhosttyPointCoordinate.of(0, 0))
-        var code = ghostty_ffi()[].terminal_point_from_grid_ref(
-            self._terminal[]._ptr, _imm(raw), tag, out.ptr()
+        var out = GhosttyPointCoordinate.of(0, 0)
+        var code = ghostty_terminal_point_from_grid_ref(
+            self._terminal[].unsafe_ptr(), Pointer(to=raw), tag, Pointer(to=out)
         )
-        _ = raw
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_terminal_point_from_grid_ref")
-        return _point(tag, out.value())
+        return _point(tag, out)
 
     def cell(self) raises -> Cell:
         """Copy out the cell.
@@ -536,10 +551,9 @@ struct GridRef[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the read failed.
         """
         var raw = self.raw
-        var out = _Out(GhosttyCell(0))
-        _check(ghostty_ffi()[].grid_ref_cell(_imm(raw), out.ptr()), "ghostty_grid_ref_cell")
-        _ = raw
-        return Cell(out.value())
+        var out = GhosttyCell(0)
+        _check(ghostty_grid_ref_cell(Pointer(to=raw), Pointer(to=out)), "ghostty_grid_ref_cell")
+        return Cell(out)
 
     def row(self) raises -> Row:
         """Copy out the row the cell is in.
@@ -551,10 +565,9 @@ struct GridRef[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the read failed.
         """
         var raw = self.raw
-        var out = _Out(GhosttyRow(0))
-        _check(ghostty_ffi()[].grid_ref_row(_imm(raw), out.ptr()), "ghostty_grid_ref_row")
-        _ = raw
-        return Row(out.value())
+        var out = GhosttyRow(0)
+        _check(ghostty_grid_ref_row(Pointer(to=raw), Pointer(to=out)), "ghostty_grid_ref_row")
+        return Row(out)
 
     def style(self) raises -> GhosttyStyle:
         """Get the cell's full style.
@@ -566,10 +579,9 @@ struct GridRef[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the read failed.
         """
         var raw = self.raw
-        var out = _Out(GhosttyStyle.default())
-        _check(ghostty_ffi()[].grid_ref_style(_imm(raw), out.ptr()), "ghostty_grid_ref_style")
-        _ = raw
-        return out.value()
+        var out = GhosttyStyle.default()
+        _check(ghostty_grid_ref_style(Pointer(to=raw), Pointer(to=out)), "ghostty_grid_ref_style")
+        return out
 
     def codepoints(self) raises -> List[UInt32]:
         """Get the codepoints of the cell's grapheme cluster: the base codepoint then any combining ones.
@@ -583,19 +595,18 @@ struct GridRef[origin: ImmOrigin](TrivialRegisterPassable):
         var raw = self.raw
         var buf = List[UInt32](length=4, fill=0)
         while True:
-            var written = _Out(c_size_t(0))
-            var code = ghostty_ffi()[].grid_ref_graphemes(
-                _imm(raw),
-                buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            var written = c_size_t(0)
+            var code = ghostty_grid_ref_graphemes(
+                Pointer(to=raw),
+                buf.unsafe_ptr(),
                 c_size_t(len(buf)),
-                written.ptr(),
+                Pointer(to=written),
             )
-            _ = raw
-            if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
-                buf = List[UInt32](length=Int(written.value()), fill=0)
+            if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
+                buf = List[UInt32](length=Int(written), fill=0)
                 continue
             _check(code, "ghostty_grid_ref_graphemes")
-            buf.resize(Int(written.value()), 0)
+            buf.resize(Int(written), 0)
             return buf^
 
     def text(self) raises -> String:
@@ -627,19 +638,18 @@ struct GridRef[origin: ImmOrigin](TrivialRegisterPassable):
         var raw = self.raw
         var buf = List[UInt8](length=64, fill=0)
         while True:
-            var written = _Out(c_size_t(0))
-            var code = ghostty_ffi()[].grid_ref_hyperlink_uri(
-                _imm(raw),
-                buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            var written = c_size_t(0)
+            var code = ghostty_grid_ref_hyperlink_uri(
+                Pointer(to=raw),
+                buf.unsafe_ptr(),
                 c_size_t(len(buf)),
-                written.ptr(),
+                Pointer(to=written),
             )
-            _ = raw
-            if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
-                buf = List[UInt8](length=Int(written.value()), fill=0)
+            if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
+                buf = List[UInt8](length=Int(written), fill=0)
                 continue
             _check(code, "ghostty_grid_ref_hyperlink_uri")
-            return String(from_utf8_lossy=Span(buf)[0 : Int(written.value())])
+            return String(from_utf8_lossy=Span(buf)[0 : Int(written)])
 
 
 struct TrackedGridRef[origin: ImmOrigin](Movable):
@@ -668,11 +678,25 @@ struct TrackedGridRef[origin: ImmOrigin](Movable):
             Error: If the point is outside its coordinate system.
         """
         self._terminal = Pointer(to=terminal)
-        self._ptr = ghostty_ffi()[].terminal_grid_ref_track(terminal._ptr, point._c())
+        self._ptr = ghostty_terminal_grid_ref_track(terminal.unsafe_ptr(), point._c())
 
     def __deinit__(deinit self):
         """Free the tracked reference."""
-        ghostty_ffi()[].tracked_grid_ref_free(self._ptr)
+        ghostty_tracked_grid_ref_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
 
     def has_value(self) -> Bool:
         """Whether the tracked cell still exists.
@@ -680,7 +704,7 @@ struct TrackedGridRef[origin: ImmOrigin](Movable):
         Returns:
             False once the cell was discarded, for example pruned from scrollback.
         """
-        return ghostty_ffi()[].tracked_grid_ref_has_value(self._ptr)
+        return ghostty_tracked_grid_ref_has_value(self.unsafe_ptr())
 
     def point(self, tag: GhosttyPointTag = GHOSTTY_POINT_TAG_ACTIVE) raises -> Optional[Point]:
         """Get the tracked cell's current position.
@@ -694,12 +718,12 @@ struct TrackedGridRef[origin: ImmOrigin](Movable):
         Raises:
             Error: If the conversion failed.
         """
-        var out = _Out(GhosttyPointCoordinate.of(0, 0))
-        var code = ghostty_ffi()[].tracked_grid_ref_point(self._ptr, tag, out.ptr())
+        var out = GhosttyPointCoordinate.of(0, 0)
+        var code = ghostty_tracked_grid_ref_point(self.unsafe_ptr(), tag, Pointer(to=out))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_tracked_grid_ref_point")
-        return _point(tag, out.value())
+        return _point(tag, out)
 
     def set(mut self, point: Point) raises:
         """Track a different cell.
@@ -711,7 +735,7 @@ struct TrackedGridRef[origin: ImmOrigin](Movable):
             Error: If the point is outside its coordinate system.
         """
         _check(
-            ghostty_ffi()[].tracked_grid_ref_set(self._ptr, self._terminal[]._ptr, point._c()),
+            ghostty_tracked_grid_ref_set(self.unsafe_ptr(), self._terminal[].unsafe_ptr(), point._c()),
             "ghostty_tracked_grid_ref_set",
         )
 
@@ -725,9 +749,9 @@ struct TrackedGridRef[origin: ImmOrigin](Movable):
         Raises:
             Error: If the snapshot failed.
         """
-        var out = _Out(GhosttyGridRef.zero())
-        var code = ghostty_ffi()[].tracked_grid_ref_snapshot(self._ptr, out.ptr())
+        var out = GhosttyGridRef.zero()
+        var code = ghostty_tracked_grid_ref_snapshot(self.unsafe_ptr(), Pointer(to=out))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_tracked_grid_ref_snapshot")
-        return GridRef[Self.origin](self._terminal, out.value())
+        return GridRef[Self.origin](self._terminal, out)

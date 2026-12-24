@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from libghostty_mojo import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GhosttyColorRgb,
     GHOSTTY_SGR_ATTR_BOLD,
     GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG,

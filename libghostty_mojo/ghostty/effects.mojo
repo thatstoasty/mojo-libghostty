@@ -5,10 +5,18 @@ The enum constants are generated from `ghostty/vt/terminal.h`, `device.h`,
 Struct layouts follow `src/terminal/c/abi/aarch64-macos.json`.
 """
 
-from std.ffi import c_int, c_size_t
-
-from libghostty_mojo.c.terminal import GhosttyTerminal
-from libghostty_mojo.c.types import GhosttyString, ImmutExternalPointer, MutExternalPointer
+from std.ffi import c_char, c_int, c_size_t
+from libghostty_mojo.ghostty.api import ghostty
+from libghostty_mojo.ghostty.handle import c_bool
+from libghostty_mojo.ghostty.modes import GhosttyMode
+from libghostty_mojo.ghostty.terminal import GhosttyTerminal
+from libghostty_mojo.ghostty.types import (
+    GhosttyResult,
+    GhosttyExternalString,
+    GhosttyString,
+    ImmutExternalPointer,
+    MutExternalPointer,
+)
 
 comptime GhosttyTerminalUnknownSequenceTag = c_int
 """Type alias for the unknown sequence kind enumeration."""
@@ -44,25 +52,25 @@ comptime GhosttyModeReportState = c_int
 comptime GhosttyUserdata = MutExternalPointer[NoneType]
 """The `void* userdata` every terminal callback receives."""
 
-comptime GhosttyTerminalWritePtyFn = def(
-    GhosttyTerminal, GhosttyUserdata, ImmutExternalPointer[UInt8], c_size_t
-) abi("C") thin -> NoneType
+comptime GhosttyTerminalWritePtyFn = def(GhosttyTerminal, GhosttyUserdata, ImmutExternalPointer[UInt8], c_size_t) abi(
+    "C"
+) thin -> NoneType
 """C `GhosttyTerminalWritePtyFn`: bytes the terminal sends back to the pty."""
 comptime GhosttyTerminalNotifyFn = def(GhosttyTerminal, GhosttyUserdata) abi("C") thin -> NoneType
 """C `GhosttyTerminalBellFn`, `TitleChangedFn`, `PwdChangedFn` and `ResetFn`."""
-comptime GhosttyTerminalStringFn = def(GhosttyTerminal, GhosttyUserdata) abi("C") thin -> GhosttyString
+comptime GhosttyTerminalStringFn = def(GhosttyTerminal, GhosttyUserdata) abi("C") thin -> GhosttyExternalString
 """C `GhosttyTerminalEnquiryFn` and `GhosttyTerminalXtversionFn`."""
-comptime GhosttyTerminalSizeFn = def(
-    GhosttyTerminal, GhosttyUserdata, MutExternalPointer[GhosttySizeReportSize]
-) abi("C") thin -> Bool
+comptime GhosttyTerminalSizeFn = def(GhosttyTerminal, GhosttyUserdata, MutExternalPointer[GhosttySizeReportSize]) abi(
+    "C"
+) thin -> Bool
 """C `GhosttyTerminalSizeFn`."""
 comptime GhosttyTerminalColorSchemeFn = def(
     GhosttyTerminal, GhosttyUserdata, MutExternalPointer[GhosttyColorScheme]
 ) abi("C") thin -> Bool
 """C `GhosttyTerminalColorSchemeFn`."""
-comptime GhosttyTerminalDeviceAttributesFn = def(
-    GhosttyTerminal, GhosttyUserdata, MutExternalPointer[UInt8]
-) abi("C") thin -> Bool
+comptime GhosttyTerminalDeviceAttributesFn = def(GhosttyTerminal, GhosttyUserdata, MutExternalPointer[UInt8]) abi(
+    "C"
+) thin -> Bool
 """C `GhosttyTerminalDeviceAttributesFn`. The struct is written at the `GHOSTTY_DA_OFFSET_*` offsets."""
 comptime GhosttyTerminalRenderHoldFn = def(GhosttyTerminal, GhosttyUserdata, Bool) abi("C") thin -> NoneType
 """C `GhosttyTerminalRenderHoldFn`."""
@@ -103,12 +111,14 @@ comptime GhosttyClipboardWriteReplyFn = def(
 ) abi("C") thin -> NoneType
 """C `GhosttyClipboardWriteReplyFn`: answers a clipboard write request."""
 comptime GhosttyClipboardReadReplyFn = def(
-    ImmutExternalPointer[GhosttyClipboardRead], ImmutExternalPointer[GhosttyClipboardReadReply]
+    ImmutExternalPointer[GhosttyClipboardRead], ImmutExternalPointer[GhosttyClipboardReadReply[ImmUntrackedOrigin]]
 ) abi("C") thin -> NoneType
 """C `GhosttyClipboardReadReplyFn`: answers a clipboard read request."""
 comptime GhosttyWriterFn = def(GhosttyUserdata, ImmutExternalPointer[UInt8], c_size_t) abi("C") thin -> Bool
 """C `GhosttyWriterFn`: receives the data of a clipboard representation."""
-comptime GhosttyMimeReaderFn = def(GhosttyUserdata, GhosttyString, GhosttyWriter) abi("C") thin -> Bool
+comptime GhosttyMimeReaderFn = def(GhosttyUserdata, GhosttyExternalString, GhosttyWriter[MutUntrackedOrigin]) abi(
+    "C"
+) thin -> Bool
 """C `GhosttyMimeReaderFn`: produces the data of a paste representation."""
 
 # GhosttyTerminalUnknownSequenceTag.
@@ -353,9 +363,9 @@ comptime GHOSTTY_DA_OFFSET_UNIT_ID = 152
 struct GhosttyClipboardContent(TrivialRegisterPassable):
     """One MIME representation of clipboard data. Mirrors the 32-byte C struct."""
 
-    var mime: GhosttyString
+    var mime: GhosttyExternalString
     """MIME type, such as `text/plain`."""
-    var data: GhosttyString
+    var data: GhosttyExternalString
     """The data. Binary-safe; not necessarily UTF-8."""
 
 
@@ -371,7 +381,7 @@ struct GhosttyClipboardWrite(TrivialRegisterPassable):
     """Address of the `GhosttyClipboardContent` array."""
     var contents_len: c_size_t
     """Number of representations; zero asks to clear the clipboard."""
-    var name: GhosttyString
+    var name: GhosttyExternalString
     """Name of the writing program, if the protocol carries one."""
     var granted: UInt8
     """Nonzero if a session grant already covers this request."""
@@ -423,7 +433,7 @@ struct GhosttyClipboardRead(TrivialRegisterPassable):
     """Padding."""
     var _pad3: UInt32
     """Padding."""
-    var name: GhosttyString
+    var name: GhosttyExternalString
     """Name of the reading program, if the protocol carries one."""
     var granted: UInt8
     """Nonzero if a session grant already covers this request."""
@@ -440,8 +450,12 @@ struct GhosttyClipboardRead(TrivialRegisterPassable):
 
 
 @fieldwise_init
-struct GhosttyClipboardReadReply(TrivialRegisterPassable):
-    """The answer to a clipboard read. Mirrors the 56-byte sized C struct."""
+struct GhosttyClipboardReadReply[origin: Origin](ImplicitlyCopyable):
+    """The answer to a clipboard read. Mirrors the 56-byte sized C struct.
+
+    Parameters:
+        origin: The origin of the memory it points to.
+    """
 
     var size: c_size_t
     """Size of this struct in bytes."""
@@ -449,12 +463,12 @@ struct GhosttyClipboardReadReply(TrivialRegisterPassable):
     """Outcome of the read."""
     var _pad0: UInt32
     """Padding."""
-    var contents: UInt
-    """Address of the `GhosttyClipboardContent` array, or 0."""
+    var contents: Optional[Pointer[GhosttyClipboardContent, Self.origin]]
+    """The representations, or None."""
     var contents_len: c_size_t
     """Number of representations."""
-    var available: UInt
-    """Address of the available MIME types (`GhosttyString` array), or 0."""
+    var available: Optional[Pointer[GhosttyExternalString, Self.origin]]
+    """The available MIME types, or None."""
     var available_len: c_size_t
     """Number of available MIME types."""
     var remember: UInt8
@@ -471,9 +485,9 @@ struct GhosttyClipboardReadReply(TrivialRegisterPassable):
 struct GhosttyTerminalDesktopNotification(TrivialRegisterPassable):
     """A desktop notification request (OSC 9, OSC 777). Mirrors the 32-byte C struct."""
 
-    var title: GhosttyString
+    var title: GhosttyExternalString
     """The title, empty if none."""
-    var body: GhosttyString
+    var body: GhosttyExternalString
     """The body text."""
 
 
@@ -507,13 +521,13 @@ struct GhosttyTerminalProgramStatus(TrivialRegisterPassable):
     """Padding."""
     var _pad2: UInt32
     """Padding."""
-    var id: GhosttyString
+    var id: GhosttyExternalString
     """Identifier of the reporting task."""
-    var app: GhosttyString
+    var app: GhosttyExternalString
     """Name of the reporting application."""
-    var title: GhosttyString
+    var title: GhosttyExternalString
     """Short title."""
-    var message: GhosttyString
+    var message: GhosttyExternalString
     """Longer message."""
 
 
@@ -533,9 +547,9 @@ struct GhosttyTerminalSemanticPrompt(TrivialRegisterPassable):
     """Padding."""
     var exit_code: Int32
     """Exit code of the finished command."""
-    var command: GhosttyString
+    var command: GhosttyExternalString
     """The command line, if the shell reported it."""
-    var error: GhosttyString
+    var error: GhosttyExternalString
     """Error text, if the shell reported it."""
 
 
@@ -577,7 +591,7 @@ struct GhosttyTerminalUnknownSequence(TrivialRegisterPassable):
     """Padding."""
     var _pad3: UInt32
     """Padding."""
-    var content: GhosttyString
+    var content: GhosttyExternalString
     """The sequence payload."""
     var terminator: c_int
     """For OSC sequences, the `GhosttyOscTerminator` that ended it."""
@@ -586,28 +600,40 @@ struct GhosttyTerminalUnknownSequence(TrivialRegisterPassable):
 
 
 @fieldwise_init
-struct GhosttyWriter(TrivialRegisterPassable):
-    """A data sink. Mirrors the 16-byte C `GhosttyWriter` struct."""
+struct GhosttyWriter[origin: Origin](TrivialRegisterPassable):
+    """A data sink. Mirrors the 16-byte C `GhosttyWriter` struct.
+
+    Parameters:
+        origin: The origin of `userdata`.
+    """
 
     var write: UInt
     """Address of the `GhosttyWriterFn`."""
-    var userdata: UInt
+    var userdata: Pointer[NoneType, Self.origin]
     """Passed to `write`."""
 
 
 @fieldwise_init
-struct GhosttyMimeReader(TrivialRegisterPassable):
-    """A data source for pastes. Mirrors the 16-byte C `GhosttyMimeReader` struct."""
+struct GhosttyMimeReader[origin: Origin](TrivialRegisterPassable):
+    """A data source for pastes. Mirrors the 16-byte C `GhosttyMimeReader` struct.
+
+    Parameters:
+        origin: The origin of `userdata`.
+    """
 
     var read: UInt
     """Address of the `GhosttyMimeReaderFn`, or 0."""
-    var userdata: UInt
+    var userdata: Pointer[NoneType, Self.origin]
     """Passed to `read`."""
 
 
 @fieldwise_init
-struct GhosttyPaste(TrivialRegisterPassable):
-    """A paste request for `ghostty_terminal_paste`. Mirrors the 56-byte sized C struct."""
+struct GhosttyPaste[origin: Origin](ImplicitlyCopyable):
+    """A paste request for `ghostty_terminal_paste`. Mirrors the 56-byte sized C struct.
+
+    Parameters:
+        origin: The origin of the memory it points to.
+    """
 
     var size: c_size_t
     """Size of this struct in bytes."""
@@ -615,11 +641,11 @@ struct GhosttyPaste(TrivialRegisterPassable):
     """The clipboard the contents came from."""
     var source: GhosttyPasteSource
     """Why the paste happened."""
-    var mimes: UInt
-    """Address of the available MIME types (`GhosttyString` array), or 0."""
+    var mimes: Optional[Pointer[GhosttyExternalString, Self.origin]]
+    """The available MIME types, or None."""
     var mimes_len: c_size_t
     """Number of MIME types."""
-    var reader: GhosttyMimeReader
+    var reader: GhosttyMimeReader[Self.origin]
     """Produces the data of the representation being pasted."""
     var allow_unsafe: UInt8
     """Nonzero to paste text that could inject commands."""
@@ -629,3 +655,124 @@ struct GhosttyPaste(TrivialRegisterPassable):
     """Padding."""
     var _pad2: UInt32
     """Padding."""
+
+
+def ghostty_paste_is_safe(data: ImmPointer[c_char, _], length: c_size_t) -> Bool:
+    """Check whether pasted data is safe to send to the terminal unbracketed.
+
+    Args:
+        data: Pointer to the pasted bytes.
+        length: The number of bytes.
+
+    Returns:
+        True if the data contains nothing that could trigger execution.
+    """
+    return ghostty()._fn_ghostty_paste_is_safe(data, length) != 0
+
+
+def ghostty_focus_encode(
+    event: GhosttyFocusEvent,
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Encode a focus in/out report (`CSI I` / `CSI O`).
+
+    Args:
+        event: `GHOSTTY_FOCUS_GAINED` or `GHOSTTY_FOCUS_LOST`.
+        buf: The buffer to write into.
+        buf_len: The size of `buf` in bytes.
+        out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_focus_encode(event, buf, buf_len, out_written)
+
+
+def ghostty_paste_encode(
+    data: MutPointer[c_char, _],
+    data_len: c_size_t,
+    bracketed: Bool,
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Encode pasted text for the pty, stripping unsafe control bytes.
+
+    Args:
+        data: The text. Modified in place: unsafe bytes become spaces.
+        data_len: The length of `data` in bytes.
+        bracketed: Wrap the text in bracketed-paste markers; otherwise newlines become carriage returns.
+        buf: The buffer to write into.
+        buf_len: The size of `buf` in bytes.
+        out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_paste_encode(data, data_len, c_bool(1 if bracketed else 0), buf, buf_len, out_written)
+
+
+def ghostty_size_report_encode(
+    style: GhosttySizeReportStyle,
+    size: ImmPointer[GhosttySizeReportSize, _],
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Encode a terminal size report (mode 2048 or XTWINOPS).
+
+    Args:
+        style: One of the `GHOSTTY_SIZE_REPORT_*` constants.
+        size: The geometry to report.
+        buf: The buffer to write into.
+        buf_len: The size of `buf` in bytes.
+        out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_size_report_encode(style, size, buf, buf_len, out_written)
+
+
+def ghostty_mode_report_encode(
+    mode: GhosttyMode,
+    state: GhosttyModeReportState,
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Encode a DECRPM mode report.
+
+    Args:
+        mode: The mode reported on.
+        state: One of the `GHOSTTY_MODE_REPORT_*` constants.
+        buf: The buffer to write into.
+        buf_len: The size of `buf` in bytes.
+        out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_mode_report_encode(mode, state, buf, buf_len, out_written)
+
+
+def ghostty_color_scheme_report_encode(
+    scheme: GhosttyColorScheme,
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Encode a color scheme report (the answer to `CSI ? 996 n`).
+
+    Args:
+        scheme: `GHOSTTY_COLOR_SCHEME_LIGHT` or `GHOSTTY_COLOR_SCHEME_DARK`.
+        buf: The buffer to write into.
+        buf_len: The size of `buf` in bytes.
+        out_written: Receives the bytes written, or the size needed if the result is `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_color_scheme_report_encode(scheme, buf, buf_len, out_written)

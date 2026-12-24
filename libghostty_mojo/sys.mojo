@@ -21,8 +21,8 @@ print(image.width(), image.pixels().value())  # 1 [0, 0, 255, 255]
 
 from std.ffi import c_size_t
 
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.sys import (
+from libghostty_mojo.ghostty.sys import ghostty_alloc, ghostty_sys_log_stderr, ghostty_sys_set
+from libghostty_mojo.ghostty.sys import (
     GHOSTTY_SYS_LOG_LEVEL_DEBUG,
     GHOSTTY_SYS_LOG_LEVEL_ERROR,
     GHOSTTY_SYS_LOG_LEVEL_INFO,
@@ -37,7 +37,7 @@ from libghostty_mojo.c.sys import (
     GhosttySysOption,
     GhosttySysRandomSecureFn,
 )
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_SUCCESS,
     GhosttyAllocator,
     ImmutExternalPointer,
@@ -130,7 +130,7 @@ def _set(option: GhosttySysOption, value: Optional[ImmutExternalPointer[NoneType
     Raises:
         Error: If this library does not support the option.
     """
-    var result = ghostty_ffi()[].sys_set(option, value)
+    var result = ghostty_sys_set(option, value)
     if result != GHOSTTY_SUCCESS:
         raise Error(t"libghostty-vt does not support system option {option} (result {result})")
 
@@ -159,7 +159,7 @@ def _decode_png(
     try:
         var decoded = decode_png(Span(unsafe_ptr=data.value(), length=Int(length)))
         var size = len(decoded.rgba)
-        var pixels = ghostty_ffi()[].alloc(allocator, c_size_t(size))
+        var pixels = ghostty_alloc(allocator, c_size_t(size))
         if not pixels:
             return 0
         var dest = pixels.value()
@@ -247,7 +247,7 @@ def log_to_stderr() raises:
     Raises:
         Error: If the library does not support log hooks.
     """
-    _set(GHOSTTY_SYS_OPT_LOG, _fn_ptr(ghostty_ffi()[].sys_log_stderr()))
+    _set(GHOSTTY_SYS_OPT_LOG, _fn_ptr(ghostty_sys_log_stderr()))
 
 
 def disable_logging() raises:

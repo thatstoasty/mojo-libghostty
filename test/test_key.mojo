@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from libghostty_mojo import KeyEncoder, KeyEvent, Terminal
-from libghostty_mojo.c.keys import (
+from libghostty_mojo.ghostty.keys import (
     GHOSTTY_KEY_A,
     GHOSTTY_KEY_ARROW_DOWN,
     GHOSTTY_KEY_ARROW_UP,
@@ -12,7 +12,7 @@ from libghostty_mojo.c.keys import (
     GHOSTTY_KEY_TAB,
     GHOSTTY_KEY_UNIDENTIFIED,
 )
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_KEY_ACTION_PRESS,
     GHOSTTY_KEY_ACTION_RELEASE,
     GHOSTTY_KEY_ENCODER_OPT_CURSOR_KEY_APPLICATION,
@@ -203,7 +203,6 @@ def test_invalid_option_raises() raises -> None:
         encoder.reset_option(GHOSTTY_KEY_ENCODER_OPT_INVALID)
 
 
-
 def test_set_from_terminal_follows_cursor_key_mode() raises -> None:
     var term = Terminal(cols=10, rows=3)
     var encoder = KeyEncoder()
@@ -224,6 +223,7 @@ def test_set_from_terminal_follows_kitty_flags() raises -> None:
     var event = KeyEvent()
     event.set_key(GHOSTTY_KEY_ESCAPE)
     assert_equal(encoder.encode(event), "\x1b[27u")
+
 
 def main() raises -> None:
     TestSuite.discover_tests[__functions_in_module()]().run()

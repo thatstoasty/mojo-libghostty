@@ -10,7 +10,7 @@ from libghostty_mojo import (
     text_width,
     version,
 )
-from libghostty_mojo.c.types import GhosttyColorRgb
+from libghostty_mojo.ghostty.types import GhosttyColorRgb
 
 
 def main() raises:
@@ -42,4 +42,11 @@ def main() raises:
 
     # Measure text the way the terminal will lay it out.
     for text in ["ls -la", "日本語", "👍🏽 ok", "👨‍👩‍👧"]:
-        print(repr(text), "is", text_width(text), "cells,", text_width(text, grapheme_clustering=False), "without clustering")
+        print(
+            repr(text),
+            "is",
+            text_width(text),
+            "cells,",
+            text_width(text, grapheme_clustering=False),
+            "without clustering",
+        )

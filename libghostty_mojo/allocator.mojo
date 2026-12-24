@@ -11,7 +11,7 @@ allocator lives until the last object using it is freed.
 from std.ffi import c_int, c_size_t, external_call
 from std.memory import Allocation, Layout, alloc, dealloc
 
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GhosttyAllocator,
     GhosttyAllocatorAllocFn,
     GhosttyAllocatorFreeFn,
@@ -214,7 +214,11 @@ def _on_remap[
 def _on_free[
     A: Allocator
 ](
-    ctx: MutExternalPointer[NoneType], memory: MutExternalPointer[UInt8], length: c_size_t, alignment: UInt8, ret_addr: UInt
+    ctx: MutExternalPointer[NoneType],
+    memory: MutExternalPointer[UInt8],
+    length: c_size_t,
+    alignment: UInt8,
+    ret_addr: UInt,
 ) abi("C"):
     """C `free` callback.
 
@@ -291,7 +295,7 @@ struct CustomAllocator(ImplicitlyCopyable):
     ```mojo
     from std.memory import ArcPointer
     from libghostty_mojo import Allocator, CustomAllocator, SystemAllocator, Terminal
-    from libghostty_mojo.c.types import MutExternalPointer
+    from libghostty_mojo.ghostty.types import MutExternalPointer
 
     struct Counting(Allocator):
         var bytes: ArcPointer[Int]

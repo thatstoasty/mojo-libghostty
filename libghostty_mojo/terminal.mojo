@@ -3,10 +3,32 @@
 from std.ffi import c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.effects import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.kitty_graphics import ghostty_kitty_graphics_animation_tick
+from libghostty_mojo.ghostty.sys import ghostty_free
+from libghostty_mojo.ghostty.terminal import (
+    ghostty_formatter_format,
+    ghostty_formatter_format_alloc,
+    ghostty_formatter_free,
+    ghostty_formatter_get,
+    ghostty_formatter_set,
+    ghostty_formatter_terminal_new,
+    ghostty_terminal_compress,
+    ghostty_terminal_compression_activity,
+    ghostty_terminal_continuation_buf,
+    ghostty_terminal_free,
+    ghostty_terminal_get,
+    ghostty_terminal_new,
+    ghostty_terminal_reset,
+    ghostty_terminal_resize,
+    ghostty_terminal_scroll_viewport,
+    ghostty_terminal_set,
+    ghostty_terminal_vt_write,
+    ghostty_terminal_vt_write_until,
+)
+from libghostty_mojo.ghostty.types import _NULL, _c_str
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.effects import (
     GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
     GHOSTTY_PASTE_SOURCE_CLIPBOARD,
     GhosttyClipboardLocation,
@@ -24,10 +46,10 @@ from libghostty_mojo.effects import (
     _register,
     _unregister,
 )
-from libghostty_mojo.c.modes import GhosttyMode
-from libghostty_mojo.c.selection import GhosttySelection
-from libghostty_mojo.c.kitty_graphics import GhosttyKittyGraphics
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.modes import GhosttyMode
+from libghostty_mojo.ghostty.selection import GhosttySelection
+from libghostty_mojo.ghostty.kitty_graphics import GhosttyKittyGraphics
+from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_TERMINAL_BOUNDARY_GROUND,
     GhosttyTerminalBoundary,
     GhosttyTerminalStringEnd,
@@ -103,13 +125,13 @@ from libghostty_mojo.c.terminal import (
     GhosttyTerminalScrollbar,
     GhosttyTerminalScrollViewport,
 )
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_SUCCESS,
     GHOSTTY_OUT_OF_SPACE,
     GhosttyColorRgb,
     GhosttyResult,
-    GhosttyString,
+    GhosttyExternalString,
     ImmutExternalPointer,
     MutExternalPointer,
 )
@@ -131,23 +153,6 @@ def _as_u16(value: Int, name: StaticString) raises -> UInt16:
     if value < 1 or value > 65535:
         raise Error(t"{name} must be between 1 and 65535, got {value}")
     return UInt16(value)
-
-
-def _continuation_buf(
-    handle: GhosttyTerminal, buf: MutExternalPointer[UInt8], buf_len: c_size_t, out_written: MutExternalPointer[c_size_t]
-) -> GhosttyResult:
-    """Adapter giving `terminal_continuation_buf` the shape `_read_buffer` expects.
-
-    Args:
-        handle: The terminal.
-        buf: The buffer to write into.
-        buf_len: The size of `buf`.
-        out_written: Receives the bytes written or needed.
-
-    Returns:
-        The result code.
-    """
-    return ghostty_ffi()[].terminal_continuation_buf(handle, buf, buf_len, out_written)
 
 
 trait ByteWriter:
@@ -224,11 +229,12 @@ def _on_write[
     return userdata.unsafe_bitcast[W]()[].write_bytes(Span(unsafe_ptr=data.value(), length=Int(length)))
 
 
-def _writer[W: ByteWriter](mut writer: W) -> GhosttyWriter:
+def _writer[W: ByteWriter, origin: MutOrigin, //](ref[origin] writer: W) -> GhosttyWriter[origin]:
     """Make a C writer that passes bytes to `writer`.
 
     Parameters:
         W: The writer type.
+        origin: The origin of the writer.
 
     Args:
         writer: The writer. It must outlive every use of the result.
@@ -237,44 +243,7 @@ def _writer[W: ByteWriter](mut writer: W) -> GhosttyWriter:
         The C writer.
     """
     var write: _WriteFn = _on_write[W]
-    return GhosttyWriter(Pointer(to=write).unsafe_bitcast[UInt]()[], UInt(Int(Pointer(to=writer))))
-
-
-def _read_buffer[
-    fill: def(
-        MutExternalPointer[NoneType], MutExternalPointer[UInt8], c_size_t, MutExternalPointer[c_size_t]
-    ) thin -> GhosttyResult
-](handle: MutExternalPointer[NoneType]) raises -> List[UInt8]:
-    """Run a C "write into a caller buffer" call, growing the buffer until the output fits.
-
-    Parameters:
-        fill: The call. It reports a too-small buffer as `GHOSTTY_OUT_OF_SPACE`
-            with the size needed in `out_written`.
-
-    Args:
-        handle: The handle to pass to `fill`.
-
-    Returns:
-        The bytes written.
-
-    Raises:
-        Error: If the call failed for any reason other than a small buffer.
-    """
-    var buf = List[UInt8](length=256, fill=0)
-    while True:
-        var written = _Out(c_size_t(0))
-        var code = fill(
-            handle,
-            buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            c_size_t(len(buf)),
-            written.ptr(),
-        )
-        if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
-            buf = List[UInt8](length=Int(written.value()), fill=0)
-            continue
-        _check(code, "write into buffer")
-        buf.resize(Int(written.value()), 0)
-        return buf^
+    return GhosttyWriter(Pointer(to=write).unsafe_bitcast[UInt]()[], _void(writer))
 
 
 @fieldwise_init
@@ -359,7 +328,7 @@ struct Terminal(Movable):
         Raises:
             Error: If the size is out of range or the terminal could not be created.
         """
-        self._ptr = ghostty_ffi()[].terminal_new(_as_u16(cols, "cols"), _as_u16(rows, "rows"), _handle(allocator))
+        self._ptr = ghostty_terminal_new(_as_u16(cols, "cols"), _as_u16(rows, "rows"), _handle(allocator))
         self._effects_id = 0
         self._allocator = allocator^
 
@@ -377,10 +346,21 @@ struct Terminal(Movable):
 
     def __deinit__(deinit self):
         """Free the terminal."""
-        ghostty_ffi()[].terminal_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_terminal_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
 
     # --- Input ---
     def write(mut self, data: StringSpan):
@@ -406,16 +386,16 @@ struct Terminal(Movable):
         self._no_effects()
         if len(data) == 0:
             return
-        ghostty_ffi()[].terminal_vt_write(
-            self._ptr,
-            data.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+        ghostty_terminal_vt_write(
+            self.unsafe_ptr(),
+            data.unsafe_ptr(),
             c_size_t(len(data)),
         )
 
     def reset(mut self):
         """Perform a full reset (RIS): modes, scrollback and contents. The size is kept."""
         self._no_effects()
-        ghostty_ffi()[].terminal_reset(self._ptr)
+        ghostty_terminal_reset(self.unsafe_ptr())
 
     def resize(mut self, cols: Int, rows: Int, cell_width_px: Int = 0, cell_height_px: Int = 0) raises:
         """Resize the terminal. The primary screen reflows if wraparound is on.
@@ -446,8 +426,8 @@ struct Terminal(Movable):
         """
         if cell_width_px < 0 or cell_height_px < 0:
             raise Error("cell pixel sizes must not be negative")
-        var code = ghostty_ffi()[].terminal_resize(
-            self._ptr,
+        var code = ghostty_terminal_resize(
+            self.unsafe_ptr(),
             _as_u16(cols, "cols"),
             _as_u16(rows, "rows"),
             UInt32(cell_width_px),
@@ -468,13 +448,13 @@ struct Terminal(Movable):
         """
         var id = _effects_id[E]()
         if self._effects_id != id:
-            _register[E](self._ptr)
+            _register[E](self.unsafe_ptr())
             self._effects_id = id
 
     def _no_effects(mut self):
         """Remove installed callbacks, so the terminal behaves as if it had none."""
         if self._effects_id != 0:
-            _unregister(self._ptr)
+            _unregister(self.unsafe_ptr())
             self._effects_id = 0
 
     def write[E: TerminalEffects](mut self, data: StringSpan, mut effects: E) raises:
@@ -510,13 +490,13 @@ struct Terminal(Movable):
         if len(data) == 0:
             return
         var ctx = _EffectsContext[E](effects)
-        _attach(self._ptr, ctx)
-        ghostty_ffi()[].terminal_vt_write(
-            self._ptr,
-            data.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+        _attach(self.unsafe_ptr(), ctx)
+        ghostty_terminal_vt_write(
+            self.unsafe_ptr(),
+            data.unsafe_ptr(),
             c_size_t(len(data)),
         )
-        _detach(self._ptr)
+        _detach(self.unsafe_ptr())
         _ = ctx^
 
     # --- Writing until a boundary ---
@@ -536,12 +516,14 @@ struct Terminal(Movable):
         """
         if boundaries == 0:
             raise Error("write_until needs at least one boundary")
-        var stop = _Out(GhosttyTerminalWriteStop.empty())
-        var bytes = Optional(data.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin]()) if len(data) > 0 else None
-        var code = ghostty_ffi()[].terminal_vt_write_until(self._ptr, bytes, c_size_t(len(data)), boundaries, stop.ptr())
+        var stop = GhosttyTerminalWriteStop.empty()
+        var bytes = Optional(data.unsafe_ptr()) if len(data) > 0 else None
+        var code = ghostty_terminal_vt_write_until(
+            self.unsafe_ptr(), bytes, c_size_t(len(data)), boundaries, Pointer(to=stop)
+        )
         if code != GHOSTTY_NO_VALUE:
             _check(code, "ghostty_terminal_vt_write_until")
-        var raw = stop.value()
+        var raw = stop
         return WriteStop(Int(raw.consumed), raw.reached, raw.kind, raw.introducer, raw.end, raw.byte)
 
     def write_until(mut self, data: Span[UInt8, _], boundaries: GhosttyTerminalBoundary) raises -> WriteStop:
@@ -555,7 +537,7 @@ struct Terminal(Movable):
 
         ```mojo
         from libghostty_mojo import Terminal
-        from libghostty_mojo.c.terminal import GHOSTTY_TERMINAL_BOUNDARY_OSC_START
+        from libghostty_mojo.ghostty.terminal import GHOSTTY_TERMINAL_BOUNDARY_OSC_START
 
         var term = Terminal(cols=20, rows=5)
         var data = "ab\\x1b]0;title\\x07cd".as_bytes()
@@ -605,14 +587,14 @@ struct Terminal(Movable):
         """
         self._use_effects[E]()
         var ctx = _EffectsContext[E](effects)
-        _attach(self._ptr, ctx)
+        _attach(self.unsafe_ptr(), ctx)
         try:
             var stop = self._write_until(data, boundaries)
-            _detach(self._ptr)
+            _detach(self.unsafe_ptr())
             _ = ctx^
             return stop
         except e:
-            _detach(self._ptr)
+            _detach(self.unsafe_ptr())
             _ = ctx^
             raise e^
 
@@ -647,9 +629,9 @@ struct Terminal(Movable):
         """
         self._use_effects[E]()
         var ctx = _EffectsContext[E](effects)
-        _attach(self._ptr, ctx)
-        ghostty_ffi()[].terminal_reset(self._ptr)
-        _detach(self._ptr)
+        _attach(self.unsafe_ptr(), ctx)
+        ghostty_terminal_reset(self.unsafe_ptr())
+        _detach(self.unsafe_ptr())
         _ = ctx^
 
     def resize[
@@ -675,11 +657,11 @@ struct Terminal(Movable):
         """
         self._use_effects[E]()
         var ctx = _EffectsContext[E](effects)
-        _attach(self._ptr, ctx)
+        _attach(self.unsafe_ptr(), ctx)
         try:
             self._resize(cols, rows, cell_width_px, cell_height_px)
         finally:
-            _detach(self._ptr)
+            _detach(self.unsafe_ptr())
         _ = ctx^
 
     def paste[
@@ -720,12 +702,12 @@ struct Terminal(Movable):
         """
         self._use_effects[E]()
         var ctx = _EffectsContext[E](effects)
-        _attach(self._ptr, ctx)
+        _attach(self.unsafe_ptr(), ctx)
         var pasted: Bool
         try:
-            pasted = _paste(self._ptr, text, location, source, allow_unsafe)
+            pasted = _paste(self.unsafe_ptr(), text, location, source, allow_unsafe)
         finally:
-            _detach(self._ptr)
+            _detach(self.unsafe_ptr())
         _ = ctx^
         return pasted
 
@@ -766,17 +748,17 @@ struct Terminal(Movable):
         """
         if now_ms < 0:
             raise Error("now_ms must not be negative")
-        var storage = _Out(Optional[GhosttyKittyGraphics](None))
+        var storage = Optional[GhosttyKittyGraphics](None)
         _check(
-            ghostty_ffi()[].terminal_get(self._ptr, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, storage.any()),
+            ghostty_terminal_get(self.unsafe_ptr(), GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, _void(storage)),
             "ghostty_terminal_get",
         )
-        var next_ms = _Out(UInt64(0))
-        var code = ghostty_ffi()[].kitty_graphics_animation_tick(storage.value().value(), UInt64(now_ms), next_ms.ptr())
+        var next_ms = UInt64(0)
+        var code = ghostty_kitty_graphics_animation_tick(storage.value(), UInt64(now_ms), Pointer(to=next_ms))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_kitty_graphics_animation_tick")
-        return Int(next_ms.value())
+        return Int(next_ms)
 
     def kitty_image_storage_limit(self) raises -> Int:
         """Get the most bytes of Kitty images the active screen keeps.
@@ -873,11 +855,8 @@ struct Terminal(Movable):
         var text = directory.value()
         self._set(
             GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_MEDIUM_TEMP_FILE,
-            GhosttyString(
-                text.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(text.byte_length())
-            ),
+            _c_str(text),
         )
-        _ = text^  # The terminal copies the string during the call.
 
     def kitty_shared_memory_medium(self) raises -> Bool:
         """Whether programs may send Kitty images through POSIX shared memory.
@@ -920,14 +899,12 @@ struct Terminal(Movable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(initial)
-        var code = ghostty_ffi()[].terminal_get(
-            self._ptr, data, out.any()
-        )
+        var out = initial
+        var code = ghostty_terminal_get(self.unsafe_ptr(), data, _void(out))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_terminal_get")
-        return out.value()
+        return out
 
     def _get_value[T: TrivialRegisterPassable](self, data: GhosttyTerminalData, var initial: T) raises -> T:
         """Read a data key that always has a value.
@@ -976,7 +953,7 @@ struct Terminal(Movable):
         Raises:
             Error: If the read failed.
         """
-        var value = self._get(data, GhosttyString.empty())
+        var value = self._get(data, GhosttyExternalString.empty())
         if not value:
             return String()
         return value.value().to_string()
@@ -995,14 +972,11 @@ struct Terminal(Movable):
             Error: If the library rejected the option or value.
         """
         var slot = value
-        var code = ghostty_ffi()[].terminal_set(
-            self._ptr,
+        var code = ghostty_terminal_set(
+            self.unsafe_ptr(),
             option,
-            Pointer(to=slot).unsafe_bitcast[NoneType]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            Optional(_void(slot)),
         )
-        # The untracked-origin cast hides this use of `slot` from Mojo, which
-        # would otherwise end its lifetime -- and drop the store -- before the call.
-        _ = slot
         _check(code, "ghostty_terminal_set")
 
     def reset_option(mut self, option: GhosttyTerminalOption) raises:
@@ -1017,7 +991,7 @@ struct Terminal(Movable):
         Raises:
             Error: If the library rejected the option.
         """
-        _check(ghostty_ffi()[].terminal_set(self._ptr, option, None), "ghostty_terminal_set")
+        _check(ghostty_terminal_set(self.unsafe_ptr(), option, _NULL), "ghostty_terminal_set")
 
     # --- Size and cursor ---
 
@@ -1159,7 +1133,7 @@ struct Terminal(Movable):
         """Get the value of a terminal mode.
 
         Args:
-            mode: One of the `GHOSTTY_MODE_*` constants from `libghostty_mojo.c.modes`.
+            mode: One of the `GHOSTTY_MODE_*` constants from `libghostty_mojo.ghostty.modes`.
 
         Returns:
             True if the mode is set.
@@ -1174,7 +1148,7 @@ struct Terminal(Movable):
         """Set the value of a terminal mode. This does not change what a reset restores.
 
         Args:
-            mode: One of the `GHOSTTY_MODE_*` constants from `libghostty_mojo.c.modes`.
+            mode: One of the `GHOSTTY_MODE_*` constants from `libghostty_mojo.ghostty.modes`.
             value: True to set the mode, False to reset it.
 
         Raises:
@@ -1236,15 +1210,7 @@ struct Terminal(Movable):
         Raises:
             Error: If the library rejected the value.
         """
-        if value.byte_length() == 0:
-            self._set(option, GhosttyString.empty())
-            return
-        self._set(
-            option,
-            GhosttyString(
-                value.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(value.byte_length())
-            ),
-        )
+        self._set(option, _c_str(value))
 
     # --- Colors ---
 
@@ -1304,14 +1270,12 @@ struct Terminal(Movable):
         Raises:
             Error: If the read failed.
         """
-        var rgb = _Out(SIMD[DType.uint8, 4](0))
-        var code = ghostty_ffi()[].terminal_get(
-            self._ptr, data, rgb.any()
-        )
+        var rgb = SIMD[DType.uint8, 4](0)
+        var code = ghostty_terminal_get(self.unsafe_ptr(), data, _void(rgb))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_terminal_get")
-        return GhosttyColorRgb(rgb.value()[0], rgb.value()[1], rgb.value()[2])
+        return GhosttyColorRgb(rgb[0], rgb[1], rgb[2])
 
     def _set_color(mut self, option: GhosttyTerminalOption, color: Optional[GhosttyColorRgb]) raises:
         """Set an option whose C input type is `GhosttyColorRgb`.
@@ -1459,7 +1423,7 @@ struct Terminal(Movable):
         Raises:
             Error: If scrolling failed.
         """
-        _check(ghostty_ffi()[].terminal_scroll_viewport(self._ptr, behavior), "ghostty_terminal_scroll_viewport")
+        _check(ghostty_terminal_scroll_viewport(self.unsafe_ptr(), behavior), "ghostty_terminal_scroll_viewport")
 
     # --- Compression ---
 
@@ -1474,12 +1438,10 @@ struct Terminal(Movable):
         Raises:
             Error: If the token could not be read.
         """
-        var activity = _Out(UInt64(0))
-        var code = ghostty_ffi()[].terminal_compression_activity(
-            self._ptr, activity.ptr()
-        )
+        var activity = UInt64(0)
+        var code = ghostty_terminal_compression_activity(self.unsafe_ptr(), Pointer(to=activity))
         _check(code, "ghostty_terminal_compression_activity")
-        return activity.value()
+        return activity
 
     def compress(mut self, full: Bool = False) raises -> GhosttyTerminalCompressionResult:
         """Compress eligible scrollback. The logical contents never change.
@@ -1498,12 +1460,10 @@ struct Terminal(Movable):
         var mode = GhosttyTerminalCompressionMode(
             GHOSTTY_TERMINAL_COMPRESSION_MODE_FULL if full else GHOSTTY_TERMINAL_COMPRESSION_MODE_INCREMENTAL
         )
-        var result = _Out(GhosttyTerminalCompressionResult(0))
-        var code = ghostty_ffi()[].terminal_compress(
-            self._ptr, mode, result.ptr()
-        )
+        var result = GhosttyTerminalCompressionResult(0)
+        var code = ghostty_terminal_compress(self.unsafe_ptr(), mode, Pointer(to=result))
         _check(code, "ghostty_terminal_compress")
-        return result.value()
+        return result
 
     # --- Continuation ---
 
@@ -1545,7 +1505,18 @@ struct Terminal(Movable):
         Raises:
             Error: If tracking is disabled or the continuation is unavailable.
         """
-        return _read_buffer[_continuation_buf](self._ptr)
+        var buf = List[UInt8](length=256, fill=0)
+        while True:
+            var written = c_size_t(0)
+            var code = ghostty_terminal_continuation_buf(
+                self.unsafe_ptr(), buf.unsafe_ptr(), c_size_t(len(buf)), Pointer(to=written)
+            )
+            if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
+                buf = List[UInt8](length=Int(written), fill=0)
+                continue
+            _check(code, "ghostty_terminal_continuation_buf")
+            buf.resize(Int(written), 0)
+            return buf^
 
     # --- Formatting ---
 
@@ -1562,7 +1533,9 @@ struct Terminal(Movable):
         Raises:
             Error: If the formatter could not be created.
         """
-        return Formatter[origin](Pointer(to=self), ghostty_ffi()[].formatter_terminal_new(self._ptr, _handle(self._allocator)))
+        return Formatter[origin](
+            Pointer(to=self), ghostty_formatter_terminal_new(self.unsafe_ptr(), _handle(self._allocator))
+        )
 
     def plain_text(self) raises -> String:
         """Get the active screen as plain text, with trailing spaces trimmed.
@@ -1585,7 +1558,7 @@ struct Formatter[origin: Origin](Movable):
 
     ```mojo
     from libghostty_mojo import Terminal
-    from libghostty_mojo.c.terminal import GHOSTTY_FORMATTER_FORMAT_HTML
+    from libghostty_mojo.ghostty.terminal import GHOSTTY_FORMATTER_FORMAT_HTML
 
     def main() raises:
         var term = Terminal(cols=80, rows=24)
@@ -1606,7 +1579,21 @@ struct Formatter[origin: Origin](Movable):
 
     def __deinit__(deinit self):
         """Free the formatter."""
-        ghostty_ffi()[].formatter_free(self._ptr)
+        ghostty_formatter_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
 
     def _set[T: TrivialRegisterPassable](mut self, option: GhosttyFormatterOption, value: T) raises:
         """Set an option, passing `value` to C by pointer.
@@ -1622,13 +1609,11 @@ struct Formatter[origin: Origin](Movable):
             Error: If the library rejected the option or value.
         """
         var slot = value
-        var code = ghostty_ffi()[].formatter_set(
-            self._ptr,
+        var code = ghostty_formatter_set(
+            self.unsafe_ptr(),
             option,
-            Pointer(to=slot).unsafe_bitcast[NoneType]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            Optional(_void(slot)),
         )
-        # See `Terminal._set`: keep `slot` alive across the call.
-        _ = slot
         _check(code, "ghostty_formatter_set")
 
     def _get[T: TrivialRegisterPassable](self, option: GhosttyFormatterOption, var initial: T) raises -> T:
@@ -1647,12 +1632,10 @@ struct Formatter[origin: Origin](Movable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(initial)
-        var code = ghostty_ffi()[].formatter_get(
-            self._ptr, option, out.any()
-        )
+        var out = initial
+        var code = ghostty_formatter_get(self.unsafe_ptr(), option, _void(out))
         _check(code, "ghostty_formatter_get")
-        return out.value()
+        return out
 
     def reset_option(mut self, option: GhosttyFormatterOption) raises:
         """Reset an option to the default a new formatter starts with.
@@ -1663,7 +1646,7 @@ struct Formatter[origin: Origin](Movable):
         Raises:
             Error: If the library rejected the option.
         """
-        _check(ghostty_ffi()[].formatter_set(self._ptr, option, None), "ghostty_formatter_set")
+        _check(ghostty_formatter_set(self.unsafe_ptr(), option, _NULL), "ghostty_formatter_set")
 
     def set_format(mut self, format: GhosttyFormatterFormat) raises:
         """Set the output format. The default is plain text.
@@ -1786,16 +1769,18 @@ struct Formatter[origin: Origin](Movable):
         """
         # One formatting pass into library memory, then a copy; a caller
         # buffer could need a second pass when the first guess is too small.
-        var ptr = _Out(Optional[MutExternalPointer[UInt8]](None))
-        var length = _Out(c_size_t(0))
+        var ptr = Optional[MutExternalPointer[UInt8]](None)
+        var length = c_size_t(0)
         _check(
-            ghostty_ffi()[].formatter_format_alloc(self._ptr, _handle(self._terminal[]._allocator), ptr.ptr(), length.ptr()),
+            ghostty_formatter_format_alloc(
+                self.unsafe_ptr(), _handle(self._terminal[]._allocator), Pointer(to=ptr), Pointer(to=length)
+            ),
             "ghostty_formatter_format_alloc",
         )
         var bytes = List[UInt8]()
-        if ptr.value():
-            bytes.extend(Span(unsafe_ptr=ptr.value().value(), length=Int(length.value())))
-            ghostty_ffi()[].free(_handle(self._terminal[]._allocator), ptr.value().value(), length.value())
+        if ptr:
+            bytes.extend(Span(unsafe_ptr=ptr.value(), length=Int(length)))
+            ghostty_free(_handle(self._terminal[]._allocator), ptr.value(), length)
         return bytes^
 
     def format_to[W: ByteWriter](self, mut writer: W) raises:
@@ -1815,7 +1800,7 @@ struct Formatter[origin: Origin](Movable):
             Error: If the writer refused bytes (I/O error) or formatting failed.
                 Bytes already passed to the writer stay there.
         """
-        _check(ghostty_ffi()[].formatter_format(self._ptr, _writer(writer)), "ghostty_formatter_format")
+        _check(ghostty_formatter_format(self.unsafe_ptr(), _writer(writer)), "ghostty_formatter_format")
 
     def format(self) raises -> String:
         """Format the terminal's current state as a string.

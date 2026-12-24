@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from libghostty_mojo import MouseEncoder, MouseEvent, Terminal
-from libghostty_mojo.c.mouse import (
+from libghostty_mojo.ghostty.mouse import (
     GHOSTTY_MOUSE_ACTION_MOTION,
     GHOSTTY_MOUSE_ACTION_PRESS,
     GHOSTTY_MOUSE_ACTION_RELEASE,
@@ -18,7 +18,7 @@ from libghostty_mojo.c.mouse import (
     GhosttyMouseEncoderSize,
     GhosttyMousePosition,
 )
-from libghostty_mojo.c.types import GHOSTTY_MODS_CTRL, GHOSTTY_MODS_SHIFT
+from libghostty_mojo.ghostty.types import GHOSTTY_MODS_CTRL, GHOSTTY_MODS_SHIFT
 
 
 comptime _NO_BUTTON: Int32 = -1

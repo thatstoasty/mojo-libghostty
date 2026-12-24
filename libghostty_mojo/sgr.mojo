@@ -3,10 +3,15 @@
 from std.ffi import c_char, c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.sgr import (
+    ghostty_sgr_free,
+    ghostty_sgr_new,
+    ghostty_sgr_next,
+    ghostty_sgr_reset,
+    ghostty_sgr_set_params,
+)
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.types import (
     GhosttySgrAttribute,
     GhosttySgrParser,
 )
@@ -25,7 +30,7 @@ struct SgrParser(Movable):
 
     ```mojo
     from libghostty_mojo import SgrParser
-    from libghostty_mojo.c.types import GHOSTTY_SGR_ATTR_BOLD
+    from libghostty_mojo.ghostty.types import GHOSTTY_SGR_ATTR_BOLD
 
     def main() raises:
         var parser = SgrParser()
@@ -56,20 +61,32 @@ struct SgrParser(Movable):
         Raises:
             Error: If the parser could not be created.
         """
-        self._ptr = ghostty_ffi()[].sgr_new(_handle(allocator))
+        self._ptr = ghostty_sgr_new(_handle(allocator))
         self._allocator = allocator^
         self._params = []
         self._separators = []
 
     def __deinit__(deinit self):
         """Free the parser."""
-        ghostty_ffi()[].sgr_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_sgr_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
+
     def reset(mut self):
         """Reset the parser to its initial state."""
-        ghostty_ffi()[].sgr_reset(self._ptr)
+        ghostty_sgr_reset(self.unsafe_ptr())
 
     def set_params(mut self, var params: List[UInt16]) raises:
         """Load a parameter sequence in which every parameter is `;`-separated.
@@ -103,8 +120,8 @@ struct SgrParser(Movable):
 
         self._params = params^
         self._separators = separators^
-        var code = ghostty_ffi()[].sgr_set_params(
-            self._ptr,
+        var code = ghostty_sgr_set_params(
+            self.unsafe_ptr(),
             self._params.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
             self._separators.unsafe_ptr().unsafe_bitcast[c_char]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
             c_size_t(len(self._params)),
@@ -119,11 +136,11 @@ struct SgrParser(Movable):
             For `GHOSTTY_SGR_ATTR_UNKNOWN` the value union holds pointers into
             the parser, so it is only valid until the next call.
         """
-        var attr = _Out(GhosttySgrAttribute())
-        var has_next = ghostty_ffi()[].sgr_next(self._ptr, attr.ptr())
+        var attr = GhosttySgrAttribute()
+        var has_next = ghostty_sgr_next(self.unsafe_ptr(), Pointer(to=attr))
         if not has_next:
             return None
-        return attr.value()
+        return attr^
 
     def parse(mut self, var params: List[UInt16]) raises -> List[GhosttySgrAttribute]:
         """Load a `;`-separated parameter sequence and collect every attribute.

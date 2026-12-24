@@ -11,8 +11,8 @@ from libghostty_mojo import (
     perceived_luminance,
     x11_colors,
 )
-from libghostty_mojo.c.color import GHOSTTY_COLOR_NAMED_BRIGHT_WHITE, GhosttyColorPaletteMask
-from libghostty_mojo.c.types import GhosttyColorRgb
+from libghostty_mojo.ghostty.color import GHOSTTY_COLOR_NAMED_BRIGHT_WHITE, GhosttyColorPaletteMask
+from libghostty_mojo.ghostty.types import GhosttyColorRgb
 
 
 def rgb(r: UInt8, g: UInt8, b: UInt8) -> GhosttyColorRgb:

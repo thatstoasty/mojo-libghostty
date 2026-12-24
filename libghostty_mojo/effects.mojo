@@ -43,10 +43,11 @@ Clipboard reads are the exception to "implement what you need": set
 
 from std.ffi import c_int, c_size_t
 
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.effects import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.terminal import ghostty_terminal_get, ghostty_terminal_paste, ghostty_terminal_set
+from libghostty_mojo.ghostty.types import _NULL
+from libghostty_mojo.ghostty.types import _c_bytes, _c_str, _check
+from libghostty_mojo.ghostty.effects import (
     GHOSTTY_CLIPBOARD_READ_RESULT_DENIED,
     GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS,
     GHOSTTY_CLIPBOARD_WRITE_RESULT_DENIED,
@@ -106,7 +107,7 @@ from libghostty_mojo.c.effects import (
     GhosttyWriter,
     GhosttyWriterFn,
 )
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_TERMINAL_DATA_PWD,
     GHOSTTY_TERMINAL_DATA_TITLE,
     GHOSTTY_TERMINAL_OPT_BELL,
@@ -133,7 +134,13 @@ from libghostty_mojo.c.terminal import (
     GhosttyTerminalData,
     GhosttyTerminalOption,
 )
-from libghostty_mojo.c.types import GHOSTTY_REJECTED, GhosttyString, ImmutExternalPointer, MutExternalPointer
+from libghostty_mojo.ghostty.types import (
+    GHOSTTY_REJECTED,
+    GhosttyExternalString,
+    GhosttyString,
+    ImmutExternalPointer,
+    MutExternalPointer,
+)
 
 
 # --- Values passed to and returned from effects ---
@@ -269,9 +276,7 @@ struct ClipboardReadReply(Copyable, Movable):
         Returns:
             The reply.
         """
-        return Self(
-            GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS, [ClipboardContent.plain_text(text)], ["text/plain"], False
-        )
+        return Self(GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS, [ClipboardContent.plain_text(text)], ["text/plain"], False)
 
     @staticmethod
     def denied() -> Self:
@@ -607,7 +612,7 @@ def _at[T: AnyType](address: UInt) -> ImmutExternalPointer[T]:
     return Pointer(to=address).unsafe_bitcast[ImmutExternalPointer[T]]()[]
 
 
-def _str(value: GhosttyString) -> String:
+def _str(value: GhosttyString[_]) -> String:
     """Copy a C string, replacing invalid UTF-8.
 
     Args:
@@ -621,7 +626,7 @@ def _str(value: GhosttyString) -> String:
     return String(from_utf8_lossy=Span(unsafe_ptr=value.ptr, length=Int(value.len)))
 
 
-def _bytes(value: GhosttyString) -> List[UInt8]:
+def _bytes(value: GhosttyString[_]) -> List[UInt8]:
     """Copy the bytes of a C string.
 
     Args:
@@ -635,36 +640,6 @@ def _bytes(value: GhosttyString) -> List[UInt8]:
     return List[UInt8](Span(unsafe_ptr=value.ptr, length=Int(value.len)))
 
 
-def _c_str(text: StringSpan) -> GhosttyString:
-    """Borrow a Mojo string as a C string.
-
-    Args:
-        text: The text. It must outlive every use of the result.
-
-    Returns:
-        The borrowed string.
-    """
-    if text.byte_length() == 0:
-        return GhosttyString.empty()
-    return GhosttyString(
-        text.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(text.byte_length())
-    )
-
-
-def _c_bytes(data: List[UInt8]) -> GhosttyString:
-    """Borrow a byte list as a C string.
-
-    Args:
-        data: The bytes. They must outlive every use of the result.
-
-    Returns:
-        The borrowed string.
-    """
-    if len(data) == 0:
-        return GhosttyString.empty()
-    return GhosttyString(data.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(len(data)))
-
-
 def _terminal_string(terminal: GhosttyTerminal, data: GhosttyTerminalData) -> String:
     """Read a string from the terminal that invoked a callback.
 
@@ -675,11 +650,11 @@ def _terminal_string(terminal: GhosttyTerminal, data: GhosttyTerminalData) -> St
     Returns:
         A copy of the value, empty if it has none or could not be read.
     """
-    var out = _Out(GhosttyString.empty())
-    var code = ghostty_ffi()[].terminal_get(terminal, data, out.any())
+    var out = GhosttyExternalString.empty()
+    var code = ghostty_terminal_get(terminal, data, _void(out))
     if code != 0:
         return String()
-    return _str(out.value())
+    return _str(out)
 
 
 def _on_write_pty[
@@ -757,7 +732,9 @@ def _on_reset[E: TerminalEffects](terminal: GhosttyTerminal, userdata: GhosttyUs
         _ctx[E](userdata)[].effects[].reset()
 
 
-def _on_enquiry[E: TerminalEffects](terminal: GhosttyTerminal, userdata: GhosttyUserdata) abi("C") -> GhosttyString:
+def _on_enquiry[
+    E: TerminalEffects
+](terminal: GhosttyTerminal, userdata: GhosttyUserdata) abi("C") -> GhosttyExternalString:
     """C callback for `enquiry`.
 
     Parameters:
@@ -771,13 +748,15 @@ def _on_enquiry[E: TerminalEffects](terminal: GhosttyTerminal, userdata: Ghostty
         The answer, kept alive by the context.
     """
     if _is_null(userdata):
-        return GhosttyString.empty()
+        return GhosttyExternalString.empty()
     var ctx = _ctx[E](userdata)
     ctx[].enquiry = ctx[].effects[].enquiry()
-    return _c_str(ctx[].enquiry)
+    return _c_str(ctx[].enquiry).untracked()
 
 
-def _on_xtversion[E: TerminalEffects](terminal: GhosttyTerminal, userdata: GhosttyUserdata) abi("C") -> GhosttyString:
+def _on_xtversion[
+    E: TerminalEffects
+](terminal: GhosttyTerminal, userdata: GhosttyUserdata) abi("C") -> GhosttyExternalString:
     """C callback for `xtversion`.
 
     Parameters:
@@ -791,10 +770,10 @@ def _on_xtversion[E: TerminalEffects](terminal: GhosttyTerminal, userdata: Ghost
         The answer, kept alive by the context.
     """
     if _is_null(userdata):
-        return GhosttyString.empty()
+        return GhosttyExternalString.empty()
     var ctx = _ctx[E](userdata)
     ctx[].xtversion = ctx[].effects[].xtversion()
-    return _c_str(ctx[].xtversion)
+    return _c_str(ctx[].xtversion).untracked()
 
 
 def _on_size[
@@ -1015,7 +994,9 @@ def _on_program_status[
     if not _is_null(userdata):
         var r = report[]
         _ctx[E](userdata)[].effects[].program_status(
-            ProgramStatus(r.state, r.kind, _progress(r.progress), _str(r.id), _str(r.app), _str(r.title), _str(r.message))
+            ProgramStatus(
+                r.state, r.kind, _progress(r.progress), _str(r.id), _str(r.app), _str(r.title), _str(r.message)
+            )
         )
 
 
@@ -1087,17 +1068,19 @@ def _on_clipboard_write[
     for i in range(Int(w.contents_len)):
         var item = items[unsafe_offset=i]
         contents.append(ClipboardContent(_str(item.mime), _bytes(item.data)))
-    var reply = _ctx[E](userdata)[].effects[].clipboard_write(
-        ClipboardWrite(w.location, contents^, _str(w.name), w.granted != 0, w.can_remember != 0)
+    var reply = (
+        _ctx[E](userdata)[]
+        .effects[]
+        .clipboard_write(ClipboardWrite(w.location, contents^, _str(w.name), w.granted != 0, w.can_remember != 0))
     )
-    var c_reply = GhosttyClipboardWriteReply(
-        c_size_t(16), reply.result, UInt8(1) if reply.remember else UInt8(0), 0, 0
-    )
-    var slot = _Out(c_reply)
+    var c_reply = GhosttyClipboardWriteReply(c_size_t(16), reply.result, UInt8(1) if reply.remember else UInt8(0), 0, 0)
     var reply_address = w.reply
-    var answer = Pointer(to=reply_address).unsafe_bitcast[GhosttyClipboardWriteReplyFn]()[]
-    answer(request, slot.ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin]())
-    _ = slot^
+    var answer = Pointer(to=reply_address).unsafe_bitcast[
+        def(
+            ImmutExternalPointer[GhosttyClipboardWrite], Pointer[GhosttyClipboardWriteReply, origin_of(c_reply)]
+        ) abi("C") thin -> NoneType
+    ]()[]
+    answer(request, Pointer(to=c_reply))
 
 
 def _on_clipboard_read[
@@ -1117,40 +1100,44 @@ def _on_clipboard_read[
         return
     var r = request[]
     var mimes = List[String](capacity=Int(r.mimes_len))
-    var names = _at[GhosttyString](r.mimes)
+    var names = _at[GhosttyExternalString](r.mimes)
     for i in range(Int(r.mimes_len)):
         mimes.append(_str(names[unsafe_offset=i]))
-    var reply = _ctx[E](userdata)[].effects[].clipboard_read(
-        ClipboardRead(r.location, mimes^, r.list != 0, _str(r.name), r.granted != 0, r.can_remember != 0)
+    var reply = (
+        _ctx[E](userdata)[]
+        .effects[]
+        .clipboard_read(
+            ClipboardRead(r.location, mimes^, r.list != 0, _str(r.name), r.granted != 0, r.can_remember != 0)
+        )
     )
-    # Borrowed C views of the reply; `reply` owns the bytes and outlives the call below.
+    # Borrowed C views of the reply. `views` ties the lists and the bytes in `reply` to the call below.
     var contents = List[GhosttyClipboardContent](capacity=len(reply.contents))
     for ref content in reply.contents:
-        contents.append(GhosttyClipboardContent(_c_str(content.mime), _c_bytes(content.data)))
-    var available = List[GhosttyString](capacity=len(reply.available))
+        contents.append(GhosttyClipboardContent(_c_str(content.mime).untracked(), _c_bytes(content.data).untracked()))
+    var available = List[GhosttyExternalString](capacity=len(reply.available))
     for ref mime in reply.available:
-        available.append(_c_str(mime))
-    var c_reply = GhosttyClipboardReadReply(
+        available.append(_c_str(mime).untracked())
+    comptime views = ImmOrigin(origin_of(contents, available, reply))
+    var c_reply = GhosttyClipboardReadReply[views](
         c_size_t(56),
         reply.result,
         0,
-        UInt(Int(contents.unsafe_ptr())) if len(contents) > 0 else 0,
+        Optional(contents.unsafe_ptr().as_imm().unsafe_origin_cast[views]()) if len(contents) > 0 else None,
         c_size_t(len(contents)),
-        UInt(Int(available.unsafe_ptr())) if len(available) > 0 else 0,
+        Optional(available.unsafe_ptr().as_imm().unsafe_origin_cast[views]()) if len(available) > 0 else None,
         c_size_t(len(available)),
         UInt8(1) if reply.remember else UInt8(0),
         0,
         0,
         0,
     )
-    var slot = _Out(c_reply)
     var reply_address = r.reply
-    var answer = Pointer(to=reply_address).unsafe_bitcast[GhosttyClipboardReadReplyFn]()[]
-    answer(request, slot.ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin]())
-    _ = slot^
-    _ = contents^
-    _ = available^
-    _ = reply^
+    var answer = Pointer(to=reply_address).unsafe_bitcast[
+        def(
+            ImmutExternalPointer[GhosttyClipboardRead], Pointer[GhosttyClipboardReadReply[views], origin_of(c_reply)]
+        ) abi("C") thin -> NoneType
+    ]()[]
+    answer(request, Pointer(to=c_reply))
 
 
 def _fn_ptr[F: TrivialRegisterPassable](f: F) -> Optional[ImmutExternalPointer[NoneType]]:
@@ -1182,7 +1169,9 @@ def _effects_id[E: TerminalEffects]() -> UInt:
     return Pointer(to=f).unsafe_bitcast[UInt]()[]
 
 
-def _set(terminal: GhosttyTerminal, option: GhosttyTerminalOption, value: Optional[ImmutExternalPointer[NoneType]]) raises:
+def _set(
+    terminal: MutPointer[NoneType, _], option: GhosttyTerminalOption, value: Optional[ImmutExternalPointer[NoneType]]
+) raises:
     """Set a terminal option to a pointer value.
 
     Args:
@@ -1193,10 +1182,10 @@ def _set(terminal: GhosttyTerminal, option: GhosttyTerminalOption, value: Option
     Raises:
         Error: If the library rejected it.
     """
-    _check(ghostty_ffi()[].terminal_set(terminal, option, value), "ghostty_terminal_set")
+    _check(ghostty_terminal_set(terminal, option, value), "ghostty_terminal_set")
 
 
-def _register[E: TerminalEffects](terminal: GhosttyTerminal) raises:
+def _register[E: TerminalEffects](terminal: MutPointer[NoneType, _]) raises:
     """Install the C callbacks for an effects type.
 
     Parameters:
@@ -1251,7 +1240,7 @@ def _register[E: TerminalEffects](terminal: GhosttyTerminal) raises:
         _set(terminal, GHOSTTY_TERMINAL_OPT_CLIPBOARD_READ, None)
 
 
-def _unregister(terminal: GhosttyTerminal):
+def _unregister(terminal: MutPointer[NoneType, _]):
     """Remove every callback `_register` installed, and the `userdata`.
 
     Clearing an option cannot fail for a valid terminal, so results are ignored.
@@ -1282,10 +1271,10 @@ def _unregister(terminal: GhosttyTerminal):
         GHOSTTY_TERMINAL_OPT_USERDATA,
     ]
     for option in options:
-        _ = ghostty_ffi()[].terminal_set(terminal, option, None)
+        _ = ghostty_terminal_set(terminal, option, _NULL)
 
 
-def _attach[E: TerminalEffects](terminal: GhosttyTerminal, mut ctx: _EffectsContext[E]) raises:
+def _attach[E: TerminalEffects](terminal: MutPointer[NoneType, _], mut ctx: _EffectsContext[E]) raises:
     """Point the callbacks at a context for the duration of one call.
 
     Parameters:
@@ -1302,13 +1291,13 @@ def _attach[E: TerminalEffects](terminal: GhosttyTerminal, mut ctx: _EffectsCont
     _set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, address.as_imm().unsafe_origin_cast[ImmUntrackedOrigin]())
 
 
-def _detach(terminal: GhosttyTerminal):
+def _detach(terminal: MutPointer[NoneType, _]):
     """Clear the `userdata`, so callbacks outside an effects call do nothing.
 
     Args:
         terminal: The terminal.
     """
-    _ = ghostty_ffi()[].terminal_set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, None)
+    _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_USERDATA, _NULL)
 
 
 # --- Paste ---
@@ -1324,7 +1313,9 @@ struct _PasteSource(TrivialRegisterPassable):
     """The number of bytes."""
 
 
-def _on_paste_read(userdata: GhosttyUserdata, mime: GhosttyString, writer: GhosttyWriter) abi("C") -> Bool:
+def _on_paste_read(
+    userdata: GhosttyUserdata, mime: GhosttyExternalString, writer: GhosttyWriter[MutUntrackedOrigin]
+) abi("C") -> Bool:
     """C `GhosttyMimeReaderFn` that hands the paste text to the library.
 
     Args:
@@ -1336,17 +1327,15 @@ def _on_paste_read(userdata: GhosttyUserdata, mime: GhosttyString, writer: Ghost
         Whether the writer accepted the data.
     """
     var source = userdata.unsafe_bitcast[_PasteSource]()[]
-    # Copy the fields to locals first: a pointer to a field of a
+    # Copy the address to a local first: a pointer to a field of a
     # register-passable argument can point at a dropped temporary.
     var write_address = writer.write
-    var sink_address = writer.userdata
     var write = Pointer(to=write_address).unsafe_bitcast[GhosttyWriterFn]()[]
-    var sink = Pointer(to=sink_address).unsafe_bitcast[GhosttyUserdata]()[]
-    return write(sink, source.ptr, source.len)
+    return write(writer.userdata, source.ptr, source.len)
 
 
 def _paste(
-    terminal: GhosttyTerminal,
+    terminal: MutPointer[NoneType, _],
     text: StringSpan,
     location: GhosttyClipboardLocation,
     source: GhosttyPasteSource,
@@ -1368,36 +1357,29 @@ def _paste(
         Error: If the text was rejected as unsafe, or the paste failed.
     """
     var mime = String("text/plain")
-    var mimes: List[GhosttyString] = [_c_str(mime)]
-    # C reads both structs through pointers Mojo cannot see, so they live in
-    # heap slots: Mojo may drop stores to a stack local that only C reads.
-    var data = _Out(
-        _PasteSource(text.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(text.byte_length()))
+    var mimes: List[GhosttyExternalString] = [_c_str(mime).untracked()]
+    var data = _PasteSource(
+        text.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), c_size_t(text.byte_length())
     )
+    # Ties everything the request points to, directly or not, to the call below.
+    comptime sources = ImmOrigin(origin_of(mimes, mime, data, text.origin))
     var reader_fn: GhosttyMimeReaderFn = _on_paste_read
     var reader_address = Pointer(to=reader_fn).unsafe_bitcast[UInt]()[]
-    var data_address = UInt(Int(data.ptr()))
-    var request = _Out(GhosttyPaste(
+    var request = GhosttyPaste[sources](
         c_size_t(56),
         location,
         source,
-        UInt(Int(mimes.unsafe_ptr())),
+        Optional(mimes.unsafe_ptr().as_imm().unsafe_origin_cast[sources]()),
         c_size_t(len(mimes)),
-        GhosttyMimeReader(reader_address, data_address),
+        GhosttyMimeReader[sources](reader_address, _void(data).as_imm().unsafe_origin_cast[sources]()),
         UInt8(1) if allow_unsafe else UInt8(0),
         0,
         0,
         0,
-    ))
-    var pasted = _Out(UInt8(0))
-    var code = ghostty_ffi()[].terminal_paste(
-        terminal, request.ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](), pasted.ptr()
     )
-    _ = request^
-    _ = data^
-    _ = mimes^
-    _ = mime^
+    var pasted = UInt8(0)
+    var code = ghostty_terminal_paste(terminal, Pointer(to=request), Pointer(to=pasted))
     if code == GHOSTTY_REJECTED:
         raise Error("paste rejected: the text could run commands; confirm with the user, then pass allow_unsafe=True")
     _check(code, "ghostty_terminal_paste")
-    return pasted.value() != 0
+    return pasted != 0

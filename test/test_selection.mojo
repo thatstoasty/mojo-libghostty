@@ -15,7 +15,7 @@ from libghostty_mojo import (
     select_word,
     select_word_between,
 )
-from libghostty_mojo.c.selection import (
+from libghostty_mojo.ghostty.selection import (
     GHOSTTY_SELECTION_ADJUST_END_OF_LINE,
     GHOSTTY_SELECTION_GESTURE_AUTOSCROLL_NONE,
     GHOSTTY_SELECTION_GESTURE_AUTOSCROLL_UP,
@@ -29,7 +29,7 @@ from libghostty_mojo.c.selection import (
     GHOSTTY_SELECTION_ORDER_FORWARD,
     GHOSTTY_SELECTION_ORDER_REVERSE,
 )
-from libghostty_mojo.c.terminal import GHOSTTY_FORMATTER_FORMAT_PLAIN
+from libghostty_mojo.ghostty.terminal import GHOSTTY_FORMATTER_FORMAT_PLAIN
 
 comptime _TEXT = "hello world-foo bar\r\nsecond line here"
 """Two rows on a 20-column terminal."""
@@ -183,9 +183,9 @@ def test_formatter_selection() raises -> None:
 # --- Gestures ---
 
 
-def _press(mut gesture: SelectionGesture, x: Int, y: Int, time_ns: UInt64) raises -> Optional[
-    Selection[gesture.origin]
-]:
+def _press(
+    mut gesture: SelectionGesture, x: Int, y: Int, time_ns: UInt64
+) raises -> Optional[Selection[gesture.origin]]:
     var event = SelectionGestureEvent(GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS)
     event.set_grid_ref(GridRef(gesture._terminal[], Point.active(x, y)))
     event.set_time_ns(time_ns)

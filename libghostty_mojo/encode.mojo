@@ -8,10 +8,14 @@ after a resize.
 
 from std.ffi import c_size_t
 
-from libghostty_mojo._ptr import _Out, _imm
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.effects import (
+from libghostty_mojo.ghostty.effects import (
+    ghostty_color_scheme_report_encode,
+    ghostty_focus_encode,
+    ghostty_mode_report_encode,
+    ghostty_size_report_encode,
+)
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.effects import (
     GHOSTTY_FOCUS_GAINED,
     GHOSTTY_FOCUS_LOST,
     GhosttyColorScheme,
@@ -20,20 +24,8 @@ from libghostty_mojo.c.effects import (
     GhosttySizeReportSize,
     GhosttySizeReportStyle,
 )
-from libghostty_mojo.c.modes import GhosttyMode
-from libghostty_mojo.c.types import GHOSTTY_OUT_OF_SPACE, GhosttyResult, MutExternalPointer
-
-
-def _buf_ptr(mut buf: List[UInt8]) -> MutExternalPointer[UInt8]:
-    """Point C at a byte buffer.
-
-    Args:
-        buf: The buffer.
-
-    Returns:
-        A pointer to its first byte.
-    """
-    return buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+from libghostty_mojo.ghostty.modes import GhosttyMode
+from libghostty_mojo.ghostty.types import GHOSTTY_OUT_OF_SPACE, GhosttyResult
 
 
 def _finish(code: GhosttyResult, written: c_size_t, mut buf: List[UInt8], what: StaticString) raises -> Bool:
@@ -77,9 +69,9 @@ def encode_focus(gained: Bool) raises -> String:
     var event = GhosttyFocusEvent(GHOSTTY_FOCUS_GAINED if gained else GHOSTTY_FOCUS_LOST)
     var buf = List[UInt8](length=16, fill=0)
     while True:
-        var written = _Out(c_size_t(0))
-        var code = ghostty_ffi()[].focus_encode(event, _buf_ptr(buf), c_size_t(len(buf)), written.ptr())
-        if _finish(code, written.value(), buf, "ghostty_focus_encode"):
+        var written = c_size_t(0)
+        var code = ghostty_focus_encode(event, buf.unsafe_ptr(), c_size_t(len(buf)), Pointer(to=written))
+        if _finish(code, written, buf, "ghostty_focus_encode"):
             return String(unsafe_from_utf8=buf)
 
 
@@ -112,12 +104,11 @@ def encode_size_report(
     var size = GhosttySizeReportSize(UInt16(rows), UInt16(columns), UInt32(cell_width), UInt32(cell_height))
     var buf = List[UInt8](length=32, fill=0)
     while True:
-        var written = _Out(c_size_t(0))
-        var code = ghostty_ffi()[].size_report_encode(
-            style, _imm(size), _buf_ptr(buf), c_size_t(len(buf)), written.ptr()
+        var written = c_size_t(0)
+        var code = ghostty_size_report_encode(
+            style, Pointer(to=size), buf.unsafe_ptr(), c_size_t(len(buf)), Pointer(to=written)
         )
-        _ = size
-        if _finish(code, written.value(), buf, "ghostty_size_report_encode"):
+        if _finish(code, written, buf, "ghostty_size_report_encode"):
             return String(unsafe_from_utf8=buf)
 
 
@@ -136,9 +127,9 @@ def encode_mode_report(mode: GhosttyMode, state: GhosttyModeReportState) raises 
     """
     var buf = List[UInt8](length=16, fill=0)
     while True:
-        var written = _Out(c_size_t(0))
-        var code = ghostty_ffi()[].mode_report_encode(mode, state, _buf_ptr(buf), c_size_t(len(buf)), written.ptr())
-        if _finish(code, written.value(), buf, "ghostty_mode_report_encode"):
+        var written = c_size_t(0)
+        var code = ghostty_mode_report_encode(mode, state, buf.unsafe_ptr(), c_size_t(len(buf)), Pointer(to=written))
+        if _finish(code, written, buf, "ghostty_mode_report_encode"):
             return String(unsafe_from_utf8=buf)
 
 
@@ -159,9 +150,7 @@ def encode_color_scheme_report(scheme: GhosttyColorScheme) raises -> String:
     """
     var buf = List[UInt8](length=16, fill=0)
     while True:
-        var written = _Out(c_size_t(0))
-        var code = ghostty_ffi()[].color_scheme_report_encode(
-            scheme, _buf_ptr(buf), c_size_t(len(buf)), written.ptr()
-        )
-        if _finish(code, written.value(), buf, "ghostty_color_scheme_report_encode"):
+        var written = c_size_t(0)
+        var code = ghostty_color_scheme_report_encode(scheme, buf.unsafe_ptr(), c_size_t(len(buf)), Pointer(to=written))
+        if _finish(code, written, buf, "ghostty_color_scheme_report_encode"):
             return String(unsafe_from_utf8=buf)

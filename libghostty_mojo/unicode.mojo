@@ -18,8 +18,7 @@ def main():
 
 from std.ffi import c_size_t
 
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
+from libghostty_mojo.ghostty.unicode import ghostty_unicode_codepoint_width, ghostty_unicode_grapheme_width
 
 
 @fieldwise_init
@@ -47,7 +46,7 @@ def codepoint_width(codepoint: UInt32) -> Int:
         for East Asian wide characters, emoji and regional indicators, and 1
         for everything else.
     """
-    return Int(ghostty_ffi()[].unicode_codepoint_width(codepoint))
+    return Int(ghostty_unicode_codepoint_width(codepoint))
 
 
 def codepoint_width(codepoint: Codepoint) -> Int:
@@ -77,13 +76,13 @@ def first_grapheme(codepoints: Span[UInt32, _]) -> GraphemeCluster:
     """
     if len(codepoints) == 0:
         return GraphemeCluster(0, 0)
-    var width = _Out(UInt8(0))
-    var length = ghostty_ffi()[].unicode_grapheme_width(
-        codepoints.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+    var width = UInt8(0)
+    var length = ghostty_unicode_grapheme_width(
+        codepoints.unsafe_ptr(),
         c_size_t(len(codepoints)),
-        width.ptr(),
+        Pointer(to=width),
     )
-    return GraphemeCluster(Int(length), Int(width.value()))
+    return GraphemeCluster(Int(length), Int(width))
 
 
 def text_width(text: StringSpan, grapheme_clustering: Bool = True) -> Int:
@@ -104,7 +103,7 @@ def text_width(text: StringSpan, grapheme_clustering: Bool = True) -> Int:
     var total = 0
     if not grapheme_clustering:
         for codepoint in codepoints:
-            total += Int(ghostty_ffi()[].unicode_codepoint_width(codepoint))
+            total += Int(ghostty_unicode_codepoint_width(codepoint))
         return total
     var start = 0
     while start < len(codepoints):

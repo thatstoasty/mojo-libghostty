@@ -3,11 +3,33 @@
 from std.ffi import c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out, _imm, _imm_any
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.screen import GhosttyGridRef, GhosttyPointCoordinate
-from libghostty_mojo.c.selection import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.selection import (
+    _codepoint_ptr,
+    ghostty_selection_gesture_event,
+    ghostty_selection_gesture_event_free,
+    ghostty_selection_gesture_event_new,
+    ghostty_selection_gesture_event_set,
+    ghostty_selection_gesture_free,
+    ghostty_selection_gesture_get,
+    ghostty_selection_gesture_new,
+    ghostty_selection_gesture_reset,
+    ghostty_terminal_select_all,
+    ghostty_terminal_select_line,
+    ghostty_terminal_select_output,
+    ghostty_terminal_select_word,
+    ghostty_terminal_select_word_between,
+    ghostty_terminal_selection_adjust,
+    ghostty_terminal_selection_contains,
+    ghostty_terminal_selection_equal,
+    ghostty_terminal_selection_order,
+    ghostty_terminal_selection_ordered,
+)
+from libghostty_mojo.ghostty.terminal import ghostty_terminal_set
+from libghostty_mojo.ghostty.types import _NULL
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.screen import GhosttyGridRef, GhosttyPointCoordinate
+from libghostty_mojo.ghostty.selection import (
     GHOSTTY_SELECTION_GESTURE_DATA_ANCHOR,
     GHOSTTY_SELECTION_GESTURE_DATA_AUTOSCROLL,
     GHOSTTY_SELECTION_GESTURE_DATA_BEHAVIOR,
@@ -42,13 +64,13 @@ from libghostty_mojo.c.selection import (
     GhosttyTerminalSelectWordBetweenOptions,
     GhosttyTerminalSelectWordOptions,
 )
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_FORMATTER_FORMAT_PLAIN,
     GHOSTTY_TERMINAL_DATA_SELECTION,
     GHOSTTY_TERMINAL_OPT_SELECTION,
     GhosttyFormatterFormat,
 )
-from libghostty_mojo.c.types import GHOSTTY_NO_VALUE, GhosttyResult
+from libghostty_mojo.ghostty.types import GHOSTTY_NO_VALUE, GhosttyResult
 from libghostty_mojo.screen import GridRef, Point
 from libghostty_mojo.terminal import Terminal
 
@@ -66,20 +88,6 @@ def _codepoints(text: StringSpan) -> List[UInt32]:
     for codepoint in text.codepoints():
         out.append(UInt32(codepoint.to_u32()))
     return out^
-
-
-def _address(values: List[UInt32]) -> UInt:
-    """Get the address of a list's storage, or 0 if it is empty.
-
-    Args:
-        values: The list.
-
-    Returns:
-        The address to store in a C struct's nullable pointer field.
-    """
-    if len(values) == 0:
-        return 0
-    return UInt(Int(values.unsafe_ptr()))
 
 
 @fieldwise_init
@@ -110,7 +118,9 @@ struct Selection[origin: ImmOrigin](TrivialRegisterPassable):
     var raw: GhosttySelection
     """The C selection."""
 
-    def __init__(out self, ref[Self.origin] terminal: Terminal, start: Point, end: Point, rectangle: Bool = False) raises:
+    def __init__(
+        out self, ref[Self.origin] terminal: Terminal, start: Point, end: Point, rectangle: Bool = False
+    ) raises:
         """Select the cells from one point to another.
 
         Args:
@@ -162,11 +172,10 @@ struct Selection[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the order could not be read.
         """
         var raw = self.raw
-        var out = _Out(GhosttySelectionOrder(0))
-        var code = ghostty_ffi()[].terminal_selection_order(self._terminal[]._ptr, _imm(raw), out.ptr())
-        _ = raw
+        var out = GhosttySelectionOrder(0)
+        var code = ghostty_terminal_selection_order(self._terminal[].unsafe_ptr(), Pointer(to=raw), Pointer(to=out))
         _check(code, "ghostty_terminal_selection_order")
-        return out.value()
+        return out
 
     def ordered(self, desired: GhosttySelectionOrder = GHOSTTY_SELECTION_ORDER_FORWARD) raises -> Self:
         """Get a copy with the ends in the requested order.
@@ -182,11 +191,12 @@ struct Selection[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the order is invalid.
         """
         var raw = self.raw
-        var out = _Out(GhosttySelection.zero())
-        var code = ghostty_ffi()[].terminal_selection_ordered(self._terminal[]._ptr, _imm(raw), desired, out.ptr())
-        _ = raw
+        var out = GhosttySelection.zero()
+        var code = ghostty_terminal_selection_ordered(
+            self._terminal[].unsafe_ptr(), Pointer(to=raw), desired, Pointer(to=out)
+        )
         _check(code, "ghostty_terminal_selection_ordered")
-        return Self(self._terminal, out.value())
+        return Self(self._terminal, out)
 
     def contains(self, point: Point) raises -> Bool:
         """Whether a cell is inside the selection.
@@ -201,13 +211,12 @@ struct Selection[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the point is invalid.
         """
         var raw = self.raw
-        var out = _Out(UInt8(0))
-        var code = ghostty_ffi()[].terminal_selection_contains(
-            self._terminal[]._ptr, _imm(raw), point._c(), out.ptr()
+        var out = UInt8(0)
+        var code = ghostty_terminal_selection_contains(
+            self._terminal[].unsafe_ptr(), Pointer(to=raw), point._c(), Pointer(to=out)
         )
-        _ = raw
         _check(code, "ghostty_terminal_selection_contains")
-        return out.value() != 0
+        return out != 0
 
     def same_as(self, other: Selection) raises -> Bool:
         """Whether two selections cover the same cells the same way.
@@ -223,12 +232,12 @@ struct Selection[origin: ImmOrigin](TrivialRegisterPassable):
         """
         var a = self.raw
         var b = other.raw
-        var out = _Out(UInt8(0))
-        var code = ghostty_ffi()[].terminal_selection_equal(self._terminal[]._ptr, _imm(a), _imm(b), out.ptr())
-        _ = a
-        _ = b
+        var out = UInt8(0)
+        var code = ghostty_terminal_selection_equal(
+            self._terminal[].unsafe_ptr(), Pointer(to=a), Pointer(to=b), Pointer(to=out)
+        )
         _check(code, "ghostty_terminal_selection_equal")
-        return out.value() != 0
+        return out != 0
 
     def adjust(mut self, adjustment: GhosttySelectionAdjust) raises:
         """Move the selection's logical end, as keyboard selection does.
@@ -239,10 +248,10 @@ struct Selection[origin: ImmOrigin](TrivialRegisterPassable):
         Raises:
             Error: If the adjustment is invalid.
         """
-        var raw = _Out(self.raw)
-        var code = ghostty_ffi()[].terminal_selection_adjust(self._terminal[]._ptr, raw.ptr(), adjustment)
+        var raw = self.raw
+        var code = ghostty_terminal_selection_adjust(self._terminal[].unsafe_ptr(), Pointer(to=raw), adjustment)
         _check(code, "ghostty_terminal_selection_adjust")
-        self.raw = raw.value()
+        self.raw = raw
 
     def text(self, format: GhosttyFormatterFormat = GHOSTTY_FORMATTER_FORMAT_PLAIN) raises -> String:
         """Get the selected content, as for copying to the clipboard.
@@ -271,8 +280,8 @@ struct Selection[origin: ImmOrigin](TrivialRegisterPassable):
             Error: If the selection is invalid.
         """
         var raw = self.raw
-        var code = ghostty_ffi()[].terminal_set(self._terminal[]._ptr, GHOSTTY_TERMINAL_OPT_SELECTION, _imm_any(raw))
-        _ = raw
+        # `_ptr`, not `unsafe_ptr()`: C changes the terminal, but it is only borrowed immutably here.
+        var code = ghostty_terminal_set(self._terminal[]._ptr, GHOSTTY_TERMINAL_OPT_SELECTION, Optional(_void(raw)))
         _check(code, "ghostty_terminal_set")
 
 
@@ -324,14 +333,10 @@ def select_word[
         Error: If the point is outside the terminal.
     """
     var codepoints = _codepoints(boundary.value()) if boundary else List[UInt32]()
-    var options = GhosttyTerminalSelectWordOptions.of(
-        GridRef(terminal, at).raw, _address(codepoints), len(codepoints)
-    )
-    var out = _Out(GhosttySelection.zero())
-    var code = ghostty_ffi()[].terminal_select_word(terminal._ptr, _imm(options), out.ptr())
-    _ = options
-    _ = codepoints
-    return _select_result(terminal, code, out.value(), "ghostty_terminal_select_word")
+    var options = GhosttyTerminalSelectWordOptions.of(GridRef(terminal, at).raw, Span(codepoints))
+    var out = GhosttySelection.zero()
+    var code = ghostty_terminal_select_word(terminal.unsafe_ptr(), Pointer(to=options), Pointer(to=out))
+    return _select_result(terminal, code, out, "ghostty_terminal_select_word")
 
 
 def select_word_between[
@@ -360,13 +365,11 @@ def select_word_between[
     """
     var codepoints = _codepoints(boundary.value()) if boundary else List[UInt32]()
     var options = GhosttyTerminalSelectWordBetweenOptions.of(
-        GridRef(terminal, start).raw, GridRef(terminal, end).raw, _address(codepoints), len(codepoints)
+        GridRef(terminal, start).raw, GridRef(terminal, end).raw, Span(codepoints)
     )
-    var out = _Out(GhosttySelection.zero())
-    var code = ghostty_ffi()[].terminal_select_word_between(terminal._ptr, _imm(options), out.ptr())
-    _ = options
-    _ = codepoints
-    return _select_result(terminal, code, out.value(), "ghostty_terminal_select_word_between")
+    var out = GhosttySelection.zero()
+    var code = ghostty_terminal_select_word_between(terminal.unsafe_ptr(), Pointer(to=options), Pointer(to=out))
+    return _select_result(terminal, code, out, "ghostty_terminal_select_word_between")
 
 
 def select_line[
@@ -395,14 +398,10 @@ def select_line[
         Error: If the point is outside the terminal.
     """
     var codepoints = _codepoints(whitespace.value()) if whitespace else List[UInt32]()
-    var options = GhosttyTerminalSelectLineOptions.of(
-        GridRef(terminal, at).raw, _address(codepoints), len(codepoints), stop_at_prompt
-    )
-    var out = _Out(GhosttySelection.zero())
-    var code = ghostty_ffi()[].terminal_select_line(terminal._ptr, _imm(options), out.ptr())
-    _ = options
-    _ = codepoints
-    return _select_result(terminal, code, out.value(), "ghostty_terminal_select_line")
+    var options = GhosttyTerminalSelectLineOptions.of(GridRef(terminal, at).raw, Span(codepoints), stop_at_prompt)
+    var out = GhosttySelection.zero()
+    var code = ghostty_terminal_select_line(terminal.unsafe_ptr(), Pointer(to=options), Pointer(to=out))
+    return _select_result(terminal, code, out, "ghostty_terminal_select_line")
 
 
 def select_all[o: ImmOrigin, //](ref[o] terminal: Terminal) raises -> Optional[Selection[o]]:
@@ -420,9 +419,9 @@ def select_all[o: ImmOrigin, //](ref[o] terminal: Terminal) raises -> Optional[S
     Raises:
         Error: If the selection failed.
     """
-    var out = _Out(GhosttySelection.zero())
-    var code = ghostty_ffi()[].terminal_select_all(terminal._ptr, out.ptr())
-    return _select_result(terminal, code, out.value(), "ghostty_terminal_select_all")
+    var out = GhosttySelection.zero()
+    var code = ghostty_terminal_select_all(terminal.unsafe_ptr(), Pointer(to=out))
+    return _select_result(terminal, code, out, "ghostty_terminal_select_all")
 
 
 def select_output[o: ImmOrigin, //](ref[o] terminal: Terminal, at: Point) raises -> Optional[Selection[o]]:
@@ -442,10 +441,9 @@ def select_output[o: ImmOrigin, //](ref[o] terminal: Terminal, at: Point) raises
         Error: If the point is outside the terminal.
     """
     var grid_ref = GridRef(terminal, at).raw
-    var out = _Out(GhosttySelection.zero())
-    var code = ghostty_ffi()[].terminal_select_output(terminal._ptr, _imm(grid_ref), out.ptr())
-    _ = grid_ref
-    return _select_result(terminal, code, out.value(), "ghostty_terminal_select_output")
+    var out = GhosttySelection.zero()
+    var code = ghostty_terminal_select_output(terminal.unsafe_ptr(), Pointer(to=grid_ref), Pointer(to=out))
+    return _select_result(terminal, code, out, "ghostty_terminal_select_output")
 
 
 def active_selection[o: ImmOrigin, //](ref[o] terminal: Terminal) raises -> Optional[Selection[o]]:
@@ -515,15 +513,27 @@ struct SelectionGestureEvent(Movable):
         Raises:
             Error: If the type is invalid or the event could not be created.
         """
-        self._ptr = ghostty_ffi()[].selection_gesture_event_new(type, _handle(allocator))
+        self._ptr = ghostty_selection_gesture_event_new(type, _handle(allocator))
         self._allocator = allocator^
 
     def __deinit__(deinit self):
         """Free the event."""
-        ghostty_ffi()[].selection_gesture_event_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_selection_gesture_event_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
+
     def _set[T: TrivialRegisterPassable](mut self, option: GhosttySelectionGestureEventOption, value: T) raises:
         """Set an option, passing `value` to C by pointer.
 
@@ -538,8 +548,7 @@ struct SelectionGestureEvent(Movable):
             Error: If the option or value is invalid for this event.
         """
         var slot = value
-        var code = ghostty_ffi()[].selection_gesture_event_set(self._ptr, option, _imm_any(slot))
-        _ = slot
+        var code = ghostty_selection_gesture_event_set(self.unsafe_ptr(), option, Optional(_void(slot)))
         _check(code, "ghostty_selection_gesture_event_set")
 
     def clear(mut self, option: GhosttySelectionGestureEventOption) raises:
@@ -552,7 +561,7 @@ struct SelectionGestureEvent(Movable):
             Error: If the option is invalid.
         """
         _check(
-            ghostty_ffi()[].selection_gesture_event_set(self._ptr, option, None),
+            ghostty_selection_gesture_event_set(self.unsafe_ptr(), option, _NULL),
             "ghostty_selection_gesture_event_set",
         )
 
@@ -622,11 +631,15 @@ struct SelectionGestureEvent(Movable):
             Error: If the event type does not take word boundaries.
         """
         var codepoints = _codepoints(boundary)
-        self._set(
-            GHOSTTY_SELECTION_GESTURE_EVENT_OPT_WORD_BOUNDARY_CODEPOINTS,
-            GhosttyCodepoints(_address(codepoints), c_size_t(len(codepoints))),
+        var value = GhosttyCodepoints(_codepoint_ptr(Span(codepoints)), c_size_t(len(codepoints)))
+        _check(
+            ghostty_selection_gesture_event_set(
+                self.unsafe_ptr(),
+                GHOSTTY_SELECTION_GESTURE_EVENT_OPT_WORD_BOUNDARY_CODEPOINTS,
+                Optional(_void(value)),
+            ),
+            "ghostty_selection_gesture_event_set",
         )
-        _ = codepoints
 
     def set_behaviors(
         mut self,
@@ -689,9 +702,7 @@ struct SelectionGestureEvent(Movable):
         Raises:
             Error: If the event type does not take a viewport cell.
         """
-        self._set(
-            GHOSTTY_SELECTION_GESTURE_EVENT_OPT_VIEWPORT, GhosttyPointCoordinate.of(UInt16(x), UInt32(y))
-        )
+        self._set(GHOSTTY_SELECTION_GESTURE_EVENT_OPT_VIEWPORT, GhosttyPointCoordinate.of(UInt16(x), UInt32(y)))
 
 
 struct SelectionGesture[origin: ImmOrigin](Movable):
@@ -720,11 +731,25 @@ struct SelectionGesture[origin: ImmOrigin](Movable):
             Error: If the gesture could not be created.
         """
         self._terminal = Pointer(to=terminal)
-        self._ptr = ghostty_ffi()[].selection_gesture_new(_handle(terminal._allocator))
+        self._ptr = ghostty_selection_gesture_new(_handle(terminal._allocator))
 
     def __deinit__(deinit self):
         """Free the gesture."""
-        ghostty_ffi()[].selection_gesture_free(self._ptr, self._terminal[]._ptr)
+        ghostty_selection_gesture_free(self.unsafe_ptr(), Optional(self._terminal[].unsafe_ptr()))
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
 
     def apply(mut self, event: SelectionGestureEvent) raises -> Optional[Selection[Self.origin]]:
         """Apply an event.
@@ -740,16 +765,18 @@ struct SelectionGesture[origin: ImmOrigin](Movable):
         Raises:
             Error: If the event is missing a required option.
         """
-        var out = _Out(GhosttySelection.zero())
-        var code = ghostty_ffi()[].selection_gesture_event(self._ptr, self._terminal[]._ptr, event._ptr, out.ptr())
+        var out = GhosttySelection.zero()
+        var code = ghostty_selection_gesture_event(
+            self.unsafe_ptr(), self._terminal[].unsafe_ptr(), event.unsafe_ptr(), Pointer(to=out)
+        )
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_selection_gesture_event")
-        return Selection[Self.origin](self._terminal, out.value())
+        return Selection[Self.origin](self._terminal, out)
 
     def reset(mut self):
         """Cancel the current click sequence."""
-        ghostty_ffi()[].selection_gesture_reset(self._ptr, self._terminal[]._ptr)
+        ghostty_selection_gesture_reset(self.unsafe_ptr(), self._terminal[].unsafe_ptr())
 
     def _get[T: TrivialRegisterPassable](self, data: GhosttySelectionGestureData, var initial: T) raises -> Optional[T]:
         """Read gesture state into a value of its documented C type.
@@ -767,12 +794,12 @@ struct SelectionGesture[origin: ImmOrigin](Movable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(initial)
-        var code = ghostty_ffi()[].selection_gesture_get(self._ptr, self._terminal[]._ptr, data, out.any())
+        var out = initial
+        var code = ghostty_selection_gesture_get(self.unsafe_ptr(), self._terminal[].unsafe_ptr(), data, _void(out))
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_selection_gesture_get")
-        return out.value()
+        return out
 
     def click_count(self) raises -> Int:
         """Get the current click count: 1 for a single click, 2 for a double click and so on.

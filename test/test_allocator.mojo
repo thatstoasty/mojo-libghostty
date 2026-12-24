@@ -19,9 +19,9 @@ from libghostty_mojo import (
     Terminal,
     encode_snapshot,
 )
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.selection import GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
-from libghostty_mojo.c.types import MutExternalPointer
+from libghostty_mojo.ghostty.sys import ghostty_alloc, ghostty_free
+from libghostty_mojo.ghostty.selection import GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
+from libghostty_mojo.ghostty.types import MutExternalPointer
 
 
 @fieldwise_init
@@ -214,11 +214,11 @@ def test_raw_alloc_and_free_through_handle() raises -> None:
     var made = counting()
     var allocator = made[0]
     var stats = made[1]
-    var block = ghostty_ffi()[].alloc(allocator.handle(), 64)
+    var block = ghostty_alloc(allocator.handle(), 64)
     assert_true(block)
     assert_equal(stats[].live, 1)
     block.value()[unsafe_offset=63] = 7
-    ghostty_ffi()[].free(allocator.handle(), block.value(), 64)
+    ghostty_free(allocator.handle(), block.value(), 64)
     # Without this, `handle()` is the last use and the allocator is destroyed
     # before `free` runs.
     _ = allocator^

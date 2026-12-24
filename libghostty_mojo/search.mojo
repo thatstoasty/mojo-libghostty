@@ -3,10 +3,19 @@
 from std.ffi import c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out, _imm_any
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.search import (
+from libghostty_mojo.ghostty.search import (
+    ghostty_search_feed,
+    ghostty_search_free,
+    ghostty_search_get,
+    ghostty_search_new,
+    ghostty_search_run,
+    ghostty_search_select_next,
+    ghostty_search_select_prev,
+    ghostty_search_set,
+    ghostty_search_tick,
+)
+from libghostty_mojo.ghostty.types import _NULL, _c_str, _check
+from libghostty_mojo.ghostty.search import (
     GHOSTTY_SEARCH_DATA_MATCHES,
     GHOSTTY_SEARCH_DATA_NEEDLE,
     GHOSTTY_SEARCH_DATA_SELECT_SCROLL,
@@ -23,13 +32,12 @@ from libghostty_mojo.c.search import (
     GhosttySearchScroll,
     GhosttySearchStatus,
 )
-from libghostty_mojo.c.selection import GhosttySelection, GhosttySelectionBuffer
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.selection import GhosttySelection, GhosttySelectionBuffer
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_OUT_OF_SPACE,
     GhosttyResult,
-    GhosttyString,
-    MutExternalPointer,
+    GhosttyExternalString,
 )
 from libghostty_mojo.selection import Selection
 from libghostty_mojo.terminal import Terminal
@@ -77,11 +85,25 @@ struct Search[origin: ImmOrigin](Movable):
             Error: If the search could not be created.
         """
         self._terminal = Pointer(to=terminal)
-        self._ptr = ghostty_ffi()[].search_new(terminal._ptr, _handle(terminal._allocator))
+        self._ptr = ghostty_search_new(terminal.unsafe_ptr(), _handle(terminal._allocator))
 
     def __deinit__(deinit self):
         """Free the search and release what it tracks in the terminal."""
-        ghostty_ffi()[].search_free(self._ptr)
+        ghostty_search_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the search handle to pass to raw calls.
+
+        The pointer carries the origin of this `Search`, so the search and
+        everything it holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this `Search`.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
 
     # --- Options ---
 
@@ -98,10 +120,8 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the library rejected the option or value.
         """
-        var slot = value
-        var code = ghostty_ffi()[].search_set(self._ptr, option, _imm_any(slot))
-        _ = slot
-        _check(code, "ghostty_search_set")
+        var ptr = Pointer(to=value).unsafe_bitcast[NoneType]().as_imm()
+        _check(ghostty_search_set(self.unsafe_ptr(), option, Optional(ptr)), "ghostty_search_set")
 
     def set_needle(mut self, needle: StringSpan) raises:
         """Set the text to look for, restarting the search.
@@ -118,13 +138,7 @@ struct Search[origin: ImmOrigin](Movable):
         if needle.byte_length() == 0:
             self.clear_needle()
             return
-        self._set(
-            GHOSTTY_SEARCH_OPT_NEEDLE,
-            GhosttyString(
-                needle.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
-                c_size_t(needle.byte_length()),
-            ),
-        )
+        self._set(GHOSTTY_SEARCH_OPT_NEEDLE, _c_str(needle))
 
     def clear_needle(mut self) raises:
         """Clear the needle and drop all results.
@@ -132,7 +146,7 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the needle could not be cleared.
         """
-        _check(ghostty_ffi()[].search_set(self._ptr, GHOSTTY_SEARCH_OPT_NEEDLE, None), "ghostty_search_set")
+        _check(ghostty_search_set(self.unsafe_ptr(), GHOSTTY_SEARCH_OPT_NEEDLE, _NULL), "ghostty_search_set")
 
     def set_scroll(mut self, policy: GhosttySearchScroll) raises:
         """Set whether selecting a match scrolls the viewport to it.
@@ -154,7 +168,7 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the terminal was freed.
         """
-        _check(ghostty_ffi()[].search_run(self._ptr), "ghostty_search_run")
+        _check(ghostty_search_run(self.unsafe_ptr()), "ghostty_search_run")
 
     def feed(mut self) raises:
         """Read the terminal to catch the search up with it. Each call does a bounded amount of work.
@@ -162,7 +176,7 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the terminal was freed.
         """
-        _check(ghostty_ffi()[].search_feed(self._ptr), "ghostty_search_feed")
+        _check(ghostty_search_feed(self.unsafe_ptr()), "ghostty_search_feed")
 
     def tick(mut self) raises -> GhosttySearchStatus:
         """Make a bounded amount of progress without reading the terminal.
@@ -176,9 +190,9 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the terminal was freed.
         """
-        var status = _Out(GhosttySearchStatus(0))
-        _check(ghostty_ffi()[].search_tick(self._ptr, status.ptr()), "ghostty_search_tick")
-        return status.value()
+        var status = GhosttySearchStatus(0)
+        _check(ghostty_search_tick(self.unsafe_ptr(), Pointer(to=status)), "ghostty_search_tick")
+        return status
 
     def select_next(mut self) raises -> Bool:
         """Select the next match, moving up toward older content and wrapping around.
@@ -192,7 +206,7 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the terminal was freed.
         """
-        return self._select(ghostty_ffi()[].search_select_next(self._ptr), "ghostty_search_select_next")
+        return self._select(ghostty_search_select_next(self.unsafe_ptr()), "ghostty_search_select_next")
 
     def select_prev(mut self) raises -> Bool:
         """Select the previous match, moving down toward newer content and wrapping around.
@@ -203,7 +217,7 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the terminal was freed.
         """
-        return self._select(ghostty_ffi()[].search_select_prev(self._ptr), "ghostty_search_select_prev")
+        return self._select(ghostty_search_select_prev(self.unsafe_ptr()), "ghostty_search_select_prev")
 
     def _select(self, code: GhosttyResult, operation: StaticString) raises -> Bool:
         """Interpret the result of a select call.
@@ -241,12 +255,11 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the read failed.
         """
-        var out = _Out(initial)
-        var code = ghostty_ffi()[].search_get(self._ptr, data, out.any())
+        var code = ghostty_search_get(self.unsafe_ptr(), data, Pointer(to=initial).unsafe_bitcast[NoneType]())
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_search_get")
-        return out.value()
+        return initial
 
     def status(self) raises -> GhosttySearchStatus:
         """Get how far the search has got.
@@ -268,7 +281,7 @@ struct Search[origin: ImmOrigin](Movable):
         Raises:
             Error: If the read failed.
         """
-        var value = self._get(GHOSTTY_SEARCH_DATA_NEEDLE, GhosttyString.empty())
+        var value = self._get(GHOSTTY_SEARCH_DATA_NEEDLE, GhosttyExternalString.empty())
         if not value:
             return String()
         return value.value().to_string()
@@ -340,13 +353,9 @@ struct Search[origin: ImmOrigin](Movable):
         """
         var raw = List[GhosttySelection](length=16, fill=GhosttySelection.zero())
         while True:
-            var buffer = _Out(
-                GhosttySelectionBuffer(
-                    raw.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), c_size_t(len(raw)), 0
-                )
-            )
-            var code = self._get_buffer(data, buffer.ptr())
-            var count = Int(buffer.value().len)
+            var buffer = GhosttySelectionBuffer(raw.unsafe_ptr(), c_size_t(len(raw)), 0)
+            var code = ghostty_search_get(self.unsafe_ptr(), data, Pointer(to=buffer).unsafe_bitcast[NoneType]())
+            var count = Int(buffer.len)
             if code == GHOSTTY_OUT_OF_SPACE and count > len(raw):
                 raw = List[GhosttySelection](length=count, fill=GhosttySelection.zero())
                 continue
@@ -355,18 +364,6 @@ struct Search[origin: ImmOrigin](Movable):
             for i in range(count):
                 out.append(Selection[Self.origin](self._terminal, raw[i]))
             return out^
-
-    def _get_buffer(self, data: GhosttySearchData, buffer: MutExternalPointer[GhosttySelectionBuffer]) -> GhosttyResult:
-        """Fill a caller-owned selection buffer.
-
-        Args:
-            data: The data key.
-            buffer: The buffer, in an `_Out` slot owned by the caller.
-
-        Returns:
-            The result code.
-        """
-        return ghostty_ffi()[].search_get(self._ptr, data, buffer.unsafe_bitcast[NoneType]())
 
     def matches(self) raises -> List[Selection[Self.origin]]:
         """Get every match on the active screen, newest first: from the bottom of the screen up through scrollback.

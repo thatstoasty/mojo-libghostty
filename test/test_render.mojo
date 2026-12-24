@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from libghostty_mojo import RenderState, Terminal
-from libghostty_mojo.c.render import (
+from libghostty_mojo.ghostty.render import (
     GHOSTTY_CURSOR_STYLE_BAR,
     GHOSTTY_CURSOR_STYLE_BLOCK,
     GHOSTTY_RENDER_STATE_DIRTY_FALSE,
@@ -9,8 +9,8 @@ from libghostty_mojo.c.render import (
     GHOSTTY_RENDER_STATE_DIRTY_PARTIAL,
     GhosttyRenderStateOverscan,
 )
-from libghostty_mojo.c.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GHOSTTY_CELL_WIDE_WIDE
-from libghostty_mojo.c.types import GHOSTTY_SGR_UNDERLINE_SINGLE, GhosttyColorRgb
+from libghostty_mojo.ghostty.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GHOSTTY_CELL_WIDE_WIDE
+from libghostty_mojo.ghostty.types import GHOSTTY_SGR_UNDERLINE_SINGLE, GhosttyColorRgb
 
 
 def _rows_text(state: RenderState) raises -> List[String]:
@@ -248,7 +248,6 @@ def test_overscan() raises -> None:
         state.set_overscan(above=-1, below=0)
 
 
-
 def test_wide_character_covers_two_columns() raises -> None:
     var term = Terminal(cols=6, rows=2)
     term.write("中ab")
@@ -294,6 +293,7 @@ def test_row_wrap_flags() raises -> None:
     _ = rows.next()
     assert_true(rows.row().wrap_continuation())
     assert_false(rows.row().wrapped())
+
 
 def test_raw_cells_match_cell_by_cell() raises -> None:
     var term = Terminal(cols=6, rows=2)

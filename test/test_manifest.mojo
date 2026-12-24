@@ -2,7 +2,7 @@ from std.sys import size_of
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from libghostty_mojo import check_layouts, field_offset, type_layout, type_manifest
-from libghostty_mojo.c.terminal import GhosttyTerminalWriteStop
+from libghostty_mojo.ghostty.terminal import GhosttyTerminalWriteStop
 
 
 def test_manifest_is_json_for_this_library() raises -> None:

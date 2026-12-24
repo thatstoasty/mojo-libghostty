@@ -1,8 +1,8 @@
 """Run program output through a terminal, then snapshot the screen as plain text, VT and HTML."""
 
 from libghostty_mojo import Terminal
-from libghostty_mojo.c.modes import GHOSTTY_MODE_BRACKETED_PASTE
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE
+from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_FORMATTER_EXTRA_CURSOR,
     GHOSTTY_FORMATTER_EXTRA_STYLE,
     GHOSTTY_FORMATTER_FORMAT_HTML,
@@ -40,4 +40,4 @@ def main() raises:
     print("\n--- HTML (first 120 bytes) ---")
     formatter.set_format(GHOSTTY_FORMATTER_FORMAT_HTML)
     var html = formatter.format()
-    print(html[byte=0 : min(120, html.byte_length())], "...")
+    print(html[byte = 0 : min(120, html.byte_length())], "...")

@@ -11,7 +11,7 @@ from libghostty_mojo import (
     TerminalEffects,
     UnknownSequence,
 )
-from libghostty_mojo.c.effects import (
+from libghostty_mojo.ghostty.effects import (
     GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
     GHOSTTY_COLOR_SCHEME_DARK,
     GHOSTTY_DA_CONFORMANCE_VT220,

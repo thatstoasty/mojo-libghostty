@@ -9,9 +9,9 @@ from libghostty_mojo import (
     disable_png_decoding,
     enable_png_decoding,
 )
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.kitty_graphics import (
+from libghostty_mojo._ptr import _slot, _slots
+from libghostty_mojo.ghostty.kitty_graphics import ghostty_kitty_graphics_image_get_multi
+from libghostty_mojo.ghostty.kitty_graphics import (
     GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT,
     GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH,
     GHOSTTY_KITTY_IMAGE_COMPRESSION_NONE,
@@ -19,7 +19,7 @@ from libghostty_mojo.c.kitty_graphics import (
     GHOSTTY_KITTY_IMAGE_FORMAT_RGBA,
     GhosttyKittyGraphicsImageData,
 )
-from libghostty_mojo.c.render import (
+from libghostty_mojo.ghostty.render import (
     GHOSTTY_IMAGE_LAYER_ABOVE_TEXT,
     GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND,
     GHOSTTY_IMAGE_LAYER_BELOW_TEXT,
@@ -28,13 +28,15 @@ from libghostty_mojo.c.render import (
     GHOSTTY_IMAGE_PROTOCOL_KITTY,
     GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_FIXED,
 )
-from libghostty_mojo.c.types import MutExternalPointer
+from libghostty_mojo.ghostty.types import MutExternalPointer
 
 comptime RED_RGB = "/wAA"
 """One red RGB pixel."""
 comptime GREEN_RGB = "AP8A"
 """One green RGB pixel."""
-comptime PNG_2X1 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGNgZGL+z8LK1gAABdcBlfp2Z3UAAAAASUVORK5CYII="
+comptime PNG_2X1 = (
+    "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGNgZGL+z8LK1gAABdcBlfp2Z3UAAAAASUVORK5CYII="
+)
 """A 2x1 RGBA PNG: (1, 2, 3, 255) then (4, 5, 6, 128)."""
 comptime ZLIB_RGB_2X1 = "eJzjEpHTMLIBAAI2ANM="
 """Zlib-compressed RGB pixels (10, 20, 30) and (40, 50, 60)."""
@@ -320,26 +322,21 @@ def test_image_get_multi() raises -> None:
         GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH,
         GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT,
     ]
-    var slots = List[UInt32](length=2, fill=0)
-    var base = slots.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-    var values: List[MutExternalPointer[NoneType]] = [
-        base.unsafe_bitcast[NoneType](),
-        base.unsafe_offset(1).unsafe_bitcast[NoneType](),
-    ]
-    var written = _Out(c_size_t(0))
-    var code = ghostty_ffi()[].kitty_graphics_image_get_multi(
+    var width = UInt32(0)
+    var height = UInt32(0)
+    var values: List[MutExternalPointer[NoneType]] = [_slot(width), _slot(height)]
+    var written = c_size_t(0)
+    var code = ghostty_kitty_graphics_image_get_multi(
         image._ptr,
         c_size_t(2),
-        keys.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
-        values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-        written.ptr(),
+        keys.unsafe_ptr(),
+        _slots[origin_of(width, height)](values),
+        Optional(Pointer(to=written)),
     )
-    _ = keys^
-    _ = values^
     assert_equal(code, 0)
-    assert_equal(written.value(), 2)
-    assert_equal(slots[0], 4)
-    assert_equal(slots[1], 2)
+    assert_equal(written, 2)
+    assert_equal(width, 4)
+    assert_equal(height, 2)
 
 
 def main() raises:

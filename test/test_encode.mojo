@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_raises
 
 from libghostty_mojo import encode_color_scheme_report, encode_focus, encode_mode_report, encode_size_report
-from libghostty_mojo.c.effects import (
+from libghostty_mojo.ghostty.effects import (
     GHOSTTY_COLOR_SCHEME_DARK,
     GHOSTTY_COLOR_SCHEME_LIGHT,
     GHOSTTY_MODE_REPORT_NOT_RECOGNIZED,
@@ -12,7 +12,7 @@ from libghostty_mojo.c.effects import (
     GHOSTTY_SIZE_REPORT_CSI_18_T,
     GHOSTTY_SIZE_REPORT_MODE_2048,
 )
-from libghostty_mojo.c.modes import GHOSTTY_MODE_BRACKETED_PASTE
+from libghostty_mojo.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE
 
 
 def test_focus() raises -> None:
@@ -41,9 +41,7 @@ def test_size_report_rejects_out_of_range() raises -> None:
 def test_mode_report() raises -> None:
     assert_equal(encode_mode_report(GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_REPORT_SET), "\x1b[?2004;1$y")
     assert_equal(encode_mode_report(GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_REPORT_RESET), "\x1b[?2004;2$y")
-    assert_equal(
-        encode_mode_report(GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_REPORT_NOT_RECOGNIZED), "\x1b[?2004;0$y"
-    )
+    assert_equal(encode_mode_report(GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_REPORT_NOT_RECOGNIZED), "\x1b[?2004;0$y")
 
 
 def test_color_scheme_report() raises -> None:

@@ -8,12 +8,12 @@ loaded library expects.
 
 from std.sys import align_of, size_of
 
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.color import (
+from libghostty_mojo.ghostty.types import ghostty_type_json
+from libghostty_mojo.ghostty.color import (
     GhosttyColorPaletteMask,
     GhosttyColorX11Entry,
 )
-from libghostty_mojo.c.effects import (
+from libghostty_mojo.ghostty.effects import (
     GhosttyClipboardContent,
     GhosttyClipboardRead,
     GhosttyClipboardReadReply,
@@ -30,21 +30,21 @@ from libghostty_mojo.c.effects import (
     GhosttyTerminalUnknownSequence,
     GhosttyWriter,
 )
-from libghostty_mojo.c.kitty_graphics import (
+from libghostty_mojo.ghostty.kitty_graphics import (
     GhosttyKittyGraphicsPlacementRenderInfo,
 )
-from libghostty_mojo.c.mouse import (
+from libghostty_mojo.ghostty.mouse import (
     GhosttyMouseEncoderSize,
     GhosttyMousePosition,
 )
-from libghostty_mojo.c.render import (
+from libghostty_mojo.ghostty.render import (
     GhosttyBuffer,
     GhosttyRenderStateCursor,
     GhosttyRenderStateOverscan,
     GhosttyRenderStateRowId,
     GhosttyRenderStateRowSelection,
 )
-from libghostty_mojo.c.screen import (
+from libghostty_mojo.ghostty.screen import (
     GhosttyCellsView,
     GhosttyGridRef,
     GhosttyPoint,
@@ -52,7 +52,7 @@ from libghostty_mojo.c.screen import (
     GhosttyStyle,
     GhosttyStyleColor,
 )
-from libghostty_mojo.c.selection import (
+from libghostty_mojo.ghostty.selection import (
     GhosttyCodepoints,
     GhosttySelection,
     GhosttySelectionBuffer,
@@ -63,25 +63,25 @@ from libghostty_mojo.c.selection import (
     GhosttyTerminalSelectWordBetweenOptions,
     GhosttyTerminalSelectWordOptions,
 )
-from libghostty_mojo.c.snapshot import (
+from libghostty_mojo.ghostty.snapshot import (
     GhosttyReader,
 )
-from libghostty_mojo.c.sys import (
+from libghostty_mojo.ghostty.sys import (
     GhosttySysImage,
 )
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.terminal import (
     GhosttyTerminalModeConfig,
     GhosttyTerminalScrollViewport,
     GhosttyTerminalScrollbar,
     GhosttyTerminalWriteStop,
 )
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GhosttyAllocatorRecord,
     GhosttyAllocatorVtable,
     GhosttyColorRgb,
     GhosttySgrAttribute,
     GhosttySgrUnknown,
-    GhosttyString,
+    GhosttyExternalString,
 )
 
 
@@ -96,11 +96,15 @@ def type_manifest() -> StaticString:
     Returns:
         The JSON text. The library owns it for the life of the process.
     """
-    var text = ghostty_ffi()[].type_json().unsafe_bitcast[UInt8]()
+    var text = ghostty_type_json().unsafe_bitcast[UInt8]()
     var length = 0
     while text[unsafe_offset=length] != 0:
         length += 1
-    return StaticString(unsafe_from_utf8=Span[UInt8, StaticString.origin](unsafe_ptr=text.unsafe_origin_cast[StaticString.origin](), length=length))
+    return StaticString(
+        unsafe_from_utf8=Span[UInt8, StaticString.origin](
+            unsafe_ptr=text.unsafe_origin_cast[StaticString.origin](), length=length
+        )
+    )
 
 
 @fieldwise_init
@@ -188,23 +192,23 @@ def check_layouts() raises:
     var mismatches = List[String]()
     _compare[GhosttyAllocatorRecord]("GhosttyAllocator", manifest, mismatches)
     _compare[GhosttyAllocatorVtable]("GhosttyAllocatorVtable", manifest, mismatches)
-    _compare[GhosttyBuffer]("GhosttyBuffer", manifest, mismatches)
+    _compare[GhosttyBuffer[MutUntrackedOrigin]]("GhosttyBuffer", manifest, mismatches)
     _compare[GhosttyClipboardContent]("GhosttyClipboardContent", manifest, mismatches)
     _compare[GhosttyClipboardRead]("GhosttyClipboardRead", manifest, mismatches)
-    _compare[GhosttyClipboardReadReply]("GhosttyClipboardReadReply", manifest, mismatches)
+    _compare[GhosttyClipboardReadReply[MutUntrackedOrigin]]("GhosttyClipboardReadReply", manifest, mismatches)
     _compare[GhosttyClipboardWrite]("GhosttyClipboardWrite", manifest, mismatches)
     _compare[GhosttyClipboardWriteReply]("GhosttyClipboardWriteReply", manifest, mismatches)
-    _compare[GhosttyCodepoints]("GhosttyCodepoints", manifest, mismatches)
+    _compare[GhosttyCodepoints[MutUntrackedOrigin]]("GhosttyCodepoints", manifest, mismatches)
     _compare[GhosttyColorPaletteMask]("GhosttyColorPaletteMask", manifest, mismatches)
     _compare[GhosttyCellsView]("GhosttyCellsView", manifest, mismatches)
     _compare[GhosttyColorRgb]("GhosttyColorRgb", manifest, mismatches)
     _compare[GhosttyColorX11Entry]("GhosttyColorX11Entry", manifest, mismatches)
     _compare[GhosttyGridRef]("GhosttyGridRef", manifest, mismatches)
     _compare[GhosttyKittyGraphicsPlacementRenderInfo]("GhosttyKittyGraphicsPlacementRenderInfo", manifest, mismatches)
-    _compare[GhosttyMimeReader]("GhosttyMimeReader", manifest, mismatches)
+    _compare[GhosttyMimeReader[MutUntrackedOrigin]]("GhosttyMimeReader", manifest, mismatches)
     _compare[GhosttyMouseEncoderSize]("GhosttyMouseEncoderSize", manifest, mismatches)
     _compare[GhosttyMousePosition]("GhosttyMousePosition", manifest, mismatches)
-    _compare[GhosttyPaste]("GhosttyPaste", manifest, mismatches)
+    _compare[GhosttyPaste[MutUntrackedOrigin]]("GhosttyPaste", manifest, mismatches)
     _compare[GhosttyPoint]("GhosttyPoint", manifest, mismatches)
     _compare[GhosttyPointCoordinate]("GhosttyPointCoordinate", manifest, mismatches)
     _compare[GhosttyReader]("GhosttyReader", manifest, mismatches)
@@ -213,13 +217,13 @@ def check_layouts() raises:
     _compare[GhosttyRenderStateRowId]("GhosttyRenderStateRowId", manifest, mismatches)
     _compare[GhosttyRenderStateRowSelection]("GhosttyRenderStateRowSelection", manifest, mismatches)
     _compare[GhosttySelection]("GhosttySelection", manifest, mismatches)
-    _compare[GhosttySelectionBuffer]("GhosttySelectionBuffer", manifest, mismatches)
+    _compare[GhosttySelectionBuffer[MutUntrackedOrigin]]("GhosttySelectionBuffer", manifest, mismatches)
     _compare[GhosttySelectionGestureBehaviors]("GhosttySelectionGestureBehaviors", manifest, mismatches)
     _compare[GhosttySelectionGestureGeometry]("GhosttySelectionGestureGeometry", manifest, mismatches)
     _compare[GhosttySgrAttribute]("GhosttySgrAttribute", manifest, mismatches)
     _compare[GhosttySgrUnknown]("GhosttySgrUnknown", manifest, mismatches)
     _compare[GhosttySizeReportSize]("GhosttySizeReportSize", manifest, mismatches)
-    _compare[GhosttyString]("GhosttyString", manifest, mismatches)
+    _compare[GhosttyExternalString]("GhosttyString", manifest, mismatches)
     _compare[GhosttyStyle]("GhosttyStyle", manifest, mismatches)
     _compare[GhosttyStyleColor]("GhosttyStyleColor", manifest, mismatches)
     _compare[GhosttySurfacePosition]("GhosttySurfacePosition", manifest, mismatches)
@@ -231,14 +235,20 @@ def check_layouts() raises:
     _compare[GhosttyTerminalResizeWindow]("GhosttyTerminalResizeWindow", manifest, mismatches)
     _compare[GhosttyTerminalScrollViewport]("GhosttyTerminalScrollViewport", manifest, mismatches)
     _compare[GhosttyTerminalScrollbar]("GhosttyTerminalScrollbar", manifest, mismatches)
-    _compare[GhosttyTerminalSelectLineOptions]("GhosttyTerminalSelectLineOptions", manifest, mismatches)
-    _compare[GhosttyTerminalSelectWordBetweenOptions]("GhosttyTerminalSelectWordBetweenOptions", manifest, mismatches)
-    _compare[GhosttyTerminalSelectWordOptions]("GhosttyTerminalSelectWordOptions", manifest, mismatches)
+    _compare[GhosttyTerminalSelectLineOptions[MutUntrackedOrigin]](
+        "GhosttyTerminalSelectLineOptions", manifest, mismatches
+    )
+    _compare[GhosttyTerminalSelectWordBetweenOptions[MutUntrackedOrigin]](
+        "GhosttyTerminalSelectWordBetweenOptions", manifest, mismatches
+    )
+    _compare[GhosttyTerminalSelectWordOptions[MutUntrackedOrigin]](
+        "GhosttyTerminalSelectWordOptions", manifest, mismatches
+    )
     _compare[GhosttyTerminalSemanticPrompt]("GhosttyTerminalSemanticPrompt", manifest, mismatches)
     # Mirrors only the start of the C struct, and is only read through library pointers.
     _compare[GhosttyTerminalUnknownSequence]("GhosttyTerminalUnknownSequence", manifest, mismatches, prefix=True)
     _compare[GhosttyTerminalWriteStop]("GhosttyTerminalWriteStop", manifest, mismatches)
-    _compare[GhosttyWriter]("GhosttyWriter", manifest, mismatches)
+    _compare[GhosttyWriter[MutUntrackedOrigin]]("GhosttyWriter", manifest, mismatches)
     if mismatches:
         var message = String("the loaded libghostty-vt lays out these types differently from the bindings:")
         for line in mismatches:
@@ -270,7 +280,17 @@ def _compare[
     var size_ok = size_of[T]() <= size if prefix else size_of[T]() == size
     if not size_ok or align != align_of[T]():
         mismatches.append(
-            String(name, ": library has size ", size, " align ", align, ", bindings have size ", size_of[T](), " align ", align_of[T]())
+            String(
+                name,
+                ": library has size ",
+                size,
+                " align ",
+                align,
+                ", bindings have size ",
+                size_of[T](),
+                " align ",
+                align_of[T](),
+            )
         )
 
 
@@ -287,7 +307,12 @@ def _skip_space(json: Span[UInt8, _], var i: Int) -> Int:
     Returns:
         The index of the next non-space byte.
     """
-    while i < len(json) and (json[i] == UInt8(ord(" ")) or json[i] == UInt8(ord("\n")) or json[i] == UInt8(ord("\t")) or json[i] == UInt8(ord("\r"))):
+    while i < len(json) and (
+        json[i] == UInt8(ord(" "))
+        or json[i] == UInt8(ord("\n"))
+        or json[i] == UInt8(ord("\t"))
+        or json[i] == UInt8(ord("\r"))
+    ):
         i += 1
     return i
 

@@ -10,8 +10,8 @@ from libghostty_mojo import (
     active_selection,
     select_output,
 )
-from libghostty_mojo.c.screen import GHOSTTY_POINT_TAG_SCREEN
-from libghostty_mojo.c.selection import (
+from libghostty_mojo.ghostty.screen import GHOSTTY_POINT_TAG_SCREEN
+from libghostty_mojo.ghostty.selection import (
     GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DRAG,
     GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS,
     GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_RELEASE,

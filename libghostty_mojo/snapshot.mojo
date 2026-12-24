@@ -29,11 +29,22 @@ from std.ffi import c_size_t
 from std.memory import Allocation, Layout, alloc, dealloc
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.effects import GhosttyUserdata
-from libghostty_mojo.c.snapshot import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.snapshot import (
+    ghostty_snapshot_decoder_decode,
+    ghostty_snapshot_decoder_free,
+    ghostty_snapshot_decoder_get,
+    ghostty_snapshot_decoder_new,
+    ghostty_snapshot_decoder_new_buf,
+    ghostty_snapshot_decoder_next,
+    ghostty_snapshot_decoder_ready,
+    ghostty_snapshot_decoder_set,
+    ghostty_snapshot_encode,
+)
+from libghostty_mojo.ghostty.types import _NULL
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.effects import GhosttyUserdata
+from libghostty_mojo.ghostty.snapshot import (
     GHOSTTY_SNAPSHOT_DECODER_DATA_COMPRESS_HISTORY,
     GHOSTTY_SNAPSHOT_DECODER_DATA_HISTORY_ROWS_ALTERNATE,
     GHOSTTY_SNAPSHOT_DECODER_DATA_HISTORY_ROWS_PRIMARY,
@@ -63,12 +74,12 @@ from libghostty_mojo.c.snapshot import (
     GhosttySnapshotDecoderOption,
     GhosttySnapshotDecoderProgressKind,
 )
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_TERMINAL_SCREEN_PRIMARY,
     GhosttyTerminal,
     GhosttyTerminalScreen,
 )
-from libghostty_mojo.c.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, ImmutExternalPointer, MutExternalPointer
+from libghostty_mojo.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, ImmutExternalPointer, MutExternalPointer
 from libghostty_mojo.terminal import ByteWriter, Terminal, _ListWriter, _writer
 
 
@@ -93,7 +104,7 @@ def encode_snapshot_to[W: SnapshotWriter](terminal: Terminal, mut writer: W) rai
         Error: If the writer refused bytes (I/O error), or the terminal's parser
             is mid-sequence without continuation tracking (invalid value).
     """
-    _check(ghostty_ffi()[].snapshot_encode(terminal._ptr, _writer(writer)), "ghostty_snapshot_encode")
+    _check(ghostty_snapshot_encode(terminal.unsafe_ptr(), _writer(writer)), "ghostty_snapshot_encode")
 
 
 def encode_snapshot(terminal: Terminal) raises -> List[UInt8]:
@@ -135,7 +146,10 @@ trait SnapshotReader(Deinitable, Movable):
 def _on_read[
     R: SnapshotReader
 ](
-    userdata: GhosttyUserdata, buffer: Optional[MutExternalPointer[UInt8]], capacity: c_size_t, out_read: MutExternalPointer[c_size_t]
+    userdata: GhosttyUserdata,
+    buffer: Optional[MutExternalPointer[UInt8]],
+    capacity: c_size_t,
+    out_read: MutExternalPointer[c_size_t],
 ) abi("C") -> Bool:
     """C reader callback that asks a `SnapshotReader` for bytes.
 
@@ -236,7 +250,7 @@ struct SnapshotDecoder(Movable):
             Error: If the decoder could not be created.
         """
         self._source = data^
-        self._ptr = ghostty_ffi()[].snapshot_decoder_new_buf(
+        self._ptr = ghostty_snapshot_decoder_new_buf(
             self._source.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
             c_size_t(len(self._source)),
             _handle(allocator),
@@ -268,9 +282,7 @@ struct SnapshotDecoder(Movable):
         return Self(_reader=reader^, _allocator=allocator^)
 
     @doc_hidden
-    def __init__[
-        R: SnapshotReader
-    ](out self, *, var _reader: R, var _allocator: Optional[CustomAllocator]) raises:
+    def __init__[R: SnapshotReader](out self, *, var _reader: R, var _allocator: Optional[CustomAllocator]) raises:
         """Create a decoder over a reader. Use `from_reader`.
 
         Parameters:
@@ -285,9 +297,9 @@ struct SnapshotDecoder(Movable):
         """
         var box = alloc(Layout[R](length=1)).unsafe_leak()
         box.unsafe_write(_reader^)
-        var read: def(
-            GhosttyUserdata, Optional[MutExternalPointer[UInt8]], c_size_t, MutExternalPointer[c_size_t]
-        ) abi("C") thin -> Bool = _on_read[R]
+        var read: def(GhosttyUserdata, Optional[MutExternalPointer[UInt8]], c_size_t, MutExternalPointer[c_size_t]) abi(
+            "C"
+        ) thin -> Bool = _on_read[R]
         var read_address = Pointer(to=read).unsafe_bitcast[UInt]()[]
         self._source = []
         self._reader = box.unsafe_bitcast[NoneType]()
@@ -295,7 +307,7 @@ struct SnapshotDecoder(Movable):
         self._terminal = None
         self._allocator = _allocator^
         try:
-            self._ptr = ghostty_ffi()[].snapshot_decoder_new(
+            self._ptr = ghostty_snapshot_decoder_new(
                 GhosttyReader(read_address, UInt(Int(box))), _handle(self._allocator)
             )
         except e:
@@ -304,14 +316,27 @@ struct SnapshotDecoder(Movable):
 
     def __deinit__(deinit self):
         """Free the decoder. A restored terminal stays usable with the history restored so far."""
-        ghostty_ffi()[].snapshot_decoder_free(self._ptr)
+        ghostty_snapshot_decoder_free(self.unsafe_ptr())
         self._free_reader(self._reader)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
 
     # --- Options ---
-    def _set[T: Copyable & Deinitable](mut self, option: GhosttySnapshotDecoderOption, value: Optional[T], name: StaticString) raises:
+    def _set[
+        T: Copyable & Deinitable
+    ](mut self, option: GhosttySnapshotDecoderOption, value: Optional[T], name: StaticString) raises:
         """Set an option, or restore its default with None.
 
         Parameters:
@@ -326,16 +351,17 @@ struct SnapshotDecoder(Movable):
             Error: If decoding has started.
         """
         if not value:
-            _check(ghostty_ffi()[].snapshot_decoder_set(self._ptr, option, None), name)
+            _check(ghostty_snapshot_decoder_set(self.unsafe_ptr(), option, _NULL), name)
             return
-        var slot = _Out(value.value())
+        var slot = value.value().copy()
         _check(
-            ghostty_ffi()[].snapshot_decoder_set(
-                self._ptr, option, slot.ptr().unsafe_bitcast[NoneType]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin]()
+            ghostty_snapshot_decoder_set(
+                self.unsafe_ptr(),
+                option,
+                Optional(_void(slot)),
             ),
             name,
         )
-        _ = slot^
 
     def set_max_continuation_bytes(mut self, limit: Optional[Int]) raises:
         """Set the largest unfinished escape sequence the snapshot may hold.
@@ -410,12 +436,12 @@ struct SnapshotDecoder(Movable):
         Raises:
             Error: If the read failed for another reason.
         """
-        var slot = _Out(initial)
-        var code = ghostty_ffi()[].snapshot_decoder_get(self._ptr, data, slot.ptr().unsafe_bitcast[NoneType]())
+        var slot = initial.copy()
+        var code = ghostty_snapshot_decoder_get(self.unsafe_ptr(), data, Pointer(to=slot).unsafe_bitcast[NoneType]())
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_snapshot_decoder_get")
-        return slot.value()
+        return slot^
 
     def max_continuation_bytes(self) raises -> Int:
         """Get the largest unfinished escape sequence the snapshot may hold.
@@ -542,7 +568,9 @@ struct SnapshotDecoder(Movable):
             UInt32(0),
         )
 
-    def kitty_pending_bytes(self, screen: GhosttyTerminalScreen = GHOSTTY_TERMINAL_SCREEN_PRIMARY) raises -> Optional[Int]:
+    def kitty_pending_bytes(
+        self, screen: GhosttyTerminalScreen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
+    ) raises -> Optional[Int]:
         """Get how many bytes of image pixels were still to come for a screen at `ready`, for a progress bar.
 
         Args:
@@ -575,9 +603,10 @@ struct SnapshotDecoder(Movable):
                 decoding already started. After a decoding error the decoder
                 can only be dropped.
         """
-        var out = _Out(Optional[GhosttyTerminal](None))
-        _check(ghostty_ffi()[].snapshot_decoder_decode(self._ptr, out.ptr()), "ghostty_snapshot_decoder_decode")
-        return Terminal(unsafe_handle=out.value().value(), allocator=self._allocator.copy())
+        var out = Optional[GhosttyTerminal](None)
+        # `_ptr`, not `unsafe_ptr()`: C changes the decoder, but it is only borrowed immutably here.
+        _check(ghostty_snapshot_decoder_decode(self._ptr, Pointer(to=out)), "ghostty_snapshot_decoder_decode")
+        return Terminal(unsafe_handle=out.value(), allocator=self._allocator.copy())
 
     def ready(mut self) raises -> Terminal:
         """Restore everything needed to show the terminal; older scrollback and image pixels follow through `next`.
@@ -591,10 +620,10 @@ struct SnapshotDecoder(Movable):
             Error: If the snapshot is invalid or truncated, reading failed, or
                 decoding already started.
         """
-        var out = _Out(Optional[GhosttyTerminal](None))
-        _check(ghostty_ffi()[].snapshot_decoder_ready(self._ptr, out.ptr()), "ghostty_snapshot_decoder_ready")
-        self._terminal = out.value()
-        return Terminal(unsafe_handle=out.value().value(), allocator=self._allocator.copy())
+        var out = Optional[GhosttyTerminal](None)
+        _check(ghostty_snapshot_decoder_ready(self.unsafe_ptr(), Pointer(to=out)), "ghostty_snapshot_decoder_ready")
+        self._terminal = out
+        return Terminal(unsafe_handle=out.value(), allocator=self._allocator.copy())
 
     def next(mut self, mut terminal: Terminal) raises -> Optional[SnapshotProgress]:
         """Restore one more history page, or one image's pixels, into the terminal from `ready`.
@@ -611,9 +640,9 @@ struct SnapshotDecoder(Movable):
                 is invalid or truncated, or reading failed. The terminal stays
                 usable with what was restored.
         """
-        if not self._terminal or Int(self._terminal.value()) != Int(terminal._ptr):
+        if not self._terminal or Int(self._terminal.value()) != Int(terminal.unsafe_ptr()):
             raise Error("next needs the terminal that ready returned")
-        var code = ghostty_ffi()[].snapshot_decoder_next(self._ptr)
+        var code = ghostty_snapshot_decoder_next(self.unsafe_ptr())
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_snapshot_decoder_next")

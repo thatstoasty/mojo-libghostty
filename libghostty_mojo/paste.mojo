@@ -6,10 +6,9 @@ event from the program's modes for you, use `Terminal.paste` instead.
 
 from std.ffi import c_char, c_size_t
 
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.types import GHOSTTY_OUT_OF_SPACE
+from libghostty_mojo.ghostty.effects import ghostty_paste_encode, ghostty_paste_is_safe
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.types import GHOSTTY_OUT_OF_SPACE
 
 
 def is_paste_safe(data: StringSpan) -> Bool:
@@ -24,8 +23,8 @@ def is_paste_safe(data: StringSpan) -> Bool:
     Returns:
         True if the data is safe to paste.
     """
-    return ghostty_ffi()[].paste_is_safe(
-        data.unsafe_ptr().unsafe_bitcast[c_char]().unsafe_origin_cast[ImmUntrackedOrigin](),
+    return ghostty_paste_is_safe(
+        data.unsafe_ptr().unsafe_bitcast[c_char](),
         c_size_t(data.byte_length()),
     )
 
@@ -53,19 +52,18 @@ def encode_paste(text: StringSpan, bracketed: Bool) raises -> String:
     var data = List[UInt8](text.as_bytes())
     var buf = List[UInt8](length=len(data) + 16, fill=0)
     while True:
-        var written = _Out(c_size_t(0))
-        var code = ghostty_ffi()[].paste_encode(
-            data.unsafe_ptr().unsafe_bitcast[c_char]().unsafe_origin_cast[MutUntrackedOrigin](),
+        var written = c_size_t(0)
+        var code = ghostty_paste_encode(
+            data.unsafe_ptr().unsafe_bitcast[c_char](),
             c_size_t(len(data)),
             bracketed,
-            buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            buf.unsafe_ptr(),
             c_size_t(len(buf)),
-            written.ptr(),
+            Pointer(to=written),
         )
-        if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
-            buf = List[UInt8](length=Int(written.value()), fill=0)
+        if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
+            buf = List[UInt8](length=Int(written), fill=0)
             continue
         _check(code, "ghostty_paste_encode")
-        buf.resize(Int(written.value()), 0)
-        _ = data^
+        buf.resize(Int(written), 0)
         return String(unsafe_from_utf8=buf)

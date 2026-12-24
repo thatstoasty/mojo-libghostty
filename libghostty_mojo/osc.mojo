@@ -3,10 +3,19 @@
 from std.ffi import c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.types import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.osc import (
+    ghostty_osc_command_data,
+    ghostty_osc_command_type,
+    ghostty_osc_end,
+    ghostty_osc_free,
+    ghostty_osc_new,
+    ghostty_osc_next,
+    ghostty_osc_reset,
+    ghostty_osc_set,
+)
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
     GHOSTTY_OSC_COMMAND_UNKNOWN,
@@ -19,7 +28,7 @@ from libghostty_mojo.c.types import (
     GhosttyOscCommandType,
     GhosttyOscParser,
     GhosttyOscTerminator,
-    GhosttyString,
+    GhosttyExternalString,
 )
 
 comptime OSC_TERMINATOR_NONE: UInt8 = 0
@@ -78,7 +87,7 @@ struct OscCommand[origin: Origin](Copyable, Movable):
         Returns:
             One of the `GHOSTTY_OSC_COMMAND_*` constants.
         """
-        return ghostty_ffi()[].osc_command_type(self._ptr)
+        return ghostty_osc_command_type(self._ptr)
 
     def window_title(self) raises -> Optional[String]:
         """Get the window title, if this is a change-window-title command.
@@ -95,16 +104,16 @@ struct OscCommand[origin: Origin](Copyable, Movable):
         # The library fills in a `GhosttyString` pointing at memory the parser
         # owns. The bytes are not null-terminated, and they are only valid until
         # the next call on the parser, so they are copied out immediately.
-        var title = _Out(GhosttyString.empty())
-        var code = ghostty_ffi()[].osc_command_data(
+        var title = GhosttyExternalString.empty()
+        var code = ghostty_osc_command_data(
             self._ptr,
             GHOSTTY_OSC_DATA_CHANGE_WINDOW_TITLE_STR,
-            title.any(),
+            _void(title),
         )
         if code == GHOSTTY_NO_VALUE:
             return None
         _check(code, "ghostty_osc_command_data")
-        return title.value().to_string()
+        return title.to_string()
 
     def unknown(self) raises -> Optional[UnknownOsc]:
         """Get the raw sequence, if this is an OSC number the parser does not implement.
@@ -120,26 +129,26 @@ struct OscCommand[origin: Origin](Copyable, Movable):
         """
         if self.type() != GHOSTTY_OSC_COMMAND_UNKNOWN:
             return None
-        var content = _Out(GhosttyString.empty())
+        var content = GhosttyExternalString.empty()
         _check(
-            ghostty_ffi()[].osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_CONTENT, content.any()),
+            ghostty_osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_CONTENT, _void(content)),
             "ghostty_osc_command_data",
         )
-        var truncated = _Out(UInt8(0))
+        var truncated = UInt8(0)
         _check(
-            ghostty_ffi()[].osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_TRUNCATED, truncated.any()),
+            ghostty_osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_TRUNCATED, _void(truncated)),
             "ghostty_osc_command_data",
         )
-        var terminator = _Out(GhosttyOscTerminator(0))
+        var terminator = GhosttyOscTerminator(0)
         _check(
-            ghostty_ffi()[].osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_TERMINATOR, terminator.any()),
+            ghostty_osc_command_data(self._ptr, GHOSTTY_OSC_DATA_UNKNOWN_TERMINATOR, _void(terminator)),
             "ghostty_osc_command_data",
         )
         var bytes = List[UInt8]()
-        var raw = content.value()
+        var raw = content
         if raw.len > 0:
             bytes.extend(Span(unsafe_ptr=raw.ptr, length=Int(raw.len)))
-        return UnknownOsc(bytes^, truncated.value() != 0, terminator.value())
+        return UnknownOsc(bytes^, truncated != 0, terminator)
 
 
 struct OscParser(Movable):
@@ -174,15 +183,27 @@ struct OscParser(Movable):
         Raises:
             Error: If the parser could not be created.
         """
-        self._ptr = ghostty_ffi()[].osc_new(_handle(allocator))
+        self._ptr = ghostty_osc_new(_handle(allocator))
         self._allocator = allocator^
 
     def __deinit__(deinit self):
         """Free the parser."""
-        ghostty_ffi()[].osc_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_osc_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
+
     def set_unknown_max_bytes(mut self, max_bytes: Int) raises:
         """Report OSC numbers the parser does not implement, keeping up to `max_bytes` of each.
 
@@ -211,17 +232,16 @@ struct OscParser(Movable):
         if max_bytes < 0:
             raise Error(t"max_bytes must not be negative, got {max_bytes}")
         var value = c_size_t(max_bytes)
-        var code = ghostty_ffi()[].osc_set(
-            self._ptr,
+        var code = ghostty_osc_set(
+            self.unsafe_ptr(),
             GHOSTTY_OSC_OPT_UNKNOWN_MAX_BYTES,
-            Pointer(to=value).unsafe_bitcast[NoneType]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            Optional(_void(value)),
         )
-        _ = value
         _check(code, "ghostty_osc_set")
 
     def reset(mut self):
         """Reset the parser to its initial state, discarding any partial sequence."""
-        ghostty_ffi()[].osc_reset(self._ptr)
+        ghostty_osc_reset(self.unsafe_ptr())
 
     def feed_byte(mut self, byte: UInt8):
         """Feed a single byte to the parser.
@@ -229,7 +249,7 @@ struct OscParser(Movable):
         Args:
             byte: The byte to feed.
         """
-        ghostty_ffi()[].osc_next(self._ptr, byte)
+        ghostty_osc_next(self.unsafe_ptr(), byte)
 
     def feed(mut self, data: StringSpan):
         """Feed a run of bytes to the parser.
@@ -238,7 +258,7 @@ struct OscParser(Movable):
             data: The bytes to feed.
         """
         for byte in data.as_bytes():
-            ghostty_ffi()[].osc_next(self._ptr, byte)
+            ghostty_osc_next(self.unsafe_ptr(), byte)
 
     def finish[
         origin: Origin, //
@@ -262,7 +282,8 @@ struct OscParser(Movable):
             so callers do not need to distinguish a NULL command from one
             tagged `GHOSTTY_OSC_COMMAND_INVALID`.
         """
-        var command = ghostty_ffi()[].osc_end(self._ptr, terminator)
+        # `_ptr`, not `unsafe_ptr()`: C changes the parser, but `self` may be borrowed immutably.
+        var command = ghostty_osc_end(self._ptr, terminator)
         if not command:
             return None
         return OscCommand[origin](Pointer(to=self), command.value())

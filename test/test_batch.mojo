@@ -10,27 +10,31 @@ from libghostty_mojo import (
     SelectionGesture,
     Terminal,
 )
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.screen import (
+from libghostty_mojo._ptr import _slot, _slots
+from libghostty_mojo.ghostty.render import ghostty_render_state_row_cells_get_multi
+from libghostty_mojo.ghostty.screen import ghostty_cell_get_multi, ghostty_row_get_multi
+from libghostty_mojo.ghostty.search import ghostty_search_get_multi
+from libghostty_mojo.ghostty.selection import ghostty_selection_gesture_get_multi
+from libghostty_mojo.ghostty.terminal import ghostty_terminal_get_multi
+from libghostty_mojo.ghostty.screen import (
     GHOSTTY_CELL_DATA_CODEPOINT,
     GHOSTTY_CELL_DATA_HAS_STYLING,
     GHOSTTY_CELL_DATA_HAS_TEXT,
     GHOSTTY_ROW_DATA_STYLED,
     GHOSTTY_ROW_DATA_WRAP,
 )
-from libghostty_mojo.c.search import GHOSTTY_SEARCH_DATA_STATUS, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES
-from libghostty_mojo.c.selection import (
+from libghostty_mojo.ghostty.search import GHOSTTY_SEARCH_DATA_STATUS, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES
+from libghostty_mojo.ghostty.selection import (
     GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT,
     GHOSTTY_SELECTION_GESTURE_DATA_DRAGGED,
 )
-from libghostty_mojo.c.terminal import (
+from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_TERMINAL_DATA_COLS,
     GHOSTTY_TERMINAL_DATA_CURSOR_X,
     GHOSTTY_TERMINAL_DATA_CURSOR_Y,
     GHOSTTY_TERMINAL_DATA_ROWS,
 )
-from libghostty_mojo.c.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, ImmutExternalPointer, MutExternalPointer
+from libghostty_mojo.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, MutExternalPointer
 
 
 struct Batch:
@@ -45,22 +49,12 @@ struct Batch:
         self.keys = keys.copy()
         self.slots = List[UInt64](length=len(keys), fill=0)
         self.values = []
-        var base = self.slots.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
         for i in range(len(keys)):
-            self.values.append(base.unsafe_offset(i).unsafe_bitcast[NoneType]())
+            self.values.append(_slot(self.slots[i]))
         self.written = 0
 
     def count(self) -> c_size_t:
         return c_size_t(len(self.keys))
-
-    def key_ptr(self) -> ImmutExternalPointer[Int32]:
-        return self.keys.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin]()
-
-    def value_ptr(mut self) -> MutExternalPointer[MutExternalPointer[NoneType]]:
-        return self.values.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
-
-    def written_ptr(mut self) -> Optional[MutExternalPointer[c_size_t]]:
-        return Pointer(to=self.written).unsafe_origin_cast[MutUntrackedOrigin]()
 
     def u8(self, i: Int) -> Int:
         return Int(self.slots[i] & 0xFF)
@@ -70,7 +64,6 @@ struct Batch:
 
     def u32(self, i: Int) -> Int:
         return Int(self.slots[i] & 0xFFFFFFFF)
-
 
 
 def styled_terminal() raises -> Terminal:
@@ -165,10 +158,19 @@ def test_cell_read() raises:
 def test_raw_terminal_get_multi() raises:
     var term = styled_terminal()
     var batch = Batch(
-        [GHOSTTY_TERMINAL_DATA_COLS, GHOSTTY_TERMINAL_DATA_ROWS, GHOSTTY_TERMINAL_DATA_CURSOR_X, GHOSTTY_TERMINAL_DATA_CURSOR_Y]
+        [
+            GHOSTTY_TERMINAL_DATA_COLS,
+            GHOSTTY_TERMINAL_DATA_ROWS,
+            GHOSTTY_TERMINAL_DATA_CURSOR_X,
+            GHOSTTY_TERMINAL_DATA_CURSOR_Y,
+        ]
     )
-    var code = ghostty_ffi()[].terminal_get_multi(
-        term._ptr, batch.count(), batch.key_ptr(), batch.value_ptr(), batch.written_ptr()
+    var code = ghostty_terminal_get_multi(
+        term.unsafe_ptr(),
+        batch.count(),
+        batch.keys.unsafe_ptr(),
+        _slots[origin_of(batch.slots)](batch.values),
+        Optional(Pointer(to=batch.written)),
     )
     assert_equal(code, GHOSTTY_SUCCESS)
     assert_equal(Int(batch.written), 4)
@@ -176,7 +178,6 @@ def test_raw_terminal_get_multi() raises:
     assert_equal(batch.u16(1), 3)
     assert_equal(batch.u16(2), term.cursor_x())
     assert_equal(batch.u16(3), term.cursor_y())
-    _ = term^
 
 
 def test_raw_cell_and_row_get_multi() raises:
@@ -184,8 +185,12 @@ def test_raw_cell_and_row_get_multi() raises:
     var at = GridRef(term, Point.active(1, 0))
     var cell = at.cell()
     var cells = Batch([GHOSTTY_CELL_DATA_CODEPOINT, GHOSTTY_CELL_DATA_HAS_TEXT, GHOSTTY_CELL_DATA_HAS_STYLING])
-    var code = ghostty_ffi()[].cell_get_multi(
-        cell.raw, cells.count(), cells.key_ptr(), cells.value_ptr(), cells.written_ptr()
+    var code = ghostty_cell_get_multi(
+        cell.raw,
+        cells.count(),
+        cells.keys.unsafe_ptr(),
+        _slots[origin_of(cells.slots)](cells.values),
+        Optional(Pointer(to=cells.written)),
     )
     assert_equal(code, GHOSTTY_SUCCESS)
     assert_equal(cells.u32(0), ord("b"))
@@ -194,7 +199,13 @@ def test_raw_cell_and_row_get_multi() raises:
 
     var row = at.row()
     var rows = Batch([GHOSTTY_ROW_DATA_WRAP, GHOSTTY_ROW_DATA_STYLED])
-    code = ghostty_ffi()[].row_get_multi(row.raw, rows.count(), rows.key_ptr(), rows.value_ptr(), rows.written_ptr())
+    code = ghostty_row_get_multi(
+        row.raw,
+        rows.count(),
+        rows.keys.unsafe_ptr(),
+        _slots[origin_of(rows.slots)](rows.values),
+        Optional(Pointer(to=rows.written)),
+    )
     assert_equal(code, GHOSTTY_SUCCESS)
     assert_equal(rows.u8(0), Int(row.wrapped()))
     assert_equal(rows.u8(1), 1)
@@ -206,8 +217,12 @@ def test_raw_search_get_multi() raises:
     search.set_needle("row")
     search.run()
     var batch = Batch([GHOSTTY_SEARCH_DATA_STATUS, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES])
-    var code = ghostty_ffi()[].search_get_multi(
-        search._ptr, batch.count(), batch.key_ptr(), batch.value_ptr(), batch.written_ptr()
+    var code = ghostty_search_get_multi(
+        search.unsafe_ptr(),
+        batch.count(),
+        batch.keys.unsafe_ptr(),
+        _slots[origin_of(batch.slots)](batch.values),
+        Optional(Pointer(to=batch.written)),
     )
     assert_equal(code, GHOSTTY_SUCCESS)
     assert_equal(Int32(batch.u32(0)), search.status())
@@ -218,13 +233,16 @@ def test_raw_selection_gesture_get_multi() raises:
     var term = styled_terminal()
     var gesture = SelectionGesture(term)
     var batch = Batch([GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT, GHOSTTY_SELECTION_GESTURE_DATA_DRAGGED])
-    var code = ghostty_ffi()[].selection_gesture_get_multi(
-        gesture._ptr, term._ptr, batch.count(), batch.key_ptr(), batch.value_ptr(), batch.written_ptr()
+    var code = ghostty_selection_gesture_get_multi(
+        gesture.unsafe_ptr(), term.unsafe_ptr(),
+        batch.count(),
+        batch.keys.unsafe_ptr(),
+        _slots[origin_of(batch.slots)](batch.values),
+        Optional(Pointer(to=batch.written)),
     )
     assert_equal(code, GHOSTTY_SUCCESS)
     assert_equal(batch.u8(0), 0)
     assert_equal(batch.u8(1), 0)
-    _ = gesture^
 
 
 def test_raw_batch_stops_at_missing_value() raises:
@@ -236,8 +254,12 @@ def test_raw_batch_stops_at_missing_value() raises:
     var cells = rows.cells()
     _ = cells.next()  # "a": default colors.
     var batch = Batch([6, 8])  # FG_COLOR (none), then HAS_STYLING.
-    var code = ghostty_ffi()[].render_state_row_cells_get_multi(
-        cells._ptr, batch.count(), batch.key_ptr(), batch.value_ptr(), batch.written_ptr()
+    var code = ghostty_render_state_row_cells_get_multi(
+        cells.unsafe_ptr(),
+        batch.count(),
+        batch.keys.unsafe_ptr(),
+        _slots[origin_of(batch.slots)](batch.values),
+        Optional(Pointer(to=batch.written)),
     )
     assert_equal(code, GHOSTTY_NO_VALUE)
     assert_equal(Int(batch.written), 0)

@@ -1,6 +1,7 @@
 """C type definitions and constants from `libghostty-vt`."""
 
 from std.ffi import c_char, c_int, c_size_t
+from libghostty_mojo.ghostty.api import ghostty
 
 comptime ImmutExternalPointer = Pointer[origin=ImmUntrackedOrigin, ...]
 """Type alias for immutable external pointers to untracked origin memory.
@@ -16,6 +17,11 @@ Parameters:
     T: The pointee type, inferred from usage context.
     address_space: The address space, inferred from usage context.
 """
+
+# Callables loaded by `_resolve` take each argument's C type from the value
+# passed, and a bare `None` is not a pointer. Pass this for a NULL pointer.
+comptime _NULL = Optional[ImmutExternalPointer[NoneType]](None)
+"""NULL `const void*`."""
 
 comptime GhosttyResult = c_int
 """Type alias for `libghostty-vt` result codes."""
@@ -46,9 +52,9 @@ Every `libghostty-vt` entry point that takes an allocator accepts NULL to mean
 "use the default allocator". Pass `CustomAllocator.handle()` for your own.
 """
 
-comptime GhosttyAllocatorAllocFn = def(
-    MutExternalPointer[NoneType], c_size_t, UInt8, UInt
-) abi("C") thin -> Optional[MutExternalPointer[UInt8]]
+comptime GhosttyAllocatorAllocFn = def(MutExternalPointer[NoneType], c_size_t, UInt8, UInt) abi("C") thin -> Optional[
+    MutExternalPointer[UInt8]
+]
 """C `GhosttyAllocatorAllocFn`: `(ctx, len, log2 alignment, return address) -> memory or NULL`."""
 comptime GhosttyAllocatorResizeFn = def(
     MutExternalPointer[NoneType], MutExternalPointer[UInt8], c_size_t, UInt8, c_size_t, UInt
@@ -102,6 +108,7 @@ struct GhosttyAllocatorRecord(TrivialRegisterPassable):
     var vtable: UInt
     """Address of the `GhosttyAllocatorVtable`."""
 
+
 # Opaque handle types. Each of these is a `struct Foo *` typedef in the C
 # headers, so they are all plain pointers on the Mojo side.
 comptime GhosttyOscParser = MutExternalPointer[NoneType]
@@ -145,7 +152,7 @@ comptime GhosttyColorPaletteIndex = UInt8
 
 
 @fieldwise_init
-struct GhosttyString(TrivialRegisterPassable):
+struct GhosttyString[origin: Origin](TrivialRegisterPassable):
     """A borrowed byte string. Mirrors the C `GhosttyString` struct.
 
     The memory is not owned by this struct; how long `ptr` stays valid is
@@ -155,9 +162,13 @@ struct GhosttyString(TrivialRegisterPassable):
     Several functions take or return this struct by value. At 16 bytes it is
     passed in two integer registers on both arm64 and x86-64, which Mojo's
     `abi("C")` lowering handles directly.
+
+    Parameters:
+        origin: The origin of the bytes: untracked for strings the library owns,
+            the Mojo value's own origin for strings passed in.
     """
 
-    var ptr: ImmutExternalPointer[UInt8]
+    var ptr: Pointer[UInt8, Self.origin]
     """Pointer to the string bytes."""
     var len: c_size_t
     """Length of the string in bytes."""
@@ -169,7 +180,18 @@ struct GhosttyString(TrivialRegisterPassable):
         Returns:
             A zero-length string. Its pointer is dangling and must not be read.
         """
-        return Self(ImmutExternalPointer[UInt8].unsafe_dangling(), 0)
+        return Self(Pointer[UInt8, Self.origin].unsafe_dangling(), 0)
+
+    def untracked(self) -> GhosttyExternalString:
+        """Drop the origin, for a string the library keeps or a callback returns.
+
+        Returns:
+            The same string. The caller must keep the bytes alive.
+        """
+        return GhosttyExternalString(
+            self.ptr.as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            self.len,
+        )
 
     def to_string(self) -> String:
         """Copy the bytes into an owned Mojo `String`.
@@ -182,6 +204,36 @@ struct GhosttyString(TrivialRegisterPassable):
         if self.len == 0:
             return String()
         return String(unsafe_from_utf8=Span(unsafe_ptr=self.ptr, length=Int(self.len)))
+
+
+comptime GhosttyExternalString = GhosttyString[ImmUntrackedOrigin]
+"""A string whose bytes the library owns."""
+
+
+def _c_str(text: StringSpan) -> GhosttyString[text.origin]:
+    """View text as a C string.
+
+    Args:
+        text: The text.
+
+    Returns:
+        The view, with the origin of the text.
+    """
+    return _c_bytes(text.as_bytes())
+
+
+def _c_bytes(data: Span[UInt8, _]) -> GhosttyString[data.origin]:
+    """View bytes as a C string.
+
+    Args:
+        data: The bytes.
+
+    Returns:
+        The view, with the origin of the bytes.
+    """
+    if len(data) == 0:
+        return GhosttyString[data.origin].empty()
+    return GhosttyString[data.origin](data.unsafe_ptr(), c_size_t(len(data)))
 
 
 @fieldwise_init
@@ -558,3 +610,53 @@ comptime GHOSTTY_OPTION_AS_ALT_LEFT = 2
 """Only the left option key is treated as alt."""
 comptime GHOSTTY_OPTION_AS_ALT_RIGHT = 3
 """Only the right option key is treated as alt."""
+
+
+def _check(code: GhosttyResult, operation: StaticString) raises:
+    """Raise if a `libghostty-vt` result code indicates failure.
+
+    Args:
+        code: The result code returned by the C API.
+        operation: The name of the operation, used in the error message.
+
+    Raises:
+        Error: If `code` is not `GHOSTTY_SUCCESS`.
+    """
+    if code == GHOSTTY_SUCCESS:
+        return
+    if code == GHOSTTY_OUT_OF_MEMORY:
+        raise Error(t"{operation} failed: out of memory")
+    if code == GHOSTTY_INVALID_VALUE:
+        raise Error(t"{operation} failed: invalid value")
+    if code == GHOSTTY_OUT_OF_SPACE:
+        raise Error(t"{operation} failed: buffer too small")
+    if code == GHOSTTY_NO_VALUE:
+        raise Error(t"{operation} failed: no value")
+    if code == GHOSTTY_IO_ERROR:
+        raise Error(t"{operation} failed: I/O error")
+    if code == GHOSTTY_LIMIT_EXCEEDED:
+        raise Error(t"{operation} failed: limit exceeded")
+    if code == GHOSTTY_REJECTED:
+        raise Error(t"{operation} failed: rejected by a safety check")
+    if code == GHOSTTY_UNSUPPORTED:
+        raise Error(t"{operation} failed: unsupported by this libghostty-vt build")
+    raise Error(t"{operation} failed: unknown result code {code}")
+
+
+def ghostty_sized_init(ptr: Optional[MutPointer[NoneType, _]], size: c_size_t):
+    """Zero a sized struct and store `size` in its `size` field, like `GHOSTTY_INIT_SIZED`.
+
+    Args:
+        ptr: The struct, or None to do nothing.
+        size: The struct's size in bytes.
+    """
+    ghostty()._fn_ghostty_sized_init(ptr, size)
+
+
+def ghostty_type_json() -> ImmutExternalPointer[c_char]:
+    """Get the loaded library's C type manifest: layouts, enum values and getter key types, as JSON.
+
+    Returns:
+        A NUL-terminated string valid for the life of the process.
+    """
+    return ghostty()._fn_ghostty_type_json()

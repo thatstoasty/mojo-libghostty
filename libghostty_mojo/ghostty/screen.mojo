@@ -5,8 +5,15 @@ The enum constants are generated from `ghostty/vt/screen.h`,
 """
 
 from std.ffi import c_int, c_size_t
-
-from libghostty_mojo.c.types import GhosttyColorRgb, ImmutExternalPointer, MutExternalPointer
+from libghostty_mojo.ghostty.api import ghostty
+from libghostty_mojo.ghostty.terminal import GhosttyTerminal
+from libghostty_mojo.ghostty.types import (
+    GhosttyColorRgb,
+    GhosttyResult,
+    ImmutExternalPointer,
+    MutExternalPointer,
+    _check,
+)
 
 comptime GhosttyCell = UInt64
 """A packed cell value. Read its fields with `ghostty_cell_get`."""
@@ -432,3 +439,319 @@ comptime GHOSTTY_POINT_TAG_SCREEN = 2
 comptime GHOSTTY_POINT_TAG_HISTORY = 3
 """Scrollback history only (before active area)."""
 
+
+def ghostty_cell_get(cell: GhosttyCell, data: GhosttyCellData, out_ptr: MutPointer[NoneType, _]) -> GhosttyResult:
+    """Read a field of a packed cell value.
+
+    Args:
+        cell: The cell value.
+        data: One of the `GHOSTTY_CELL_DATA_*` constants.
+        out_ptr: Where to write the value. Its type is listed on the data key.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_cell_get(cell, data, out_ptr)
+
+
+def ghostty_row_get(row: GhosttyRow, data: GhosttyRowData, out_ptr: MutPointer[NoneType, _]) -> GhosttyResult:
+    """Read a field of a row value.
+
+    Args:
+        row: The row value.
+        data: One of the `GHOSTTY_ROW_DATA_*` constants.
+        out_ptr: Where to write the value. Its type is listed on the data key.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_row_get(row, data, out_ptr)
+
+
+def ghostty_grid_ref_cell(
+    grid_ref: ImmPointer[GhosttyGridRef, _],
+    out_cell: MutPointer[GhosttyCell, _],
+) -> GhosttyResult:
+    """Get the cell a grid reference points at.
+
+    Args:
+        grid_ref: The grid reference.
+        out_cell: Where to write the cell.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_grid_ref_cell(grid_ref, out_cell)
+
+
+def ghostty_grid_ref_row(grid_ref: ImmPointer[GhosttyGridRef, _], out_row: MutPointer[GhosttyRow, _]) -> GhosttyResult:
+    """Get the row of the cell a grid reference points at.
+
+    Args:
+        grid_ref: The grid reference.
+        out_row: Where to write the row.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_grid_ref_row(grid_ref, out_row)
+
+
+def ghostty_grid_ref_graphemes(
+    grid_ref: ImmPointer[GhosttyGridRef, _],
+    buf: MutPointer[UInt32, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Copy the codepoints of the cell's grapheme cluster.
+
+    Args:
+        grid_ref: The grid reference.
+        buf: Where to write the codepoints.
+        buf_len: Capacity of `buf` in codepoints.
+        out_written: Receives the number written, or needed on `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_grid_ref_graphemes(grid_ref, buf, buf_len, out_written)
+
+
+def ghostty_grid_ref_hyperlink_uri(
+    grid_ref: ImmPointer[GhosttyGridRef, _],
+    buf: MutPointer[UInt8, _],
+    buf_len: c_size_t,
+    out_written: MutPointer[c_size_t, _],
+) -> GhosttyResult:
+    """Copy the cell's hyperlink URI. A cell without a link writes 0 bytes.
+
+    Args:
+        grid_ref: The grid reference.
+        buf: Where to write the URI bytes.
+        buf_len: Capacity of `buf` in bytes.
+        out_written: Receives the number written, or needed on `GHOSTTY_OUT_OF_SPACE`.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_grid_ref_hyperlink_uri(grid_ref, buf, buf_len, out_written)
+
+
+def ghostty_grid_ref_style(
+    grid_ref: ImmPointer[GhosttyGridRef, _],
+    out_style: MutPointer[GhosttyStyle, _],
+) -> GhosttyResult:
+    """Get the style of the cell a grid reference points at.
+
+    Args:
+        grid_ref: The grid reference.
+        out_style: Where to write the style.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_grid_ref_style(grid_ref, out_style)
+
+
+def ghostty_style_default(style: MutPointer[GhosttyStyle, _]):
+    """Reset a style to the default: no colors and no attributes.
+
+    Args:
+        style: The style to reset.
+    """
+    ghostty()._fn_ghostty_style_default(style)
+
+
+def ghostty_style_is_default(style: ImmPointer[GhosttyStyle, _]) -> Bool:
+    """Check whether a style is the default style.
+
+    Args:
+        style: The style to check.
+
+    Returns:
+        The result.
+    """
+    return ghostty()._fn_ghostty_style_is_default(style) != 0
+
+
+def ghostty_tracked_grid_ref_free(grid_ref: MutPointer[NoneType, _]):
+    """Free a tracked grid reference.
+
+    Args:
+        grid_ref: The tracked reference.
+    """
+    ghostty()._fn_ghostty_tracked_grid_ref_free(grid_ref)
+
+
+def ghostty_tracked_grid_ref_has_value(grid_ref: ImmPointer[NoneType, _]) -> Bool:
+    """Check whether a tracked grid reference still points at a cell.
+
+    Args:
+        grid_ref: The tracked reference.
+
+    Returns:
+        The result.
+    """
+    return ghostty()._fn_ghostty_tracked_grid_ref_has_value(grid_ref) != 0
+
+
+def ghostty_tracked_grid_ref_point(
+    grid_ref: ImmPointer[NoneType, _],
+    tag: GhosttyPointTag,
+    out_point: MutPointer[GhosttyPointCoordinate, _],
+) -> GhosttyResult:
+    """Get the position of a tracked grid reference.
+
+    Args:
+        grid_ref: The tracked reference.
+        tag: The coordinate system, one of the `GHOSTTY_POINT_TAG_*` constants.
+        out_point: Where to write the coordinate.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_tracked_grid_ref_point(grid_ref, tag, out_point)
+
+
+def ghostty_tracked_grid_ref_set(
+    grid_ref: MutPointer[NoneType, _],
+    terminal: ImmPointer[NoneType, _],
+    point: GhosttyPoint,
+) -> GhosttyResult:
+    """Move a tracked grid reference to a new point.
+
+    Args:
+        grid_ref: The tracked reference.
+        terminal: The terminal that created it.
+        point: The new point to track.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_tracked_grid_ref_set(grid_ref, terminal, point)
+
+
+def ghostty_tracked_grid_ref_snapshot(
+    grid_ref: ImmPointer[NoneType, _],
+    out_ref: MutPointer[GhosttyGridRef, _],
+) -> GhosttyResult:
+    """Snapshot a tracked grid reference into an untracked one.
+
+    Args:
+        grid_ref: The tracked reference.
+        out_ref: Where to write the untracked snapshot.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_tracked_grid_ref_snapshot(grid_ref, out_ref)
+
+
+def ghostty_terminal_grid_ref(
+    terminal: ImmPointer[NoneType, _],
+    point: GhosttyPoint,
+    out_ref: MutPointer[GhosttyGridRef, _],
+) -> GhosttyResult:
+    """Resolve a point to a grid reference.
+
+    Args:
+        terminal: The terminal.
+        point: The point to resolve.
+        out_ref: Where to write the reference.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_grid_ref(terminal, point, out_ref)
+
+
+def ghostty_terminal_grid_ref_track(
+    terminal: ImmPointer[NoneType, _],
+    point: GhosttyPoint,
+) raises -> GhosttyTrackedGridRef:
+    """Create a tracked grid reference that follows its cell.
+
+    Args:
+        terminal: The terminal.
+        point: The point to track.
+
+    Returns:
+        The new handle. The caller owns it and must free it.
+
+    Raises:
+        Error: If it could not be created.
+    """
+    var handle: Optional[GhosttyTrackedGridRef] = None
+    var code = ghostty()._fn_ghostty_terminal_grid_ref_track(terminal, point, Pointer(to=handle))
+    _check(code, "ghostty_terminal_grid_ref_track")
+    if not handle:
+        raise Error("ghostty_terminal_grid_ref_track succeeded but returned NULL")
+    return handle.value()
+
+
+def ghostty_terminal_point_from_grid_ref(
+    terminal: ImmPointer[NoneType, _],
+    grid_ref: ImmPointer[GhosttyGridRef, _],
+    tag: GhosttyPointTag,
+    out_point: MutPointer[GhosttyPointCoordinate, _],
+) -> GhosttyResult:
+    """Convert a grid reference to a point.
+
+    Args:
+        terminal: The terminal.
+        grid_ref: The grid reference.
+        tag: The coordinate system, one of the `GHOSTTY_POINT_TAG_*` constants.
+        out_point: Where to write the coordinate.
+
+    Returns:
+        The result code.
+    """
+    return ghostty()._fn_ghostty_terminal_point_from_grid_ref(terminal, grid_ref, tag, out_point)
+
+
+def ghostty_cell_get_multi(
+    cell: GhosttyCell,
+    count: c_size_t,
+    keys: ImmPointer[GhosttyCellData, _],
+    values: MutPointer[MutPointer[NoneType, _], _],
+    out_written: Optional[MutPointer[c_size_t, _]],
+) -> GhosttyResult:
+    """Read several values from a cell value in one call.
+
+    Processing stops at the first key that fails, including one with no value.
+
+    Args:
+        cell: The cell.
+        count: How many keys there are.
+        keys: The `GHOSTTY_CELL_DATA_*` constants to read.
+        values: One output pointer per key, each of the type its key documents.
+        out_written: Receives how many values were written, or None.
+
+    Returns:
+        `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+    """
+    return ghostty()._fn_ghostty_cell_get_multi(cell, count, keys, values, out_written)
+
+
+def ghostty_row_get_multi(
+    row: GhosttyRow,
+    count: c_size_t,
+    keys: ImmPointer[GhosttyRowData, _],
+    values: MutPointer[MutPointer[NoneType, _], _],
+    out_written: Optional[MutPointer[c_size_t, _]],
+) -> GhosttyResult:
+    """Read several values from a row value in one call.
+
+    Processing stops at the first key that fails, including one with no value.
+
+    Args:
+        row: The row.
+        count: How many keys there are.
+        keys: The `GHOSTTY_ROW_DATA_*` constants to read.
+        values: One output pointer per key, each of the type its key documents.
+        out_written: Receives how many values were written, or None.
+
+    Returns:
+        `GHOSTTY_SUCCESS` if every key succeeded, otherwise the result of the first that failed.
+    """
+    return ghostty()._fn_ghostty_row_get_multi(row, count, keys, values, out_written)

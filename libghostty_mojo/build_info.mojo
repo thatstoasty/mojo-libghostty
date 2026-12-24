@@ -17,10 +17,10 @@ def main() raises:
 
 from std.ffi import c_char, c_size_t
 
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.build_info import (
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.build_info import ghostty_build_info, ghostty_version
+from libghostty_mojo.ghostty.types import _check
+from libghostty_mojo.ghostty.build_info import (
     GHOSTTY_BUILD_INFO_FEATURE_COLOR,
     GHOSTTY_BUILD_INFO_FEATURE_FORMATTER,
     GHOSTTY_BUILD_INFO_FEATURE_GLYPH_PROTOCOL,
@@ -43,8 +43,8 @@ from libghostty_mojo.c.build_info import (
     GhosttyBuildInfo,
     GhosttyOptimizeMode,
 )
-from libghostty_mojo.c.raw_bindings import c_bool
-from libghostty_mojo.c.types import GHOSTTY_UNSUPPORTED, GhosttyString, ImmutExternalPointer
+from libghostty_mojo.ghostty.handle import c_bool
+from libghostty_mojo.ghostty.types import GHOSTTY_UNSUPPORTED, GhosttyExternalString, ImmutExternalPointer
 
 
 def version() -> String:
@@ -56,7 +56,7 @@ def version() -> String:
     Returns:
         The version, such as `"1.1.0"`, or `"1.2.0-dev+abc1234"` for a development build.
     """
-    var text = ghostty_ffi()[].version().unsafe_bitcast[UInt8]()
+    var text = ghostty_version().unsafe_bitcast[UInt8]()
     var length = 0
     while text[unsafe_offset=length] != 0:
         length += 1
@@ -75,12 +75,12 @@ def _flag(data: GhosttyBuildInfo) raises -> Bool:
     Raises:
         Error: If the query failed.
     """
-    var value = _Out(c_bool(0))
-    var code = ghostty_ffi()[].build_info(data, value.any())
+    var value = c_bool(0)
+    var code = ghostty_build_info(data, _void(value))
     if code == GHOSTTY_UNSUPPORTED:
         return False
     _check(code, "ghostty_build_info")
-    return value.value() != 0
+    return value != 0
 
 
 def _number(data: GhosttyBuildInfo) raises -> Int:
@@ -95,9 +95,9 @@ def _number(data: GhosttyBuildInfo) raises -> Int:
     Raises:
         Error: If the query failed.
     """
-    var value = _Out(c_size_t(0))
-    _check(ghostty_ffi()[].build_info(data, value.any()), "ghostty_build_info")
-    return Int(value.value())
+    var value = c_size_t(0)
+    _check(ghostty_build_info(data, _void(value)), "ghostty_build_info")
+    return Int(value)
 
 
 def _text(data: GhosttyBuildInfo) raises -> String:
@@ -112,9 +112,9 @@ def _text(data: GhosttyBuildInfo) raises -> String:
     Raises:
         Error: If the query failed.
     """
-    var value = _Out(GhosttyString.empty())
-    _check(ghostty_ffi()[].build_info(data, value.any()), "ghostty_build_info")
-    return value.value().to_string()
+    var value = GhosttyExternalString.empty()
+    _check(ghostty_build_info(data, _void(value)), "ghostty_build_info")
+    return value.to_string()
 
 
 @fieldwise_init
@@ -172,8 +172,8 @@ def build_info() raises -> BuildInfo:
     Raises:
         Error: If a query failed.
     """
-    var optimize = _Out(GhosttyOptimizeMode(0))
-    _check(ghostty_ffi()[].build_info(GHOSTTY_BUILD_INFO_OPTIMIZE, optimize.any()), "ghostty_build_info")
+    var optimize = GhosttyOptimizeMode(0)
+    _check(ghostty_build_info(GHOSTTY_BUILD_INFO_OPTIMIZE, _void(optimize)), "ghostty_build_info")
     return BuildInfo(
         _text(GHOSTTY_BUILD_INFO_VERSION_STRING),
         _number(GHOSTTY_BUILD_INFO_VERSION_MAJOR),
@@ -181,7 +181,7 @@ def build_info() raises -> BuildInfo:
         _number(GHOSTTY_BUILD_INFO_VERSION_PATCH),
         _text(GHOSTTY_BUILD_INFO_VERSION_PRE),
         _text(GHOSTTY_BUILD_INFO_VERSION_BUILD),
-        optimize.value(),
+        optimize,
         _flag(GHOSTTY_BUILD_INFO_SIMD),
         _flag(GHOSTTY_BUILD_INFO_KITTY_GRAPHICS),
         _flag(GHOSTTY_BUILD_INFO_TMUX_CONTROL_MODE),

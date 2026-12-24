@@ -17,20 +17,13 @@ from std import os
 from std.ffi import OwnedDLHandle, RTLD, c_int
 from std.sys import CompilationTarget
 
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.raw_bindings import _load_symbol
-from libghostty_mojo.c.types import ImmutExternalPointer, MutExternalPointer
+from libghostty_mojo.ghostty.types import ImmutExternalPointer, MutExternalPointer
 
 comptime DEFAULT_MAX_PNG_BYTES = 256 * 1024 * 1024
 """The default limit on a decoded image's RGBA size: 256 MiB."""
 
 comptime _SIGNATURE_TAIL = "PNG\r\n\x1a\n"
 """The 7 bytes after the 0x89 byte that every PNG file starts with."""
-
-comptime _uncompress = def(
-    MutExternalPointer[UInt8], MutExternalPointer[UInt64], ImmutExternalPointer[UInt8], UInt64
-) abi("C") thin -> c_int
-"""zlib's `uncompress(dest, &dest_len, source, source_len)`."""
 
 
 @fieldwise_init
@@ -105,20 +98,14 @@ def _inflate(compressed: List[UInt8], size: Int) raises -> List[UInt8]:
         Error: If the stream is corrupt or not exactly `size` bytes inflated.
     """
     var lib = _zlib()
-    var uncompress = _load_symbol[_uncompress](lib, "uncompress")
     var inflated = List[UInt8](length=size, fill=0)
-    var inflated_len = _Out(UInt64(size))
-    var code = uncompress(
-        inflated.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-        inflated_len.ptr(),
-        compressed.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
-        UInt64(len(compressed)),
+    var inflated_len = UInt64(size)
+    var code = lib.get_function[c_int]("uncompress")(
+        inflated.unsafe_ptr(), Pointer(to=inflated_len), compressed.unsafe_ptr(), UInt64(len(compressed))
     )
-    _ = compressed
-    _ = lib^
     if code != 0:
         raise Error(t"PNG image data is corrupt (zlib error {code})")
-    if Int(inflated_len.value()) != size:
+    if Int(inflated_len) != size:
         raise Error("PNG image data is shorter than its header says")
     return inflated^
 

@@ -8,7 +8,7 @@ from libghostty_mojo import (
     Terminal,
     TerminalEffects,
 )
-from libghostty_mojo.c.effects import GHOSTTY_COLOR_SCHEME_DARK, GhosttyColorScheme, GhosttySizeReportSize
+from libghostty_mojo.ghostty.effects import GHOSTTY_COLOR_SCHEME_DARK, GhosttyColorScheme, GhosttySizeReportSize
 
 
 struct App(TerminalEffects):

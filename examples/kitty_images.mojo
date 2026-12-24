@@ -1,7 +1,7 @@
 """Draw Kitty graphics images: list placements in drawing order, cache textures, and play an animation."""
 
 from libghostty_mojo import KittyGraphics, RenderState, Terminal
-from libghostty_mojo.c.render import (
+from libghostty_mojo.ghostty.render import (
     GHOSTTY_IMAGE_LAYER_ABOVE_TEXT,
     GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND,
     GHOSTTY_IMAGE_LAYER_BELOW_TEXT,
@@ -45,7 +45,9 @@ struct TextureCache:
         self.uploaded.append(key)
 
 
-def draw_frame(mut state: RenderState, terminal: Terminal, mut textures: TextureCache, mut last_generation: UInt64) raises:
+def draw_frame(
+    mut state: RenderState, terminal: Terminal, mut textures: TextureCache, mut last_generation: UInt64
+) raises:
     state.update(terminal)
     var generation = state.image_placements_generation()
     if generation == last_generation:

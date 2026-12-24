@@ -1,12 +1,12 @@
 """Draw a terminal frame from a render state, and turn mouse clicks into input for the program."""
 
 from libghostty_mojo import MouseEncoder, MouseEvent, RenderState, Terminal
-from libghostty_mojo.c.mouse import (
+from libghostty_mojo.ghostty.mouse import (
     GHOSTTY_MOUSE_ACTION_RELEASE,
     GHOSTTY_MOUSE_BUTTON_LEFT,
     GhosttyMouseEncoderSize,
 )
-from libghostty_mojo.c.render import GHOSTTY_RENDER_STATE_DIRTY_FALSE
+from libghostty_mojo.ghostty.render import GHOSTTY_RENDER_STATE_DIRTY_FALSE
 
 comptime CELL_W = 10
 comptime CELL_H = 20

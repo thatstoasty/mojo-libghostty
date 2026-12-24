@@ -3,12 +3,35 @@
 from std.ffi import c_size_t
 
 from libghostty_mojo.allocator import CustomAllocator, _handle
-from libghostty_mojo._ptr import _Out
-from libghostty_mojo.c.api import ghostty_ffi
-from libghostty_mojo.c.bindings import _check
-from libghostty_mojo.c.keys import GHOSTTY_KEY_UNIDENTIFIED
+from libghostty_mojo._ptr import _void
+from libghostty_mojo.ghostty.keys import (
+    ghostty_key_encoder_encode,
+    ghostty_key_encoder_free,
+    ghostty_key_encoder_new,
+    ghostty_key_encoder_set,
+    ghostty_key_encoder_set_from_terminal,
+    ghostty_key_event_free,
+    ghostty_key_event_get_action,
+    ghostty_key_event_get_composing,
+    ghostty_key_event_get_consumed_mods,
+    ghostty_key_event_get_key,
+    ghostty_key_event_get_mods,
+    ghostty_key_event_get_unshifted_codepoint,
+    ghostty_key_event_get_utf8,
+    ghostty_key_event_new,
+    ghostty_key_event_set_action,
+    ghostty_key_event_set_composing,
+    ghostty_key_event_set_consumed_mods,
+    ghostty_key_event_set_key,
+    ghostty_key_event_set_mods,
+    ghostty_key_event_set_unshifted_codepoint,
+    ghostty_key_event_set_utf8,
+)
+from libghostty_mojo.ghostty.types import _NULL
+from libghostty_mojo.ghostty.types import _c_str, _check
+from libghostty_mojo.ghostty.keys import GHOSTTY_KEY_UNIDENTIFIED
 from libghostty_mojo.terminal import Terminal
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_KEY_ACTION_PRESS,
     GHOSTTY_KEY_ENCODER_OPT_ALT_ESC_PREFIX,
     GHOSTTY_KEY_ENCODER_OPT_BACKARROW_KEY_MODE,
@@ -29,7 +52,6 @@ from libghostty_mojo.c.types import (
     GhosttyKittyKeyFlags,
     GhosttyMods,
     GhosttyOptionAsAlt,
-    GhosttyString,
 )
 
 comptime _ENCODE_INITIAL_CAPACITY = 128
@@ -46,8 +68,8 @@ struct KeyEvent(Movable):
 
     ```mojo
     from libghostty_mojo import KeyEvent
-    from libghostty_mojo.c.keys import GHOSTTY_KEY_ENTER
-    from libghostty_mojo.c.types import GHOSTTY_MODS_CTRL
+    from libghostty_mojo.ghostty.keys import GHOSTTY_KEY_ENTER
+    from libghostty_mojo.ghostty.types import GHOSTTY_MODS_CTRL
 
     def main() raises:
         var event = KeyEvent()
@@ -72,25 +94,37 @@ struct KeyEvent(Movable):
         Raises:
             Error: If the event could not be created.
         """
-        self._ptr = ghostty_ffi()[].key_event_new(_handle(allocator))
+        self._ptr = ghostty_key_event_new(_handle(allocator))
         self._allocator = allocator^
         self._utf8 = String()
-        ghostty_ffi()[].key_event_set_action(self._ptr, GHOSTTY_KEY_ACTION_PRESS)
-        ghostty_ffi()[].key_event_set_key(self._ptr, GHOSTTY_KEY_UNIDENTIFIED)
+        ghostty_key_event_set_action(self._ptr, GHOSTTY_KEY_ACTION_PRESS)
+        ghostty_key_event_set_key(self._ptr, GHOSTTY_KEY_UNIDENTIFIED)
 
     def __deinit__(deinit self):
         """Free the event."""
-        ghostty_ffi()[].key_event_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_key_event_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
+
     def set_action(mut self, action: GhosttyKeyAction):
         """Set whether this is a press, release or repeat.
 
         Args:
             action: One of the `GHOSTTY_KEY_ACTION_*` constants.
         """
-        ghostty_ffi()[].key_event_set_action(self._ptr, action)
+        ghostty_key_event_set_action(self.unsafe_ptr(), action)
 
     def action(self) -> GhosttyKeyAction:
         """Get whether this is a press, release or repeat.
@@ -98,23 +132,23 @@ struct KeyEvent(Movable):
         Returns:
             One of the `GHOSTTY_KEY_ACTION_*` constants.
         """
-        return ghostty_ffi()[].key_event_get_action(self._ptr)
+        return ghostty_key_event_get_action(self.unsafe_ptr())
 
     def set_key(mut self, key: GhosttyKey):
         """Set the physical key.
 
         Args:
-            key: One of the `GHOSTTY_KEY_*` constants from `libghostty_mojo.c.keys`.
+            key: One of the `GHOSTTY_KEY_*` constants from `libghostty_mojo.ghostty.keys`.
         """
-        ghostty_ffi()[].key_event_set_key(self._ptr, key)
+        ghostty_key_event_set_key(self.unsafe_ptr(), key)
 
     def key(self) -> GhosttyKey:
         """Get the physical key.
 
         Returns:
-            One of the `GHOSTTY_KEY_*` constants from `libghostty_mojo.c.keys`.
+            One of the `GHOSTTY_KEY_*` constants from `libghostty_mojo.ghostty.keys`.
         """
-        return ghostty_ffi()[].key_event_get_key(self._ptr)
+        return ghostty_key_event_get_key(self.unsafe_ptr())
 
     def set_mods(mut self, mods: GhosttyMods):
         """Set the modifiers held during this event.
@@ -122,7 +156,7 @@ struct KeyEvent(Movable):
         Args:
             mods: A bitmask of `GHOSTTY_MODS_*` constants.
         """
-        ghostty_ffi()[].key_event_set_mods(self._ptr, mods)
+        ghostty_key_event_set_mods(self.unsafe_ptr(), mods)
 
     def mods(self) -> GhosttyMods:
         """Get the modifiers held during this event.
@@ -130,7 +164,7 @@ struct KeyEvent(Movable):
         Returns:
             A bitmask of `GHOSTTY_MODS_*` constants.
         """
-        return ghostty_ffi()[].key_event_get_mods(self._ptr)
+        return ghostty_key_event_get_mods(self.unsafe_ptr())
 
     def set_consumed_mods(mut self, mods: GhosttyMods):
         """Set the modifiers consumed while translating this event to text.
@@ -138,7 +172,7 @@ struct KeyEvent(Movable):
         Args:
             mods: A bitmask of `GHOSTTY_MODS_*` constants.
         """
-        ghostty_ffi()[].key_event_set_consumed_mods(self._ptr, mods)
+        ghostty_key_event_set_consumed_mods(self.unsafe_ptr(), mods)
 
     def consumed_mods(self) -> GhosttyMods:
         """Get the modifiers consumed while translating this event to text.
@@ -146,7 +180,7 @@ struct KeyEvent(Movable):
         Returns:
             A bitmask of `GHOSTTY_MODS_*` constants.
         """
-        return ghostty_ffi()[].key_event_get_consumed_mods(self._ptr)
+        return ghostty_key_event_get_consumed_mods(self.unsafe_ptr())
 
     def set_composing(mut self, composing: Bool):
         """Set whether this event occurred during IME composition.
@@ -154,7 +188,7 @@ struct KeyEvent(Movable):
         Args:
             composing: True if the event occurred while composing.
         """
-        ghostty_ffi()[].key_event_set_composing(self._ptr, composing)
+        ghostty_key_event_set_composing(self.unsafe_ptr(), composing)
 
     def composing(self) -> Bool:
         """Get whether this event occurred during IME composition.
@@ -162,7 +196,7 @@ struct KeyEvent(Movable):
         Returns:
             True if the event occurred while composing.
         """
-        return ghostty_ffi()[].key_event_get_composing(self._ptr)
+        return ghostty_key_event_get_composing(self.unsafe_ptr())
 
     def set_unshifted_codepoint(mut self, codepoint: UInt32):
         """Set the codepoint this key would produce with no modifiers applied.
@@ -170,7 +204,7 @@ struct KeyEvent(Movable):
         Args:
             codepoint: The unshifted Unicode codepoint.
         """
-        ghostty_ffi()[].key_event_set_unshifted_codepoint(self._ptr, codepoint)
+        ghostty_key_event_set_unshifted_codepoint(self.unsafe_ptr(), codepoint)
 
     def unshifted_codepoint(self) -> UInt32:
         """Get the codepoint this key would produce with no modifiers applied.
@@ -178,7 +212,7 @@ struct KeyEvent(Movable):
         Returns:
             The unshifted Unicode codepoint.
         """
-        return ghostty_ffi()[].key_event_get_unshifted_codepoint(self._ptr)
+        return ghostty_key_event_get_unshifted_codepoint(self.unsafe_ptr())
 
     def set_utf8(mut self, var text: String) raises:
         """Set the text this key press produces. An empty string clears it.
@@ -193,13 +227,9 @@ struct KeyEvent(Movable):
             Error: If the library rejected the text.
         """
         self._utf8 = text^
-        var utf8 = GhosttyString.empty()
-        if self._utf8.byte_length() > 0:
-            utf8 = GhosttyString(
-                self._utf8.unsafe_ptr().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
-                c_size_t(self._utf8.byte_length()),
-            )
-        _check(ghostty_ffi()[].key_event_set_utf8(self._ptr, utf8), "ghostty_key_event_set_utf8")
+        # The library keeps this pointer, so it stays valid through `_utf8`, not an origin.
+        var utf8 = _c_str(self._utf8).untracked()
+        _check(ghostty_key_event_set_utf8(self.unsafe_ptr(), utf8), "ghostty_key_event_set_utf8")
 
     def utf8(self) -> String:
         """Get the text this key press produces.
@@ -207,7 +237,7 @@ struct KeyEvent(Movable):
         Returns:
             An owned copy of the text, empty if none is set.
         """
-        return ghostty_ffi()[].key_event_get_utf8(self._ptr).to_string()
+        return ghostty_key_event_get_utf8(self.unsafe_ptr()).to_string()
 
 
 struct KeyEncoder(Movable):
@@ -215,7 +245,7 @@ struct KeyEncoder(Movable):
 
     ```mojo
     from libghostty_mojo import KeyEncoder, KeyEvent
-    from libghostty_mojo.c.keys import GHOSTTY_KEY_ARROW_UP
+    from libghostty_mojo.ghostty.keys import GHOSTTY_KEY_ARROW_UP
 
     def main() raises:
         var event = KeyEvent()
@@ -240,15 +270,27 @@ struct KeyEncoder(Movable):
         Raises:
             Error: If the encoder could not be created.
         """
-        self._ptr = ghostty_ffi()[].key_encoder_new(_handle(allocator))
+        self._ptr = ghostty_key_encoder_new(_handle(allocator))
         self._allocator = allocator^
 
     def __deinit__(deinit self):
         """Free the encoder."""
-        ghostty_ffi()[].key_encoder_free(self._ptr)
-        # Last: freeing above may call into the allocator, and Mojo would
-        # otherwise destroy this unused field before the body runs.
-        _ = self._allocator^
+        ghostty_key_encoder_free(self.unsafe_ptr())
+
+    def unsafe_ptr[self_origin: Origin, //](ref[self_origin] self) -> Pointer[NoneType, self_origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of this object, so it and everything it
+        holds stay alive until the call returns.
+
+        Parameters:
+            self_origin: The origin of this object.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[self_origin.mut]().unsafe_origin_cast[self_origin]()
+
     def _set[T: TrivialRegisterPassable](mut self, option: GhosttyKeyEncoderOption, value: T) raises:
         """Set an encoder option, passing `value` to C by pointer.
 
@@ -263,14 +305,11 @@ struct KeyEncoder(Movable):
             Error: If the library rejected the option or value.
         """
         var slot = value
-        var code = ghostty_ffi()[].key_encoder_set(
-            self._ptr,
+        var code = ghostty_key_encoder_set(
+            self.unsafe_ptr(),
             option,
-            Pointer(to=slot).unsafe_bitcast[NoneType]().as_imm().unsafe_origin_cast[ImmUntrackedOrigin](),
+            Optional(_void(slot)),
         )
-        # The untracked-origin cast hides this use of `slot` from Mojo, which
-        # would otherwise end its lifetime -- and drop the store -- before the call.
-        _ = slot
         _check(code, "ghostty_key_encoder_set")
 
     def _set_bool(mut self, option: GhosttyKeyEncoderOption, value: Bool) raises:
@@ -294,7 +333,7 @@ struct KeyEncoder(Movable):
         Raises:
             Error: If the library rejected the option.
         """
-        _check(ghostty_ffi()[].key_encoder_set(self._ptr, option, None), "ghostty_key_encoder_set")
+        _check(ghostty_key_encoder_set(self.unsafe_ptr(), option, _NULL), "ghostty_key_encoder_set")
 
     def set_cursor_key_application(mut self, value: Bool) raises:
         """Set whether cursor keys are in application mode.
@@ -412,7 +451,7 @@ struct KeyEncoder(Movable):
             Error: If the library rejected the call.
         """
         _check(
-            ghostty_ffi()[].key_encoder_set_from_terminal(self._ptr, terminal._ptr),
+            ghostty_key_encoder_set_from_terminal(self.unsafe_ptr(), terminal.unsafe_ptr()),
             "ghostty_key_encoder_set_from_terminal",
         )
 
@@ -430,20 +469,20 @@ struct KeyEncoder(Movable):
         """
         var buf = List[UInt8](length=_ENCODE_INITIAL_CAPACITY, fill=0)
         while True:
-            var written = _Out(c_size_t(0))
-            var code = ghostty_ffi()[].key_encoder_encode(
-                self._ptr,
-                event._ptr,
-                buf.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            var written = c_size_t(0)
+            var code = ghostty_key_encoder_encode(
+                self.unsafe_ptr(),
+                event.unsafe_ptr(),
+                buf.unsafe_ptr(),
                 c_size_t(len(buf)),
-                written.ptr(),
+                Pointer(to=written),
             )
 
             # A too-small buffer is reported as OUT_OF_SPACE, with `written` set
             # to the size actually required. Grow and retry.
-            if code == GHOSTTY_OUT_OF_SPACE and Int(written.value()) > len(buf):
-                buf = List[UInt8](length=Int(written.value()), fill=0)
+            if code == GHOSTTY_OUT_OF_SPACE and Int(written) > len(buf):
+                buf = List[UInt8](length=Int(written), fill=0)
                 continue
 
             _check(code, "ghostty_key_encoder_encode")
-            return String(unsafe_from_utf8=Span(buf)[0 : Int(written.value())])
+            return String(unsafe_from_utf8=Span(buf)[0 : Int(written)])

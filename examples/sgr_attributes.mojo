@@ -1,7 +1,7 @@
 """Decode SGR parameter sequences into styling attributes."""
 
 from libghostty_mojo import SgrParser
-from libghostty_mojo.c.types import (
+from libghostty_mojo.ghostty.types import (
     GHOSTTY_SGR_ATTR_BOLD,
     GHOSTTY_SGR_ATTR_DIRECT_COLOR_BG,
     GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG,

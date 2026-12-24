@@ -19,59 +19,45 @@ details.
 
 ## Bugs that needed workarounds
 
-### C writes through a pointer to a stack local are not seen
+### Not a Mojo bug: untracked origins hide C's reads and writes
 
-When a function passes a pointer to its own local (cast to an untracked
-origin) to a C call and then reads the local, Mojo may keep using the old
-value instead of what C wrote. Python ctypes confirmed the library did write
-it. Moving the local into a caller fixed it only some of the time: a loop in
-`Search` still read a stale length.
+These were first logged as three Mojo bugs: C writes to a local not being seen,
+stores that only C reads being dropped, and values being destroyed before the
+call that uses them. The cause is in these bindings. They cast pointers to
+`ImmUntrackedOrigin` / `MutUntrackedOrigin`, which tells Mojo the pointer has
+nothing to do with the value. Pointers that keep their real origin work, checked
+with a small C library at `-O0` and `-O3`.
 
-Workaround: every value C writes, including the handles the `*_new`
-constructors return, goes through an `_Out` heap slot
-(`libghostty_mojo/_ptr.mojo`) and is read back with `value()`.
+What the bindings do now:
 
-### Stores to a local that only C reads can be dropped
+- Raw wrapper functions take `ImmPointer[T, _]` and `MutPointer[T, _]`, and
+  callers pass `Pointer(to=local)`.
+- Library functions are loaded with `_resolve` as a `_DLCallable`, which fixes
+  only the return type, so the origin survives up to the call. A NULL argument
+  must be a typed `Optional`, never a bare `None`.
+- A type that owns a C object has an `unsafe_ptr()` that returns the handle with
+  the origin of `self`. This keeps the owner and all its fields alive through
+  the call, in `__deinit__` too, so `_ = self._allocator^` is not needed.
+- C structs that point to Mojo memory (`GhosttyString`, `GhosttyBuffer`,
+  `GhosttySelectionBuffer`, `GhosttyWriter`, `GhosttyPaste` and others) have an
+  `origin` parameter.
 
-A local whose only reader is C, through an untracked pointer, can have its
-store removed, because Mojo cannot see the read. This silently ignored key
-encoder options and left the render row walk empty. It also hits a field of a
-register-passable `self`.
+Untracked origins remain for memory the library owns and for pointers it keeps
+after the call: the SGR parameters, the key event text, the snapshot reader, the
+allocator record and the effects context. The effects context is a local, so
+`terminal.mojo` still ends those calls with `_ = ctx^`.
 
-Workaround: `_ = local` after the call, and copy `self` fields to a local
-first (as `GridRef` does).
+Mojo rejects a list of pointers to several mutable locals, because each element
+would alias all of them. Batch reads build the list untracked with `_slot` and
+put the combined origin back at the call with `_slots`
+(`libghostty_mojo/_ptr.mojo`).
 
-### Values are destroyed before a C call that uses them
+### Not a Mojo bug: `None` for an optional output pointer
 
-Mojo destroys a value right after its last use. When that last use is taking
-a pointer or a raw handle for a C call, the value is destroyed before the call
-runs:
-
-- An `_Out` slot that C only reads was freed before the call, so C read freed
-  memory. The color luminance functions returned 0.38 for white this way.
-- Passing `term._ptr` as a terminal's last use freed the terminal before
-  `ghostty_terminal_continuation_alloc` ran, which then returned zeroed bytes.
-  A C repro showed the library was fine.
-
-- A `__deinit__` destroys any field its body does not use *before* the body
-  runs. A type that freed its C object in `__deinit__` released its
-  `CustomAllocator` first, so the library freed memory into an allocator that
-  no longer existed, and the program crashed.
-
-Workaround: end the scope with `_ = slot^` or `_ = term^`, and end each
-`__deinit__` that frees C memory with `_ = self._allocator^`. Wrapper types that
-borrow a C object (`OscCommand`, `Formatter`, `GridRef`, `Selection`, `Search`
-and others) hold a `Pointer` back to their owner so it stays alive.
-
-### Passing `None` for an optional output pointer
-
-The C "pass NULL to ask for the size, then call again" pattern was dropped
-while working around the stale-read bug above, and the README advises against
-passing `None` for an `Optional[Pointer]` output buffer.
-
-Instead: the buffer helpers (`_read_buffer` in
-`libghostty_mojo/terminal.mojo`) start with a real 256-byte buffer and grow it
-on `GHOSTTY_OUT_OF_SPACE`.
+The C "pass NULL to ask for the size, then call again" pattern was dropped while
+working around the stale reads above. It works with real origins and a typed
+`Optional`. `Terminal.continuation` still starts with a 256-byte buffer and grows
+it on `GHOSTTY_OUT_OF_SPACE`, which usually saves a call.
 
 ## Gaps that shaped the API
 
@@ -96,9 +82,10 @@ on `GHOSTTY_OUT_OF_SPACE`.
   `Pointer(to=fn_var).unsafe_bitcast[UInt]()[]` (`_writer` in `terminal.mojo`,
   `_fn_ptr` in `effects.mojo`). `abi("C")` functions cannot capture state, so all
   state goes through the userdata address.
-- **`OwnedDLHandle.get_function` returns an untyped callable.** `_load_symbol`
-  in `libghostty_mojo/c/raw_bindings.mojo` restores each function's exact
-  signature and raises a clear error for a missing symbol.
+- **`OwnedDLHandle.get_function` returns an untyped callable.** It fixes only the
+  return type, so nothing checks the arguments against the C signature except
+  the raw wrapper functions. `_load_symbol` remains only for
+  `ghostty_sys_log_stderr`, which is passed to C as a function pointer.
 - **A struct with an `Optional` pointer field cannot be `TrivialRegisterPassable`.**
   Such structs are `ImplicitlyCopyable` instead.
 - **`Codepoint` cannot be built from an integer.** `codepoint_width` also takes a

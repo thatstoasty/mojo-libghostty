@@ -1,5 +1,6 @@
 from ghoul.ghostty.color import GHOSTTY_COLOR_NAMED_BRIGHT_WHITE, GhosttyColorPaletteMask
 from ghoul.ghostty.types import GhosttyColorRgb
+from harness import run_suite
 from std.testing import TestSuite, assert_almost_equal, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import (
@@ -138,4 +139,4 @@ def test_palette_mask() raises -> None:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

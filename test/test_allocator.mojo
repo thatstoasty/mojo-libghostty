@@ -1,6 +1,7 @@
 from ghoul.ghostty.selection import GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
 from ghoul.ghostty.sys import ghostty_alloc, ghostty_free
 from ghoul.ghostty.types import MutExternalPointer
+from harness import run_suite
 from std.memory import ArcPointer
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
@@ -251,4 +252,4 @@ def test_system_allocator_alignment() raises -> None:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

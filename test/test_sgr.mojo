@@ -11,6 +11,7 @@ from ghoul.ghostty.types import (
     GHOSTTY_SGR_UNDERLINE_SINGLE,
     GhosttyColorRgb,
 )
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
@@ -153,4 +154,4 @@ def test_parser_is_reusable() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

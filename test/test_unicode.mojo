@@ -1,4 +1,5 @@
 from ghoul.ghostty.unicode import ghostty_unicode_codepoint_width
+from harness import run_suite
 from std.testing import TestSuite, assert_equal
 
 from ghoul import codepoint_width, first_grapheme, text_width
@@ -51,4 +52,4 @@ def test_first_grapheme() raises -> None:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

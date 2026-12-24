@@ -6,6 +6,7 @@ from ghoul.ghostty.search import (
     GHOSTTY_SEARCH_STATUS_FEED_REQUIRED,
     GHOSTTY_SEARCH_STATUS_RUNNING,
 )
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from ghoul import Point, Search, Terminal
@@ -185,4 +186,4 @@ def test_new_output_needs_a_feed() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

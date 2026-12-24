@@ -5,6 +5,7 @@ from ghoul.ghostty.types import (
     GHOSTTY_OSC_TERMINATOR_BEL,
     GHOSTTY_OSC_TERMINATOR_ST,
 )
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from ghoul import OSC_TERMINATOR_BEL, OSC_TERMINATOR_ST, OscParser
@@ -159,4 +160,4 @@ def test_negative_unknown_limit_raises() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

@@ -17,6 +17,7 @@ from ghoul.ghostty.screen import (
     GhosttyStyle,
 )
 from ghoul.ghostty.types import GHOSTTY_SGR_UNDERLINE_CURLY, GHOSTTY_SGR_UNDERLINE_NONE, GhosttyColorRgb
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import Cell, GridRef, Point, Terminal, TrackedGridRef
@@ -245,4 +246,4 @@ def test_tracked_grid_ref_set() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

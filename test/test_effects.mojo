@@ -12,6 +12,7 @@ from ghoul.ghostty.effects import (
     GhosttySizeReportSize,
     GhosttyTerminalProgressState,
 )
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import (
@@ -347,4 +348,4 @@ def test_switching_effects_types() raises -> None:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

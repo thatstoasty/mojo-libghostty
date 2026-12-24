@@ -13,6 +13,7 @@ from ghoul.ghostty.selection import (
     GHOSTTY_SELECTION_ORDER_REVERSE,
 )
 from ghoul.ghostty.terminal import GHOSTTY_FORMATTER_FORMAT_PLAIN
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import (
@@ -288,4 +289,4 @@ def test_gesture_behaviors_and_boundary() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

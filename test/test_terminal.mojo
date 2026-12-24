@@ -14,6 +14,7 @@ from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_SCREEN_PRIMARY,
 )
 from ghoul.ghostty.types import GhosttyColorRgb
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import ByteWriter, Terminal
@@ -365,4 +366,4 @@ def test_format_empty_terminal() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

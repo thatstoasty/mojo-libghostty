@@ -18,6 +18,7 @@ from ghoul.ghostty.render import (
     GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_FIXED,
 )
 from ghoul.ghostty.types import MutExternalPointer
+from harness import run_suite
 from std.ffi import c_size_t
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
@@ -334,4 +335,4 @@ def test_image_get_multi() raises -> None:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

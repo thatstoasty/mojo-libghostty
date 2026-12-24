@@ -8,6 +8,7 @@ from ghoul.ghostty.render import (
 )
 from ghoul.ghostty.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GHOSTTY_CELL_WIDE_WIDE
 from ghoul.ghostty.types import GHOSTTY_SGR_UNDERLINE_SINGLE, GhosttyColorRgb
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import RenderState, Terminal
@@ -346,4 +347,4 @@ def test_raw_cells_before_next_raises() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

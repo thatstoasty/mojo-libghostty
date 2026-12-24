@@ -1,4 +1,5 @@
 from ghoul.ghostty.terminal import GhosttyTerminalWriteStop
+from harness import run_suite
 from std.sys import size_of
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
@@ -45,4 +46,4 @@ def test_bindings_match_loaded_library() raises -> None:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

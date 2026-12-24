@@ -1,3 +1,4 @@
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
 from ghoul import encode_paste, is_paste_safe
@@ -56,4 +57,4 @@ def test_encode_paste_long_text_grows_buffer() raises -> None:
     assert_equal(encode_paste(text, bracketed=True).byte_length(), 5000 + 12)
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

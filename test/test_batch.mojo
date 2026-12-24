@@ -23,6 +23,7 @@ from ghoul.ghostty.terminal import (
     ghostty_terminal_get_multi,
 )
 from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, MutExternalPointer
+from harness import run_suite
 from std.ffi import c_size_t
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
@@ -258,4 +259,4 @@ def test_raw_batch_stops_at_missing_value() raises:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

@@ -16,6 +16,7 @@ from ghoul.ghostty.mouse import (
     GhosttyMousePosition,
 )
 from ghoul.ghostty.types import GHOSTTY_MODS_CTRL, GHOSTTY_MODS_SHIFT
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
 from ghoul import MouseEncoder, MouseEvent, Terminal
@@ -177,4 +178,4 @@ def test_invalid_encoder_values_raise() raises -> None:
 
 
 def main() raises -> None:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

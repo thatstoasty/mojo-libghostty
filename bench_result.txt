@@ -1,0 +1,34 @@
+System: Darwin 27.2.0
+CPU: Apple M2 Max
+
+| name                           |    mean (ns) |     min (ns) |     max (ns) |    MiB/s |
+| ------------------------------ | -----------: | -----------: | -----------: | -------: |
+| terminal_create                |       7852.3 |       7299.4 |       9252.0 |        - |
+| terminal_write_plain           |      46265.6 |      45258.3 |      47043.7 |   1351.0 |
+| terminal_write_styled          |     273518.0 |     272530.9 |     274609.6 |    228.7 |
+| terminal_write_unicode         |     159311.5 |     159147.0 |     159502.6 |    392.8 |
+| terminal_write_redraw          |     428251.4 |     384871.4 |     529762.8 |    146.4 |
+| terminal_write_plain_effects   |      45665.5 |      45164.4 |      46654.8 |   1368.8 |
+| terminal_write_small           |         27.6 |         27.5 |         27.7 |        - |
+| terminal_write_small_effects   |         46.3 |         45.9 |         47.8 |        - |
+| render_update_line             |        110.4 |        109.5 |        113.0 |        - |
+| render_update_screen           |       4901.3 |       4849.0 |       4966.8 |        - |
+| render_read_frame              |        133.7 |        133.6 |        133.9 |        - |
+| render_cells_getters           |     381809.8 |     373863.8 |     394514.1 |        - |
+| render_cells_batch             |     175408.8 |     174512.4 |     176335.8 |        - |
+| render_cells_raw               |       2572.7 |       2550.6 |       2638.7 |        - |
+| render_text                    |     455957.2 |     451650.4 |     470451.1 |        - |
+| screen_plain_text              |     120796.4 |     120463.9 |     121331.3 |        - |
+| screen_grid_ref                |         88.9 |         87.2 |         91.9 |        - |
+| screen_select_word             |        117.2 |        116.4 |        117.7 |        - |
+| screen_search                  |     686110.3 |     685377.1 |     687668.6 |        - |
+| snapshot_encode                |      28197.8 |      28165.5 |      28253.8 |        - |
+| snapshot_decode                |      87192.0 |      84757.1 |      95063.8 |        - |
+| key_encode                     |         81.3 |         80.8 |         82.5 |        - |
+| mouse_encode                   |        112.3 |        111.4 |        115.6 |        - |
+| paste_encode                   |      66365.1 |      65708.9 |      67631.2 |    941.8 |
+| osc_parse                      |        401.3 |        398.4 |        410.6 |        - |
+| sgr_parse                      |        304.6 |        302.3 |        312.9 |        - |
+| text_width_plain               |    1265929.8 |    1258021.1 |    1284861.7 |     49.4 |
+| text_width_unicode             |     633754.1 |     623968.8 |     656952.6 |     98.7 |
+| check_layouts                  |     171763.2 |     168570.0 |     178834.5 |        - |

@@ -1,4 +1,5 @@
 from ghoul.ghostty.types import MutExternalPointer
+from harness import run_suite
 from std.ffi import _get_global
 from std.memory import Allocation, Layout, alloc, dealloc
 from std.testing import TestSuite, assert_equal, assert_false, assert_not_equal, assert_raises, assert_true
@@ -169,4 +170,4 @@ def test_secure_random_source() raises:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

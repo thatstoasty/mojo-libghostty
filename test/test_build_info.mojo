@@ -1,3 +1,4 @@
+from harness import run_suite
 from std.testing import TestSuite, assert_equal, assert_true
 
 from ghoul import build_info, version
@@ -27,4 +28,4 @@ def test_features_these_bindings_use() raises -> None:
 
 
 def main() raises:
-    TestSuite.discover_tests[__functions_in_module()]().run()
+    run_suite(TestSuite.discover_tests[__functions_in_module()]())

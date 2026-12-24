@@ -1,0 +1,86 @@
+[workspace]
+name = "ghoul"
+version = "0.1.0"
+description = "ghoul provides Mojo bindings for libghostty-vt."
+authors = ["Mikhail Tavarez <miktavarez@gmail.com>"]
+channels = ["conda-forge", "https://conda.modular.com/max"]
+# conda-forge builds libghostty-vt for linux-aarch64 against glibc 2.34.
+platforms = [
+    "osx-arm64",
+    { subdir = "linux-64", glibc = "2.34" },
+    { subdir = "linux-aarch64", glibc = "2.34" },
+]
+license = "MIT"
+license-file = "LICENSE"
+readme = "README.md"
+homepage = "https://github.com/thatstoasty/ghoul"
+repository = "https://github.com/thatstoasty/ghoul"
+preview = ["pixi-build"]
+
+[tasks]
+tests = "mkdir -p build && mojo build -I test scripts/run_tests.mojo -o build/run_tests && ./build/run_tests"
+# Extra arguments go to the runner: --filter TEXT, --print-relative, --overwrite (see benchmarks/run.mojo).
+benchmarks = "mkdir -p build && mojo build -I . -I benchmarks benchmarks/run.mojo -o build/benchmarks && ./build/benchmarks"
+# Builds every example, then runs them. Pass example files to run only those.
+examples = "sh scripts/run_examples.sh"
+
+# Checks the constants and struct layouts in ghoul/ghostty against the installed C headers.
+cabi_check = "python3 scripts/cabi_check.py"
+# Builds and runs every test with libghostty-vt linked statically. Pass test files to run only those.
+tests_static = "sh scripts/test_static.sh"
+# Built rather than `mojo run`, which makes each `mojo build` it starts several times slower.
+test_readme_examples = "mkdir -p build && mojo build scripts/test_readme_examples.mojo -o build/test_readme_examples && ./build/test_readme_examples"
+
+# Linting and Formatting
+[feature.lint.tasks]
+lint_docs = "mojo doc --Werror --diagnose-missing-doc-strings -o /dev/null ghoul"
+check_imports = "python3 scripts/check_unused_imports.py"
+mojo_format = "mojo format ghoul --line-length 120"
+sort_imports = "isort **/*.mojo -m 3 --line-length 120 --lines-after-imports 2 --trailing-comma"
+format = [{ task = "mojo_format" }, { task = "sort_imports" }]
+
+[package]
+name = { workspace = true }
+version = { workspace = true }
+description = { workspace = true }
+authors = { workspace = true }
+homepage = { workspace = true }
+license = { workspace = true }
+license-file = { workspace = true }
+readme = { workspace = true }
+repository = { workspace = true }
+publish = true
+
+[package.build]
+backend = { name = "pixi-build-mojo", version = ">=0.2.10.20261221", channels = ["https://prefix.dev/pixi-build-backends", "conda-forge"] }
+
+[dependencies]
+mojo = ">=1.3.0,<1.4.0"
+# Also a workspace dependency (not just a package host-dependency) so that
+# `pixi run tests` / `pixi run examples`, which run against the sources with
+# `-I .`, can dlopen the library out of $CONDA_PREFIX/lib.
+libghostty-vt = "==1.1.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
+
+[package.build-dependencies]
+mojo-compiler =  ">=1.3.0,<1.4.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
+
+[package.host-dependencies]
+mojo-compiler =  ">=1.3.0,<1.4.0"
+# libghostty-vt follows semver since vt-1.0.0 (SONAME libghostty-vt.1), but
+# the bindings target the 1.1 API surface, so keep this pin exact for now.
+libghostty-vt = "==1.1.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
+
+[package.run-dependencies]
+mojo-compiler =  ">=1.3.0,<1.4.0"
+libghostty-vt = "==1.1.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
+
+[feature.lint.dependencies]
+isort = ">=8.0.1,<9"
+
+[environments]
+default = { solve-group = "default" }
+lint = { features = ["lint"], solve-group = "default" }

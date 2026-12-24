@@ -1,0 +1,11 @@
+# pixi
+.pixi/
+*.conda
+
+# local package builds
+output/
+
+# mojo
+build/
+kgen.trace.json*
+*.mojopkg

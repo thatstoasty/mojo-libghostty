@@ -1,0 +1,49 @@
+name: Test ghoul
+
+on:
+  pull_request:
+    paths:
+      - ghoul/**
+      - test/**
+      - examples/**
+      - scripts/cabi_check.py
+      - scripts/run_examples.sh
+      - pixi.lock
+      - pixi.toml
+      - .github/workflows/test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-64, runner: ubuntu-latest }
+          - { platform: linux-aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.87.0
+          cache: true
+
+      - name: Check C ABI against ghostty/vt.h
+        run: pixi run cabi_check
+
+      - name: Test
+        run: pixi run tests
+
+      - name: Examples
+        run: pixi run examples

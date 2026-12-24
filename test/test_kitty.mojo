@@ -327,7 +327,7 @@ def test_image_get_multi() raises -> None:
     var values: List[MutExternalPointer[NoneType]] = [_slot(width), _slot(height)]
     var written = c_size_t(0)
     var code = ghostty_kitty_graphics_image_get_multi(
-        image._ptr,
+        image.unsafe_ptr(),
         c_size_t(2),
         keys.unsafe_ptr(),
         _slots[origin_of(width, height)](values),

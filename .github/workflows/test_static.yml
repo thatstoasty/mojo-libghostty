@@ -1,0 +1,36 @@
+name: test static
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ghoul/**
+      - test/**
+      - scripts/test_static.sh
+      - pixi.lock
+      - pixi.toml
+      - recipe/**
+      - .github/actions/setup/**
+      - .github/workflows/test_static.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # libghostty-vt is only packaged for osx-arm64 so far; see `platforms` in pixi.toml.
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+
+      - name: Test with libghostty-vt linked statically
+        run: pixi run tests_static

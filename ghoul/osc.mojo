@@ -81,6 +81,17 @@ struct OscCommand[origin: Origin](Copyable, Movable):
     var _ptr: GhosttyOscCommand
     """The underlying command handle, borrowed from the parser."""
 
+    def unsafe_ptr(self) -> Pointer[NoneType, Self.origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of the parser, so it stays alive until
+        the call returns.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[Self.origin.mut]().unsafe_origin_cast[Self.origin]()
+
     def type(self) -> GhosttyOscCommandType:
         """Get the type of this command.
 

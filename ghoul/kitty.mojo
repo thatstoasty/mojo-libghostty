@@ -134,6 +134,17 @@ struct KittyGraphics[origin: ImmOrigin](TrivialRegisterPassable):
         self._terminal = Pointer(to=terminal)
         self._ptr = _storage(terminal)
 
+    def unsafe_ptr(self) -> Pointer[NoneType, Self.origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of the terminal, so it stays alive until
+        the call returns.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[Self.origin.mut]().unsafe_origin_cast[Self.origin]()
+
     def generation(self) raises -> UInt64:
         """Get a value that changes whenever a program sends, replaces, places or deletes an image.
 
@@ -210,6 +221,17 @@ struct KittyImage[origin: ImmOrigin](TrivialRegisterPassable):
         """
         self._terminal = terminal
         self._ptr = ptr
+
+    def unsafe_ptr(self) -> Pointer[NoneType, Self.origin]:
+        """Get the handle to pass to raw calls.
+
+        The pointer carries the origin of the terminal, so it stays alive until
+        the call returns.
+
+        Returns:
+            The handle.
+        """
+        return self._ptr.unsafe_mut_cast[Self.origin.mut]().unsafe_origin_cast[Self.origin]()
 
     def _get[T: Copyable & Deinitable](self, data: GhosttyKittyGraphicsImageData, initial: T) raises -> Optional[T]:
         """Read one data key.

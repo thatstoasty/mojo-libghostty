@@ -6,5 +6,6 @@
 output/
 
 # mojo
+build/
 kgen.trace.json*
 *.mojopkg

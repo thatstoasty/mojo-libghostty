@@ -2,7 +2,7 @@
 
 from std import os
 from std.ffi import OwnedDLHandle, RTLD, _DLCallable, c_char, c_size_t
-from std.sys import CompilationTarget, get_defined_string
+from std.sys import CompilationTarget, get_defined_bool, get_defined_string
 
 from ghoul.ghostty.color import GhosttyColorX11Entry
 from ghoul.ghostty.kitty_graphics import GhosttyKittyGraphicsImage
@@ -108,6 +108,35 @@ def _find_libghostty_vt_library() raises -> String:
         )
 
 
+def _open_libghostty_vt() raises -> OwnedDLHandle:
+    """Open the library, or the program itself when it is linked in.
+
+    Compiling with `-D GHOSTTY_VT_STATIC=true` uses the copy of
+    `libghostty-vt.a` linked into the program. Otherwise the shared library is
+    loaded.
+
+    Returns:
+        A handle that resolves the library's symbols.
+
+    Raises:
+        Error: If the library cannot be found or loaded, or is not linked in.
+    """
+    comptime if get_defined_bool["GHOSTTY_VT_STATIC", False]():
+        var program = OwnedDLHandle()
+        if not program.check_symbol("ghostty_type_json"):
+            raise Error(
+                "this program was compiled with `-D GHOSTTY_VT_STATIC=true`, but libghostty-vt is not linked into it"
+                " or its symbols are not exported. Build it with `mojo build` and the linker flags in the README;"
+                " `mojo run` needs the shared library"
+            )
+        return program^
+    else:
+        var defined_path = get_defined_string["GHOSTTY_VT_LIB_PATH", ""]()
+        if defined_path != "":
+            return OwnedDLHandle(defined_path, RTLD.LAZY)
+        return OwnedDLHandle(_find_libghostty_vt_library(), RTLD.LAZY)
+
+
 # C `bool` is a single byte and is only guaranteed to be zero-extended in the
 # low bit, so it is bound as `UInt8` at the FFI boundary and normalized to Mojo
 # `Bool` one layer up by the free functions.
@@ -116,13 +145,13 @@ comptime c_bool = UInt8
 
 
 struct ghostty_vt_handle(Movable):
-    """Loaded `libghostty-vt` shared library and its function pointers.
+    """The opened `libghostty-vt` library and its function pointers.
 
     Prefer the free functions in this package, which call through `ghostty()`.
     """
 
     var lib: OwnedDLHandle
-    """The loaded `libghostty-vt` shared library."""
+    """The `libghostty-vt` shared library, or the program it is linked into."""
 
     var _fn_ghostty_osc_new: _DLCallable[GhosttyResult, ImmUntrackedOrigin]
     var _fn_ghostty_osc_free: _DLCallable[NoneType, ImmUntrackedOrigin]
@@ -336,17 +365,13 @@ struct ghostty_vt_handle(Movable):
     var _fn_ghostty_type_json: _DLCallable[ImmutExternalPointer[c_char], ImmUntrackedOrigin]
 
     def __init__(out self) raises:
-        """Load `libghostty-vt` and resolve every bound symbol.
+        """Open `libghostty-vt` and resolve every bound symbol.
 
         Raises:
             Error: If the library cannot be found or loaded, or lacks a bound symbol.
         """
-        var defined_path = get_defined_string["GHOSTTY_VT_LIB_PATH", ""]()
         try:
-            if defined_path != "":
-                self.lib = OwnedDLHandle(defined_path, RTLD.LAZY)
-            else:
-                self.lib = OwnedDLHandle(_find_libghostty_vt_library(), RTLD.LAZY)
+            self.lib = _open_libghostty_vt()
         except e:
             raise Error(t"Error loading libghostty-vt: {e}")
 

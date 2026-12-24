@@ -1,0 +1,21 @@
+name: publish to mojo-forge
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: macos-14
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # publish without an API key
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+
+      - name: Publish to mojo-forge
+        run: pixi publish --target-channel https://prefix.dev/mojo-forge --generate-attestation

@@ -1,0 +1,36 @@
+name: test README
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ghoul/**
+      - README.md
+      - scripts/test_readme_examples.mojo
+      - pixi.lock
+      - pixi.toml
+      - recipe/**
+      - .github/actions/setup/**
+      - .github/workflows/test_readme.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # libghostty-vt is only packaged for osx-arm64 so far; see `platforms` in pixi.toml.
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+
+      - name: Compile README examples
+        run: pixi run test_readme_examples

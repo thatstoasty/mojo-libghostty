@@ -4,32 +4,37 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths:
+      - ghoul/**
+      - test/**
+      - examples/**
+      - scripts/cabi_check.py
+      - pixi.lock
+      - pixi.toml
+      - recipe/**
+      - .github/actions/setup/**
+      - .github/workflows/test.yml
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
+    # libghostty-vt is only packaged for osx-arm64 so far; see `platforms` in pixi.toml.
     runs-on: macos-14
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
-      # run-install is off: the default environment depends on libghostty-vt,
-      # which the next step builds into the local ./output channel.
-      - uses: prefix-dev/setup-pixi@v0.8.1
-        with:
-          pixi-version: v0.70.2
-          run-install: false
+      - uses: ./.github/actions/setup
 
-      - name: Install rattler-build
-        run: pixi global install rattler-build
-
-      - name: Build libghostty-vt
-        run: ./scripts/build-lib.sh
-
-      - name: Install
-        run: pixi install
-
-      - name: Check docstrings
-        run: pixi run lint_docs
+      - name: Check C ABI against ghostty/vt.h
+        run: pixi run cabi_check
 
       - name: Test
         run: pixi run tests

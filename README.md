@@ -197,7 +197,7 @@ ghoul/
   ghostty/color.mojo    palette mask, X11 table entry and named color constants (color.h)
   ghostty/build_info.mojo build info keys and optimization modes (generated from build_info.h)
   ghostty/effects.mojo  callback types, effect and encoder structs, and constants (enums generated from terminal.h and the encoder headers)
-  ghostty/handle.mojo  dlopen + raw C function pointers (`ghostty_vt_handle`)
+  ghostty/handle.mojo  library loading + raw C function pointers (`ghostty_vt_handle`)
   ghostty/api.mojo     process-wide library handle (`ghostty()`)
                        (each ghostty/*.mojo topic file also holds the `ghostty_*` free functions for its area)
   ghostty/osc.mojo ghostty/sgr.mojo ghostty/unicode.mojo
@@ -209,6 +209,8 @@ ghoul/
   manifest.mojo allocator.mojo
                        idiomatic Mojo API
 scripts/build-lib.sh   builds the C package into ./output
+scripts/cabi_check.py scripts/test_static.sh scripts/test_readme_examples.mojo
+                       checks, run as pixi tasks (see below)
 test/ examples/
 ```
 
@@ -238,6 +240,49 @@ pixi run examples
 
 To point the bindings at a `libghostty-vt` outside the conda prefix, set
 `GHOSTTY_VT_LIB_PATH` (as an environment variable or via `-D`).
+
+### Static linking
+
+A program can carry its own copy of `libghostty-vt` instead of loading the shared
+library. Compile it with `-D GHOSTTY_VT_STATIC=true`, link the whole archive, and
+export its symbols, because the bindings look them up by name in the running
+program. On macOS:
+
+```bash
+mojo build -D GHOSTTY_VT_STATIC=true \
+  -Xlinker -force_load -Xlinker "$CONDA_PREFIX/lib/libghostty-vt.a" \
+  -Xlinker -export_dynamic main.mojo
+```
+
+On Linux (not tested yet):
+
+```bash
+mojo build -D GHOSTTY_VT_STATIC=true \
+  -Xlinker --whole-archive -Xlinker "$CONDA_PREFIX/lib/libghostty-vt.a" \
+  -Xlinker --no-whole-archive -Xlinker --export-dynamic main.mojo
+```
+
+`mojo run` cannot link an archive, so it always needs the shared library. The
+program still needs Mojo's own runtime library, and loads zlib to decode PNGs.
+
+### Checks
+
+| Task | Checks |
+|---|---|
+| `pixi run tests` | The tests, with the shared library |
+| `pixi run tests_static` | The tests, built with `libghostty-vt` linked statically |
+| `pixi run cabi_check` | Every constant and struct layout in `ghoul/ghostty` against the C headers |
+| `pixi run test_readme_examples` | That the Mojo examples in this file compile |
+| `pixi run lint_docs` | That everything public has a docstring |
+
+### Releasing
+
+Change `version` in `pixi.toml` and merge to `main`. `release.yml` checks that the
+package can be published, tags it and creates a GitHub release; `publish.yml` then
+publishes it to `mojo-forge`. The check fails for now: a published package cannot
+depend on EmberJson from git, and `libghostty-vt` 1.1.0 is not on a public channel.
+
+### zlib
 
 The PNG decoder loads zlib when it first decodes an image: from
 `$CONDA_PREFIX/lib` when set, otherwise the system's `libz.1.dylib` or

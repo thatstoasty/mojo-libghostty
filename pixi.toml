@@ -25,6 +25,13 @@ preview = ["pixi-build"]
 tests = "sh -c 'find test -name \"test_*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
 examples = "sh -c 'find examples -name \"*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
 
+# Checks the constants and struct layouts in ghoul/ghostty against the installed C headers.
+cabi_check = "python3 scripts/cabi_check.py"
+# Builds and runs every test with libghostty-vt linked statically. Pass test files to run only those.
+tests_static = "scripts/test_static.sh"
+# Built rather than `mojo run`, which makes each `mojo build` it starts several times slower.
+test_readme_examples = "mkdir -p build && mojo build scripts/test_readme_examples.mojo -o build/test_readme_examples && ./build/test_readme_examples"
+
 # Linting and Formatting
 lint_docs = "mojo doc --Werror --diagnose-missing-doc-strings -o /dev/null ./ghoul"
 mojo_format = "mojo format ghoul --line-length 120"

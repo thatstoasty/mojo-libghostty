@@ -1,0 +1,79 @@
+name: release
+
+# Releases the version in pixi.toml if it has no tag yet: checks that the package
+# can be published, tags it, creates the GitHub release and starts publish.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ghoul/**
+      - pixi.toml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read the version from pixi.toml
+        id: version
+        run: |
+          tag="v$(grep -m1 '^version' pixi.toml | sed 's/.*= *"\(.*\)"/\1/')"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Nothing is tagged unless this passes, so a release cannot end up without a package.
+  check:
+    needs: version
+    if: needs.version.outputs.new == 'true' && github.ref == 'refs/heads/main'
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+
+      # build-lib.yml publishes it. Users cannot install ghoul without it.
+      - name: Check that libghostty-vt is published
+        run: |
+          version="$(grep -m1 '^libghostty-vt' pixi.toml | sed 's/.*"\(.*\)"/\1/')"
+          pixi search --channel https://prefix.dev/mojo-community --platform osx-arm64 "libghostty-vt $version"
+
+      - name: Check that the package can be published
+        run: pixi publish --target-dir build/publish
+
+  release:
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - name: Tag and create the GitHub release
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+
+      # Tags created with the workflow's own token do not start other workflows.
+      - name: Start publishing
+        run: gh workflow run publish.yml --ref "$TAG"

@@ -1,0 +1,34 @@
+name: package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ghoul/**
+      - pixi.lock
+      - pixi.toml
+      - recipe/**
+      - .github/actions/setup/**
+      - .github/workflows/package.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    # libghostty-vt is only packaged for osx-arm64 so far; see `platforms` in pixi.toml.
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup
+
+      - name: Build the package
+        run: pixi build -o build/package

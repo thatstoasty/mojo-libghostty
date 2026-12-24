@@ -4,8 +4,8 @@ Mojo FFI bindings for [`libghostty-vt`](https://ghostty.org), the standalone
 terminal-emulation core extracted from the [Ghostty](https://github.com/ghostty-org/ghostty)
 terminal emulator.
 
-`libghostty-vt` depends only on libc. This repo vendors a `rattler-build` recipe
-that builds it into a conda package, and wraps it in a Mojo package.
+`libghostty-vt` depends only on libc, and is installed from
+[conda-forge](https://conda-forge.org).
 
 ## What's bound
 
@@ -180,7 +180,6 @@ See `examples/` for more.
 ## Layout
 
 ```
-recipe/recipe.yaml     rattler-build recipe for the libghostty-vt conda package
 ghoul/
   ghostty/types.mojo    C types, enums and constants
   ghostty/keys.mojo     the 176-entry GhosttyKey enum (generated from event.h)
@@ -208,7 +207,6 @@ ghoul/
   unicode.mojo build_info.mojo kitty.mojo sys.mojo png.mojo snapshot.mojo
   manifest.mojo allocator.mojo
                        idiomatic Mojo API
-scripts/build-lib.sh   builds the C package into ./output
 scripts/cabi_check.py scripts/test_static.sh scripts/test_readme_examples.mojo
                        checks, run as pixi tasks (see below)
 test/ examples/
@@ -216,19 +214,7 @@ test/ examples/
 
 ## Building
 
-The C library is built with Zig from the official `libghostty-vt` source and
-dependency tarballs (see `PACKAGING-LIBGHOSTTY.md` in the source), then consumed
-as a normal conda dependency. Build it first — `./output` is listed as a local
-channel in `pixi.toml` and is where the resulting `libghostty-vt` package lands.
-This step is a plain script rather than a pixi task because pixi resolves every
-environment before running any task, and the default environment depends on the
-package this produces:
-
-```bash
-./scripts/build-lib.sh
-```
-
-Then install and run the tests:
+Pixi installs `libghostty-vt` along with everything else:
 
 ```bash
 pixi install && pixi run tests
@@ -280,7 +266,7 @@ program still needs Mojo's own runtime library, and loads zlib to decode PNGs.
 Change `version` in `pixi.toml` and merge to `main`. `release.yml` checks that the
 package can be published, tags it and creates a GitHub release; `publish.yml` then
 publishes it to `mojo-forge`. The check fails for now: a published package cannot
-depend on EmberJson from git, and `libghostty-vt` 1.1.0 is not on a public channel.
+depend on EmberJson from git.
 
 ### zlib
 
@@ -294,10 +280,8 @@ The package targets stable Mojo 1.3 (`>=1.3.0,<1.4.0`, from the `max` channel).
 It uses [EmberJson](https://github.com/thatstoasty/EmberJson) to read the
 library's type manifest.
 
-Only `osx-arm64` is currently in `platforms`. The `linux-64` and `linux-aarch64`
-builds are wired up in `.github/workflows/build-lib.yml` but have not been run,
-so no `libghostty-vt` exists for them yet and a three-platform solve fails. Widen
-`platforms` in `pixi.toml` once CI has published them.
+It is developed on `osx-arm64`. `linux-64` and `linux-aarch64` are also in
+`platforms` and in the CI test matrix, and need glibc 2.34 or newer.
 
 ## License
 

@@ -1,19 +1,13 @@
 [workspace]
 description = "ghoul provides Mojo bindings for libghostty-vt."
 authors = ["Mikhail Tavarez <miktavarez@gmail.com>"]
-channels = [
-    # Local channel produced by ./scripts/build-lib.sh. Listed first so a
-    # freshly built libghostty-vt is picked up before any published one.
-    # Run ./scripts/build-lib.sh once before `pixi install`.
-    "./output",
-    "conda-forge",
-    "https://conda.modular.com/max",
+channels = ["conda-forge", "https://conda.modular.com/max"]
+# conda-forge builds libghostty-vt for linux-aarch64 against glibc 2.34.
+platforms = [
+    "osx-arm64",
+    { subdir = "linux-64", glibc = "2.34" },
+    { subdir = "linux-aarch64", glibc = "2.34" },
 ]
-# TODO: widen to ["osx-arm64", "linux-64", "linux-aarch64"] once the CI job in
-# .github/workflows/build-lib.yml has published libghostty-vt for Linux. Until
-# then a 3-platform solve fails, because the only libghostty-vt that exists is
-# the osx-arm64 one built locally into ./output.
-platforms = ["osx-arm64"]
 license = "MIT"
 license-file = "LICENSE"
 readme = "README.md"
@@ -22,8 +16,9 @@ repository = "https://github.com/thatstoasty/ghoul"
 preview = ["pixi-build"]
 
 [tasks]
-tests = "sh -c 'find test -name \"test_*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
-examples = "sh -c 'find examples -name \"*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
+# xargs, unlike `find -exec`, exits non-zero if any file fails, after running them all.
+tests = "find test -name 'test_*.mojo' | xargs -n 1 mojo -D ASSERT=all -I ."
+examples = "find examples -name '*.mojo' | xargs -n 1 mojo -D ASSERT=all -I ."
 
 # Checks the constants and struct layouts in ghoul/ghostty against the installed C headers.
 cabi_check = "python3 scripts/cabi_check.py"
@@ -37,9 +32,6 @@ lint_docs = "mojo doc --Werror --diagnose-missing-doc-strings -o /dev/null ./gho
 mojo_format = "mojo format ghoul --line-length 120"
 format = [{ task = "mojo_format" }]
 
-# The libghostty-vt C library is built by ./scripts/build-lib.sh, not by a pixi
-# task -- see the comment in that script for why.
-
 # Mojo package
 build = { cmd = "pixi build -o ." }
 publish = { cmd = "find . -name 'ghoul-*.conda' | xargs pixi upload https://prefix.dev/api/v1/upload/mojo-community" }
@@ -50,7 +42,8 @@ name = "ghoul"
 version = "0.1.0"
 
 [package.build]
-backend = { name = "pixi-build-mojo", version = "*" }
+# 0.3 packages the sources for every platform; older versions precompile for one.
+backend = { name = "pixi-build-mojo", version = ">=0.3.0,<0.4" }
 
 [dependencies]
 mojo = ">=1.3.0,<1.4.0"

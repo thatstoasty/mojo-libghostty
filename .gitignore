@@ -2,7 +2,7 @@
 .pixi/
 *.conda
 
-# rattler-build
+# local package builds
 output/
 
 # mojo

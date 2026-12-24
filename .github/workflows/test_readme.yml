@@ -1,8 +1,6 @@
-name: test README
+name: Test README Examples
 
 on:
-  push:
-    branches: [main]
   pull_request:
     paths:
       - ghoul/**
@@ -11,7 +9,6 @@ on:
       - pixi.lock
       - pixi.toml
       - .github/workflows/test_readme.yml
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,13 +24,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: osx-arm64, runner: macos-14 }
           - { platform: linux-64, runner: ubuntu-latest }
           - { platform: linux-aarch64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:

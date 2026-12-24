@@ -7,6 +7,63 @@ terminal emulator.
 `libghostty-vt` depends only on libc, and is installed from
 [conda-forge](https://conda-forge.org).
 
+![Mojo Version](https://img.shields.io/badge/Mojo%F0%9F%94%A5-1.3.0-orange)
+![Build Status](https://github.com/thatstoasty/mojo-libghostty/actions/workflows/build.yml/badge.svg)
+![Test Status](https://github.com/thatstoasty/mojo-libghostty/actions/workflows/test.yml/badge.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+## Adding the `ghoul` package to your project
+
+First, you'll need to enable the `pixi-build` preview by adding this to the `workspace` section of your `pixi.toml` file.
+
+```bash
+preview = ["pixi-build"]
+```
+
+Then, add `"https://prefix.dev/pixi-build-backends"` to the list of channels in your `pixi.toml` file. You can add it with:
+
+```bash
+pixi workspace channel add "https://prefix.dev/pixi-build-backends"
+```
+
+Next, ensure that Modular's `mojo-forge` Conda channel is included in your `Pixi` project's workspace channel list. You can add it with:
+
+```bash
+pixi workspace channel add "https://forge.mojolang.org"
+```
+
+### SOON: Installing it from `mojo-forge`
+
+Add `ghoul` to your project's dependencies and install it from Modular's `mojo-forge` Conda channel with the following command:
+
+```bash
+pixi add ghoul && pixi install
+```
+
+This will add `ghoul` to your project's dependencies and install it along with its dependencies.
+
+### Building it from source
+
+There's two ways to build `ghoul` from source: directly from the Git repository or by cloning the repository locally.
+
+#### Building from source: Git
+
+Run the following commands in your terminal:
+
+```bash
+pixi add ghoul --git "https://github.com/thatstoasty/ghoul.git" --tag "v0.5.1" && pixi install
+```
+
+#### Building from source: Local
+
+```bash
+# Clone the repository to your local machine
+git clone https://github.com/thatstoasty/ghoul.git
+
+# Add the package to your project from the local path
+pixi add -s ./path/to/ghoul && pixi install
+```
+
 ## What's bound
 
 The bindings target `libghostty-vt` 1.1.0, which is released separately from the

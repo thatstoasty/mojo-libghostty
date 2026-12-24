@@ -18,11 +18,11 @@ repository = "https://github.com/thatstoasty/ghoul"
 preview = ["pixi-build"]
 
 [tasks]
-# xargs, unlike `find -exec`, exits non-zero if any file fails, after running them all.
 tests = "mkdir -p build && mojo build -I test scripts/run_tests.mojo -o build/run_tests && ./build/run_tests"
 # Extra arguments go to the runner: --filter TEXT, --print-relative, --overwrite (see benchmarks/run.mojo).
 benchmarks = "mkdir -p build && mojo build -I . -I benchmarks benchmarks/run.mojo -o build/benchmarks && ./build/benchmarks"
-examples = "find examples -name '*.mojo' | xargs -n 1 mojo -D ASSERT=all -I ."
+# Builds every example, then runs them. Pass example files to run only those.
+examples = "sh scripts/run_examples.sh"
 
 # Checks the constants and struct layouts in ghoul/ghostty against the installed C headers.
 cabi_check = "python3 scripts/cabi_check.py"

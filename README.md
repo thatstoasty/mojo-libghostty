@@ -265,6 +265,7 @@ ghoul/
   manifest.mojo allocator.mojo
                        idiomatic Mojo API
 scripts/cabi_check.py scripts/test_static.sh scripts/test_readme_examples.mojo
+scripts/run_examples.sh
                        checks, run as pixi tasks (see below)
 test/ examples/ benchmarks/
 ```

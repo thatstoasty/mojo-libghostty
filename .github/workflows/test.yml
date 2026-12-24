@@ -7,6 +7,7 @@ on:
       - test/**
       - examples/**
       - scripts/cabi_check.py
+      - scripts/run_examples.sh
       - pixi.lock
       - pixi.toml
       - .github/workflows/test.yml

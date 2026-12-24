@@ -1,15 +1,15 @@
 from std.ffi import c_size_t
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import Terminal, TerminalEffects, WriteStop
-from libghostty_mojo._ptr import _void
-from libghostty_mojo.ghostty.sys import ghostty_free
-from libghostty_mojo.ghostty.terminal import (
+from ghoul import Terminal, TerminalEffects, WriteStop
+from ghoul._ptr import _void
+from ghoul.ghostty.sys import ghostty_free
+from ghoul.ghostty.terminal import (
     ghostty_terminal_continuation_alloc,
     ghostty_terminal_continuation_write,
 )
-from libghostty_mojo.ghostty.effects import GhosttyUserdata, GhosttyWriter
-from libghostty_mojo.ghostty.terminal import (
+from ghoul.ghostty.effects import GhosttyUserdata, GhosttyWriter
+from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_BOUNDARY_APC_END,
     GHOSTTY_TERMINAL_BOUNDARY_APC_START,
     GHOSTTY_TERMINAL_BOUNDARY_DCS_END,
@@ -27,7 +27,7 @@ from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_TERMINAL_STRING_KIND_DCS,
     GHOSTTY_TERMINAL_STRING_KIND_OSC,
 )
-from libghostty_mojo.ghostty.types import ImmutExternalPointer, MutExternalPointer
+from ghoul.ghostty.types import ImmutExternalPointer, MutExternalPointer
 
 comptime ALL_STRINGS = (
     GHOSTTY_TERMINAL_BOUNDARY_APC_START
@@ -227,9 +227,7 @@ def test_raw_continuation_write_and_alloc() raises:
     assert_equal(term.continuation(), expected)
 
     var collected = List[UInt8]()
-    var write: def(GhosttyUserdata, ImmutExternalPointer[UInt8], c_size_t) abi("C") thin -> Bool = _collect
-    var write_address = Pointer(to=write).unsafe_bitcast[UInt]()[]
-    var code = ghostty_terminal_continuation_write(term.unsafe_ptr(), GhosttyWriter(write_address, _void(collected)))
+    var code = ghostty_terminal_continuation_write(term.unsafe_ptr(), GhosttyWriter(_collect, _void(collected)))
     assert_equal(code, 0)
     assert_equal(collected, expected)
 

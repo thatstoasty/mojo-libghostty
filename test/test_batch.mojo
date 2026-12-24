@@ -1,7 +1,7 @@
 from std.ffi import c_size_t
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from libghostty_mojo import (
+from ghoul import (
     GridRef,
     Point,
     RenderState,
@@ -10,31 +10,31 @@ from libghostty_mojo import (
     SelectionGesture,
     Terminal,
 )
-from libghostty_mojo._ptr import _slot, _slots
-from libghostty_mojo.ghostty.render import ghostty_render_state_row_cells_get_multi
-from libghostty_mojo.ghostty.screen import ghostty_cell_get_multi, ghostty_row_get_multi
-from libghostty_mojo.ghostty.search import ghostty_search_get_multi
-from libghostty_mojo.ghostty.selection import ghostty_selection_gesture_get_multi
-from libghostty_mojo.ghostty.terminal import ghostty_terminal_get_multi
-from libghostty_mojo.ghostty.screen import (
+from ghoul._ptr import _slot, _slots
+from ghoul.ghostty.render import ghostty_render_state_row_cells_get_multi
+from ghoul.ghostty.screen import ghostty_cell_get_multi, ghostty_row_get_multi
+from ghoul.ghostty.search import ghostty_search_get_multi
+from ghoul.ghostty.selection import ghostty_selection_gesture_get_multi
+from ghoul.ghostty.terminal import ghostty_terminal_get_multi
+from ghoul.ghostty.screen import (
     GHOSTTY_CELL_DATA_CODEPOINT,
     GHOSTTY_CELL_DATA_HAS_STYLING,
     GHOSTTY_CELL_DATA_HAS_TEXT,
     GHOSTTY_ROW_DATA_STYLED,
     GHOSTTY_ROW_DATA_WRAP,
 )
-from libghostty_mojo.ghostty.search import GHOSTTY_SEARCH_DATA_STATUS, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES
-from libghostty_mojo.ghostty.selection import (
+from ghoul.ghostty.search import GHOSTTY_SEARCH_DATA_STATUS, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES
+from ghoul.ghostty.selection import (
     GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT,
     GHOSTTY_SELECTION_GESTURE_DATA_DRAGGED,
 )
-from libghostty_mojo.ghostty.terminal import (
+from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_DATA_COLS,
     GHOSTTY_TERMINAL_DATA_CURSOR_X,
     GHOSTTY_TERMINAL_DATA_CURSOR_Y,
     GHOSTTY_TERMINAL_DATA_ROWS,
 )
-from libghostty_mojo.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, MutExternalPointer
+from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, MutExternalPointer
 
 
 struct Batch:

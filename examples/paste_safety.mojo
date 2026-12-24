@@ -1,6 +1,6 @@
 """Decide whether pasted text needs bracketed paste confirmation."""
 
-from libghostty_mojo import is_paste_safe
+from ghoul import is_paste_safe
 
 
 def main() raises:

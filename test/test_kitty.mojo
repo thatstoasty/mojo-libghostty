@@ -1,7 +1,7 @@
 from std.ffi import c_size_t
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import (
+from ghoul import (
     KittyGraphics,
     Point,
     RenderState,
@@ -9,9 +9,9 @@ from libghostty_mojo import (
     disable_png_decoding,
     enable_png_decoding,
 )
-from libghostty_mojo._ptr import _slot, _slots
-from libghostty_mojo.ghostty.kitty_graphics import ghostty_kitty_graphics_image_get_multi
-from libghostty_mojo.ghostty.kitty_graphics import (
+from ghoul._ptr import _slot, _slots
+from ghoul.ghostty.kitty_graphics import ghostty_kitty_graphics_image_get_multi
+from ghoul.ghostty.kitty_graphics import (
     GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT,
     GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH,
     GHOSTTY_KITTY_IMAGE_COMPRESSION_NONE,
@@ -19,7 +19,7 @@ from libghostty_mojo.ghostty.kitty_graphics import (
     GHOSTTY_KITTY_IMAGE_FORMAT_RGBA,
     GhosttyKittyGraphicsImageData,
 )
-from libghostty_mojo.ghostty.render import (
+from ghoul.ghostty.render import (
     GHOSTTY_IMAGE_LAYER_ABOVE_TEXT,
     GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND,
     GHOSTTY_IMAGE_LAYER_BELOW_TEXT,
@@ -28,7 +28,7 @@ from libghostty_mojo.ghostty.render import (
     GHOSTTY_IMAGE_PROTOCOL_KITTY,
     GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_FIXED,
 )
-from libghostty_mojo.ghostty.types import MutExternalPointer
+from ghoul.ghostty.types import MutExternalPointer
 
 comptime RED_RGB = "/wAA"
 """One red RGB pixel."""

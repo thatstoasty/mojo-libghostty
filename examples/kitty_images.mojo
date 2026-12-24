@@ -1,7 +1,7 @@
 """Draw Kitty graphics images: list placements in drawing order, cache textures, and play an animation."""
 
-from libghostty_mojo import KittyGraphics, RenderState, Terminal
-from libghostty_mojo.ghostty.render import (
+from ghoul import KittyGraphics, RenderState, Terminal
+from ghoul.ghostty.render import (
     GHOSTTY_IMAGE_LAYER_ABOVE_TEXT,
     GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND,
     GHOSTTY_IMAGE_LAYER_BELOW_TEXT,

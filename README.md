@@ -1,4 +1,4 @@
-# libghostty-mojo
+# ghoul
 
 Mojo FFI bindings for [`libghostty-vt`](https://ghostty.org), the standalone
 terminal-emulation core extracted from the [Ghostty](https://github.com/ghostty-org/ghostty)
@@ -21,41 +21,41 @@ decoding, logging and secure random bytes, and terminal snapshots:
 
 | Module | What it does |
 | --- | --- |
-| `libghostty_mojo.osc` | Incremental OSC sequence parsing (window title, icon, hyperlinks, ConEmu, …); `set_unknown_max_bytes` reports OSC numbers the parser does not implement, read with `OscCommand.unknown` as an `UnknownOsc` |
-| `libghostty_mojo.sgr` | SGR attribute parsing (bold, italic, underline styles, 8/256/24-bit color) |
-| `libghostty_mojo.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol; `KeyEncoder.set_from_terminal` copies a terminal's key modes into the encoder |
-| `libghostty_mojo.paste` | Paste safety checks and `encode_paste` (bracketed or plain, with unsafe bytes stripped) |
-| `libghostty_mojo.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program; `write_until` to stop at the start or end of an OSC, APC or DCS string or at ground, returning a `WriteStop`, and `at_ground`; Kitty image storage limit, transmission mediums and animation ticks) and `Formatter` (plain text, VT or HTML snapshots, in memory with `format`/`format_bytes` or streamed through a `ByteWriter` with `format_to`) |
-| `libghostty_mojo.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors), `RowIterator.raw_cells()` (a whole row's packed cells as a read-only `Span[Cell]` from one library call, without copying), batched `read()` calls on all three returning `RenderFrame`, `RenderRow` and `RenderCell` (one library call per frame, row or cell instead of one per value), and `image_placements` (every image to draw as an `ImagePlacement`, in drawing order: layer, cell, pixel size and source rectangle) |
-| `libghostty_mojo.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
-| `libghostty_mojo.screen` | `Point` (active, viewport, screen and history coordinates), `GridRef` (one cell: text, grapheme codepoints, style, hyperlink, position), `TrackedGridRef` (follows its cell as the terminal scrolls and reflows), and `Cell`/`Row` values (width, content, semantic prompt marks, wrap flags) |
-| `libghostty_mojo.selection` | `Selection` (ranges and blocks: order, contains, adjust, copy out as text, make active) and `select_word`/`_line`/`_all`/`_output`/`_word_between`, plus `SelectionGesture` and `SelectionGestureEvent` for click counting, drag and autoscroll |
-| `libghostty_mojo.search` | `Search`: case-insensitive search of the screen and scrollback, with match lists, viewport matches and next/previous selection |
-| `libghostty_mojo.effects` | `TerminalEffects`: the trait whose methods the terminal calls when the program writes back to its pty, rings the bell, sets the title or working directory, queries size, colors, version or device attributes, holds rendering, asks to resize the window, posts notifications, progress or prompt marks, sends unknown sequences, or uses the clipboard |
-| `libghostty_mojo.encode` | `encode_focus`, `encode_size_report`, `encode_mode_report` and `encode_color_scheme_report`: reports an app sends to the program on its own |
-| `libghostty_mojo.kitty` | `KittyGraphics`: the Kitty graphics images a program stored, as `KittyImage` (size, format, decoded pixels, generation for texture caching) and `KittyPlacements` (stored placements with their IDs, z-index, geometry and covered cells) |
-| `libghostty_mojo.snapshot` | `encode_snapshot`/`encode_snapshot_to` (save a terminal's complete state, in memory or streamed through a `SnapshotWriter`, another name for `ByteWriter`) and `SnapshotDecoder` (restore it from bytes or a `SnapshotReader`, in one `decode` call or as `ready` then `next` with `SnapshotProgress` for each history page and image's pixels; continuation, history compression and image storage options) |
-| `libghostty_mojo.sys` | Process-wide hooks: `enable_png_decoding`/`disable_png_decoding` (lets Kitty graphics accept PNG images), `set_log_handler` with a `LogHandler`, `log_to_stderr` and `disable_logging`, and `set_secure_random` with a `SecureRandom` source / `reset_secure_random` |
-| `libghostty_mojo.png` | `decode_png` and `png_size`: a PNG decoder to 8-bit RGBA (every color type and bit depth, `tRNS` transparency, Adam7 interlacing), inflating with zlib loaded at run time |
-| `libghostty_mojo.color` | `parse_color` (X11 names, hex, `rgb:`/`rgbi:`), `parse_x11_color`, `parse_palette_entry` (`N=COLOR` config lines), `default_palette`, `generate_palette` (fill the 256-color cube and gray ramp around a theme), `luminance`, `perceived_luminance`, `contrast_ratio` and `x11_colors` |
-| `libghostty_mojo.unicode` | `codepoint_width`, `first_grapheme` and `text_width`: cell widths with the terminal's own width table and grapheme cluster rules (mode 2027 on or off) |
-| `libghostty_mojo.build_info` | `version()` and `build_info()`: the loaded library's version, optimization mode and which features it was built with |
-| `libghostty_mojo.allocator` | Custom allocators: implement `Allocator` (alloc and free, optionally resize and remap), wrap it in a `CustomAllocator` and pass `allocator=` to `Terminal`, `RenderState`, `SnapshotDecoder`, the parsers, events and encoders. What a terminal or render state creates (formatters, searches, iterators, restored terminals) uses the same allocator, and every user holds a reference, so it lives until the last one is freed. `SystemAllocator` (`posix_memalign`/`free`) is a memory source to wrap |
-| `libghostty_mojo.manifest` | `type_manifest()` (the loaded library's C type manifest as JSON), `type_layout` and `field_offset` (sizes, alignments and field offsets from it), and `check_layouts()`, which confirms at startup that every struct the bindings pass to C matches the installed library |
+| `ghoul.osc` | Incremental OSC sequence parsing (window title, icon, hyperlinks, ConEmu, …); `set_unknown_max_bytes` reports OSC numbers the parser does not implement, read with `OscCommand.unknown` as an `UnknownOsc` |
+| `ghoul.sgr` | SGR attribute parsing (bold, italic, underline styles, 8/256/24-bit color) |
+| `ghoul.key` | Key events and encoding to terminal escape sequences, incl. the Kitty keyboard protocol; `KeyEncoder.set_from_terminal` copies a terminal's key modes into the encoder |
+| `ghoul.paste` | Paste safety checks and `encode_paste` (bracketed or plain, with unsafe bytes stripped) |
+| `ghoul.terminal` | `Terminal` (feed VT output; read size, cursor, modes, title, colors, scrollback; scroll the viewport; `paste` into the running program; `write_until` to stop at the start or end of an OSC, APC or DCS string or at ground, returning a `WriteStop`, and `at_ground`; Kitty image storage limit, transmission mediums and animation ticks) and `Formatter` (plain text, VT or HTML snapshots, in memory with `format`/`format_bytes` or streamed through a `ByteWriter` with `format_to`) |
+| `ghoul.render` | `RenderState` (a per-frame snapshot with dirty tracking, cursor, colors, palette and overscan), `RowIterator` and `RowCells` (per-row and per-cell text and resolved colors), `RowIterator.raw_cells()` (a whole row's packed cells as a read-only `Span[Cell]` from one library call, without copying), batched `read()` calls on all three returning `RenderFrame`, `RenderRow` and `RenderCell` (one library call per frame, row or cell instead of one per value), and `image_placements` (every image to draw as an `ImagePlacement`, in drawing order: layer, cell, pixel size and source rectangle) |
+| `ghoul.mouse` | `MouseEvent` and `MouseEncoder`: mouse input to X10, UTF-8, SGR, urxvt or SGR-Pixels sequences, following the terminal's tracking modes |
+| `ghoul.screen` | `Point` (active, viewport, screen and history coordinates), `GridRef` (one cell: text, grapheme codepoints, style, hyperlink, position), `TrackedGridRef` (follows its cell as the terminal scrolls and reflows), and `Cell`/`Row` values (width, content, semantic prompt marks, wrap flags) |
+| `ghoul.selection` | `Selection` (ranges and blocks: order, contains, adjust, copy out as text, make active) and `select_word`/`_line`/`_all`/`_output`/`_word_between`, plus `SelectionGesture` and `SelectionGestureEvent` for click counting, drag and autoscroll |
+| `ghoul.search` | `Search`: case-insensitive search of the screen and scrollback, with match lists, viewport matches and next/previous selection |
+| `ghoul.effects` | `TerminalEffects`: the trait whose methods the terminal calls when the program writes back to its pty, rings the bell, sets the title or working directory, queries size, colors, version or device attributes, holds rendering, asks to resize the window, posts notifications, progress or prompt marks, sends unknown sequences, or uses the clipboard |
+| `ghoul.encode` | `encode_focus`, `encode_size_report`, `encode_mode_report` and `encode_color_scheme_report`: reports an app sends to the program on its own |
+| `ghoul.kitty` | `KittyGraphics`: the Kitty graphics images a program stored, as `KittyImage` (size, format, decoded pixels, generation for texture caching) and `KittyPlacements` (stored placements with their IDs, z-index, geometry and covered cells) |
+| `ghoul.snapshot` | `encode_snapshot`/`encode_snapshot_to` (save a terminal's complete state, in memory or streamed through a `SnapshotWriter`, another name for `ByteWriter`) and `SnapshotDecoder` (restore it from bytes or a `SnapshotReader`, in one `decode` call or as `ready` then `next` with `SnapshotProgress` for each history page and image's pixels; continuation, history compression and image storage options) |
+| `ghoul.sys` | Process-wide hooks: `enable_png_decoding`/`disable_png_decoding` (lets Kitty graphics accept PNG images), `set_log_handler` with a `LogHandler`, `log_to_stderr` and `disable_logging`, and `set_secure_random` with a `SecureRandom` source / `reset_secure_random` |
+| `ghoul.png` | `decode_png` and `png_size`: a PNG decoder to 8-bit RGBA (every color type and bit depth, `tRNS` transparency, Adam7 interlacing), inflating with zlib loaded at run time |
+| `ghoul.color` | `parse_color` (X11 names, hex, `rgb:`/`rgbi:`), `parse_x11_color`, `parse_palette_entry` (`N=COLOR` config lines), `default_palette`, `generate_palette` (fill the 256-color cube and gray ramp around a theme), `luminance`, `perceived_luminance`, `contrast_ratio` and `x11_colors` |
+| `ghoul.unicode` | `codepoint_width`, `first_grapheme` and `text_width`: cell widths with the terminal's own width table and grapheme cluster rules (mode 2027 on or off) |
+| `ghoul.build_info` | `version()` and `build_info()`: the loaded library's version, optimization mode and which features it was built with |
+| `ghoul.allocator` | Custom allocators: implement `Allocator` (alloc and free, optionally resize and remap), wrap it in a `CustomAllocator` and pass `allocator=` to `Terminal`, `RenderState`, `SnapshotDecoder`, the parsers, events and encoders. What a terminal or render state creates (formatters, searches, iterators, restored terminals) uses the same allocator, and every user holds a reference, so it lives until the last one is freed. `SystemAllocator` (`posix_memalign`/`free`) is a memory source to wrap |
+| `ghoul.manifest` | `type_manifest()` (the loaded library's C type manifest as JSON), `type_layout` and `field_offset` (sizes, alignments and field offsets from it), and `check_layouts()`, which confirms at startup that every struct the bindings pass to C matches the installed library |
 
 Not bound yet: the `GHOSTTY_SYS_OPT_USERDATA` option (the hooks take static
 handlers instead). Some accessors are also left out on purpose:
 `ghostty_color_rgb_get`, `ghostty_sgr_attribute_tag`/`_value` and
 `ghostty_sgr_unknown_full`/`_partial` just read struct fields, so the bindings
 read those fields directly instead (see `GhosttyColorRgb`, `GhosttySgrAttribute`
-and `GhosttySgrUnknown` in `libghostty_mojo/ghostty/types.mojo`).
+and `GhosttySgrUnknown` in `ghoul/ghostty/types.mojo`).
 
 Left for later: the win32 key event fields (`ghostty_key_event_set_win32`,
 `_get_win32` and `GhosttyKeyEventWin32`). They only matter to apps running on
 Windows, which Mojo cannot target yet; bind them once it can. Until then,
 `KeyEncoder.set_win32_input(True)` encodes keys without Windows key details.
 
-Bound only at the raw layer (the `ghostty_*` free functions in `libghostty_mojo/ghostty/`),
+Bound only at the raw layer (the `ghostty_*` free functions in `ghoul/ghostty/`),
 with no wrapper of their own: the batch getters for terminals, screen cells and
 rows, searches, selection gestures and the snapshot decoder
 (`ghostty_terminal_get_multi`, `ghostty_cell_get_multi`, `ghostty_row_get_multi`,
@@ -85,7 +85,7 @@ keeps the value alive through the call and knows C may read or write it. When
 adding bindings:
 
 - Raw functions take `ImmPointer[T, _]` and `MutPointer[T, _]`; pass
-  `Pointer(to=local)`, or `_void(local)` (`libghostty_mojo/_ptr.mojo`) for a
+  `Pointer(to=local)`, or `_void(local)` (`ghoul/_ptr.mojo`) for a
   `void*`. Do not cast to an untracked origin for a value C only uses during
   the call: Mojo may then destroy it early or miss what C wrote.
 - Types that own a C object have an `unsafe_ptr()` that returns the handle with
@@ -110,9 +110,9 @@ registering that callback also turns on Kitty paste events.
 ## Usage
 
 ```mojo
-from libghostty_mojo import GridRef, KeyEncoder, KeyEvent, OscParser, Point, Search, SgrParser, Terminal, TerminalEffects, is_paste_safe, select_word, OSC_TERMINATOR_BEL
-from libghostty_mojo.ghostty.keys import GHOSTTY_KEY_ARROW_UP
-from libghostty_mojo.ghostty.types import GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
+from ghoul import GridRef, KeyEncoder, KeyEvent, OscParser, Point, Search, SgrParser, Terminal, TerminalEffects, is_paste_safe, select_word, OSC_TERMINATOR_BEL
+from ghoul.ghostty.keys import GHOSTTY_KEY_ARROW_UP
+from ghoul.ghostty.types import GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
 
 def main() raises:
     # Parse an OSC sequence.
@@ -173,7 +173,7 @@ See `examples/` for more.
 
 ```
 recipe/recipe.yaml     rattler-build recipe for the libghostty-vt conda package
-libghostty_mojo/
+ghoul/
   ghostty/types.mojo    C types, enums and constants
   ghostty/keys.mojo     the 176-entry GhosttyKey enum (generated from event.h)
   ghostty/terminal.mojo terminal and formatter types and constants (generated from terminal.h, formatter.h)
@@ -237,9 +237,9 @@ The PNG decoder loads zlib when it first decodes an image: from
 
 ## Status
 
-The package pins a Mojo nightly (`1.4.0.dev2026121417`, from the `max-nightly`
-channel). Nightlies break APIs often, so bump the pin deliberately and rerun the
-tests.
+The package targets stable Mojo 1.3 (`>=1.3.0,<1.4.0`, from the `max` channel).
+It uses [EmberJson](https://github.com/thatstoasty/EmberJson) to read the
+library's type manifest.
 
 Only `osx-arm64` is currently in `platforms`. The `linux-64` and `linux-aarch64`
 builds are wired up in `.github/workflows/build-lib.yml` but have not been run,

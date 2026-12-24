@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_true
 
-from libghostty_mojo import build_info, version
+from ghoul import build_info, version
 
 
 def test_version_matches_build_info() raises -> None:

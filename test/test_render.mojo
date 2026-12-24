@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import RenderState, Terminal
-from libghostty_mojo.ghostty.render import (
+from ghoul import RenderState, Terminal
+from ghoul.ghostty.render import (
     GHOSTTY_CURSOR_STYLE_BAR,
     GHOSTTY_CURSOR_STYLE_BLOCK,
     GHOSTTY_RENDER_STATE_DIRTY_FALSE,
@@ -9,8 +9,8 @@ from libghostty_mojo.ghostty.render import (
     GHOSTTY_RENDER_STATE_DIRTY_PARTIAL,
     GhosttyRenderStateOverscan,
 )
-from libghostty_mojo.ghostty.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GHOSTTY_CELL_WIDE_WIDE
-from libghostty_mojo.ghostty.types import GHOSTTY_SGR_UNDERLINE_SINGLE, GhosttyColorRgb
+from ghoul.ghostty.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GHOSTTY_CELL_WIDE_WIDE
+from ghoul.ghostty.types import GHOSTTY_SGR_UNDERLINE_SINGLE, GhosttyColorRgb
 
 
 def _rows_text(state: RenderState) raises -> List[String]:

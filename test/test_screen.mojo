@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import Cell, GridRef, Point, Terminal, TrackedGridRef
-from libghostty_mojo.ghostty.screen import (
+from ghoul import Cell, GridRef, Point, Terminal, TrackedGridRef
+from ghoul.ghostty.screen import (
     GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE,
     GHOSTTY_CELL_CONTENT_BG_COLOR_RGB,
     GHOSTTY_CELL_CONTENT_CODEPOINT,
@@ -19,7 +19,7 @@ from libghostty_mojo.ghostty.screen import (
     GHOSTTY_STYLE_FLAG_BOLD,
     GhosttyStyle,
 )
-from libghostty_mojo.ghostty.types import GHOSTTY_SGR_UNDERLINE_CURLY, GHOSTTY_SGR_UNDERLINE_NONE, GhosttyColorRgb
+from ghoul.ghostty.types import GHOSTTY_SGR_UNDERLINE_CURLY, GHOSTTY_SGR_UNDERLINE_NONE, GhosttyColorRgb
 
 
 def _five_lines() raises -> Terminal:

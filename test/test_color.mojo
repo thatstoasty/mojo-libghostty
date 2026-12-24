@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_almost_equal, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import (
+from ghoul import (
     contrast_ratio,
     default_palette,
     generate_palette,
@@ -11,8 +11,8 @@ from libghostty_mojo import (
     perceived_luminance,
     x11_colors,
 )
-from libghostty_mojo.ghostty.color import GHOSTTY_COLOR_NAMED_BRIGHT_WHITE, GhosttyColorPaletteMask
-from libghostty_mojo.ghostty.types import GhosttyColorRgb
+from ghoul.ghostty.color import GHOSTTY_COLOR_NAMED_BRIGHT_WHITE, GhosttyColorPaletteMask
+from ghoul.ghostty.types import GhosttyColorRgb
 
 
 def rgb(r: UInt8, g: UInt8, b: UInt8) -> GhosttyColorRgb:

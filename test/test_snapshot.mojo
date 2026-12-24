@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import (
+from ghoul import (
     KittyGraphics,
     SnapshotDecoder,
     SnapshotReader,
@@ -9,7 +9,7 @@ from libghostty_mojo import (
     encode_snapshot,
     encode_snapshot_to,
 )
-from libghostty_mojo.ghostty.terminal import GHOSTTY_TERMINAL_SCREEN_ALTERNATE, GHOSTTY_TERMINAL_SCREEN_PRIMARY
+from ghoul.ghostty.terminal import GHOSTTY_TERMINAL_SCREEN_ALTERNATE, GHOSTTY_TERMINAL_SCREEN_PRIMARY
 
 
 def terminal_with_history(lines: Int) raises -> Terminal:

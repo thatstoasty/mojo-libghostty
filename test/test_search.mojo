@@ -1,8 +1,8 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from libghostty_mojo import Point, Search, Terminal
-from libghostty_mojo.ghostty.screen import GHOSTTY_POINT_TAG_SCREEN, GHOSTTY_POINT_TAG_VIEWPORT
-from libghostty_mojo.ghostty.search import (
+from ghoul import Point, Search, Terminal
+from ghoul.ghostty.screen import GHOSTTY_POINT_TAG_SCREEN, GHOSTTY_POINT_TAG_VIEWPORT
+from ghoul.ghostty.search import (
     GHOSTTY_SEARCH_SCROLL_IF_NEEDED,
     GHOSTTY_SEARCH_SCROLL_NONE,
     GHOSTTY_SEARCH_STATUS_COMPLETE,

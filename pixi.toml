@@ -1,5 +1,5 @@
 [workspace]
-description = "libghostty-mojo provides Mojo bindings for libghostty-vt."
+description = "ghoul provides Mojo bindings for libghostty-vt."
 authors = ["Mikhail Tavarez <miktavarez@gmail.com>"]
 channels = [
     # Local channel produced by ./scripts/build-lib.sh. Listed first so a
@@ -7,8 +7,7 @@ channels = [
     # Run ./scripts/build-lib.sh once before `pixi install`.
     "./output",
     "conda-forge",
-    "https://prefix.dev/mojo-community",
-    "https://conda.modular.com/max-nightly",
+    "https://conda.modular.com/max",
 ]
 # TODO: widen to ["osx-arm64", "linux-64", "linux-aarch64"] once the CI job in
 # .github/workflows/build-lib.yml has published libghostty-vt for Linux. Until
@@ -18,8 +17,8 @@ platforms = ["osx-arm64"]
 license = "MIT"
 license-file = "LICENSE"
 readme = "README.md"
-homepage = "https://github.com/thatstoasty/libghostty-mojo"
-repository = "https://github.com/thatstoasty/libghostty-mojo"
+homepage = "https://github.com/thatstoasty/ghoul"
+repository = "https://github.com/thatstoasty/ghoul"
 preview = ["pixi-build"]
 
 [tasks]
@@ -27,8 +26,8 @@ tests = "sh -c 'find test -name \"test_*.mojo\" -exec mojo -D ASSERT=all -I . {}
 examples = "sh -c 'find examples -name \"*.mojo\" -exec mojo -D ASSERT=all -I . {} \\;'"
 
 # Linting and Formatting
-lint_docs = "mojo doc --Werror --diagnose-missing-doc-strings -o /dev/null ./libghostty_mojo"
-mojo_format = "mojo format libghostty_mojo --line-length 120"
+lint_docs = "mojo doc --Werror --diagnose-missing-doc-strings -o /dev/null ./ghoul"
+mojo_format = "mojo format ghoul --line-length 120"
 format = [{ task = "mojo_format" }]
 
 # The libghostty-vt C library is built by ./scripts/build-lib.sh, not by a pixi
@@ -36,32 +35,36 @@ format = [{ task = "mojo_format" }]
 
 # Mojo package
 build = { cmd = "pixi build -o ." }
-publish = { cmd = "find . -name 'libghostty-mojo-*.conda' | xargs pixi upload https://prefix.dev/api/v1/upload/mojo-community" }
+publish = { cmd = "find . -name 'ghoul-*.conda' | xargs pixi upload https://prefix.dev/api/v1/upload/mojo-community" }
 build_and_publish = [{ task = "build" }, { task = "publish" }]
 
 [package]
-name = "libghostty-mojo"
+name = "ghoul"
 version = "0.1.0"
 
 [package.build]
 backend = { name = "pixi-build-mojo", version = "*" }
 
 [dependencies]
-mojo = "==1.4.0.dev2026121417"
+mojo = ">=1.3.0,<1.4.0"
 # Also a workspace dependency (not just a package host-dependency) so that
 # `pixi run tests` / `pixi run examples`, which run against the sources with
 # `-I .`, can dlopen the library out of $CONDA_PREFIX/lib.
 libghostty-vt = "==1.1.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
 
 [package.build-dependencies]
-mojo-compiler = "==1.4.0.dev2026121417"
+mojo-compiler =  ">=1.3.0,<1.4.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
 
 [package.host-dependencies]
-mojo-compiler = "==1.4.0.dev2026121417"
+mojo-compiler =  ">=1.3.0,<1.4.0"
 # libghostty-vt follows semver since vt-1.0.0 (SONAME libghostty-vt.1), but
 # the bindings target the 1.1 API surface, so keep this pin exact for now.
 libghostty-vt = "==1.1.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
 
 [package.run-dependencies]
-mojo-compiler = "==1.4.0.dev2026121417"
+mojo-compiler =  ">=1.3.0,<1.4.0"
 libghostty-vt = "==1.1.0"
+emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }

@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 
-from libghostty_mojo import encode_paste, is_paste_safe
+from ghoul import encode_paste, is_paste_safe
 
 
 def test_plain_text_is_safe() raises -> None:

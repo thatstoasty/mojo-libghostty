@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import (
+from ghoul import (
     ClipboardRead,
     ClipboardReadReply,
     ClipboardWrite,
@@ -11,7 +11,7 @@ from libghostty_mojo import (
     TerminalEffects,
     UnknownSequence,
 )
-from libghostty_mojo.ghostty.effects import (
+from ghoul.ghostty.effects import (
     GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
     GHOSTTY_COLOR_SCHEME_DARK,
     GHOSTTY_DA_CONFORMANCE_VT220,

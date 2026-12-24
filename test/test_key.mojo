@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import KeyEncoder, KeyEvent, Terminal
-from libghostty_mojo.ghostty.keys import (
+from ghoul import KeyEncoder, KeyEvent, Terminal
+from ghoul.ghostty.keys import (
     GHOSTTY_KEY_A,
     GHOSTTY_KEY_ARROW_DOWN,
     GHOSTTY_KEY_ARROW_UP,
@@ -12,7 +12,7 @@ from libghostty_mojo.ghostty.keys import (
     GHOSTTY_KEY_TAB,
     GHOSTTY_KEY_UNIDENTIFIED,
 )
-from libghostty_mojo.ghostty.types import (
+from ghoul.ghostty.types import (
     GHOSTTY_KEY_ACTION_PRESS,
     GHOSTTY_KEY_ACTION_RELEASE,
     GHOSTTY_KEY_ENCODER_OPT_CURSOR_KEY_APPLICATION,

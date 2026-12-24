@@ -1,7 +1,7 @@
 from std.memory import ArcPointer
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import (
+from ghoul import (
     Allocator,
     CustomAllocator,
     KeyEncoder,
@@ -19,9 +19,9 @@ from libghostty_mojo import (
     Terminal,
     encode_snapshot,
 )
-from libghostty_mojo.ghostty.sys import ghostty_alloc, ghostty_free
-from libghostty_mojo.ghostty.selection import GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
-from libghostty_mojo.ghostty.types import MutExternalPointer
+from ghoul.ghostty.sys import ghostty_alloc, ghostty_free
+from ghoul.ghostty.selection import GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
+from ghoul.ghostty.types import MutExternalPointer
 
 
 @fieldwise_init

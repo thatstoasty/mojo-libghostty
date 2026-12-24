@@ -3,7 +3,7 @@
 from std.os import remove
 from std.tempfile import gettempdir
 
-from libghostty_mojo import SnapshotDecoder, SnapshotReader, SnapshotWriter, Terminal, encode_snapshot_to
+from ghoul import SnapshotDecoder, SnapshotReader, SnapshotWriter, Terminal, encode_snapshot_to
 
 
 struct FileWriter(SnapshotWriter):
@@ -38,7 +38,7 @@ struct FileReader(SnapshotReader):
 
 
 def main() raises:
-    var path = gettempdir().value() + "/libghostty-mojo-example.snapshot"
+    var path = gettempdir().value() + "/ghoul-example.snapshot"
 
     # A session with a lot of scrollback (the default limit keeps the newest
     # ~1500 lines here), stopped in the middle of an escape

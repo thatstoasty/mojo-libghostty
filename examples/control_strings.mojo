@@ -1,7 +1,7 @@
 """Sit between a program and a terminal: pull out each OSC, APC and DCS string as it is parsed, and only insert your own output between sequences."""
 
-from libghostty_mojo import Terminal
-from libghostty_mojo.ghostty.terminal import (
+from ghoul import Terminal
+from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_BOUNDARY_APC_END,
     GHOSTTY_TERMINAL_BOUNDARY_APC_START,
     GHOSTTY_TERMINAL_BOUNDARY_DCS_END,

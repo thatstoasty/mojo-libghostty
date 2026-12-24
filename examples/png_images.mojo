@@ -1,6 +1,6 @@
 """Accept Kitty graphics PNG images by installing the PNG decoder, and route the library's log messages."""
 
-from libghostty_mojo import (
+from ghoul import (
     KittyGraphics,
     LogHandler,
     LogLevel,

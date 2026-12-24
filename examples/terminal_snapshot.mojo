@@ -1,8 +1,8 @@
 """Run program output through a terminal, then snapshot the screen as plain text, VT and HTML."""
 
-from libghostty_mojo import Terminal
-from libghostty_mojo.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE
-from libghostty_mojo.ghostty.terminal import (
+from ghoul import Terminal
+from ghoul.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE
+from ghoul.ghostty.terminal import (
     GHOSTTY_FORMATTER_EXTRA_CURSOR,
     GHOSTTY_FORMATTER_EXTRA_STYLE,
     GHOSTTY_FORMATTER_FORMAT_HTML,
@@ -15,7 +15,7 @@ def main() raises:
 
     # What a shell session might send: a title, colored text, a cursor move
     # that overwrites earlier output, and a mode change.
-    term.write("\x1b]2;build: libghostty-mojo\x07")
+    term.write("\x1b]2;build: ghoul\x07")
     term.write("$ pixi run tests\r\n")
     term.write("\x1b[32mpass\x1b[0m test_osc\r\n")
     term.write("\x1b[31mFAIL\x1b[0m test_key\r\n")

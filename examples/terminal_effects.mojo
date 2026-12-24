@@ -1,6 +1,6 @@
 """Answer a program's queries, mirror its title and clipboard, and paste into it."""
 
-from libghostty_mojo import (
+from ghoul import (
     ClipboardRead,
     ClipboardReadReply,
     ClipboardWrite,
@@ -8,7 +8,7 @@ from libghostty_mojo import (
     Terminal,
     TerminalEffects,
 )
-from libghostty_mojo.ghostty.effects import GHOSTTY_COLOR_SCHEME_DARK, GhosttyColorScheme, GhosttySizeReportSize
+from ghoul.ghostty.effects import GHOSTTY_COLOR_SCHEME_DARK, GhosttyColorScheme, GhosttySizeReportSize
 
 
 struct App(TerminalEffects):

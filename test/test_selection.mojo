@@ -1,6 +1,6 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import (
+from ghoul import (
     GridRef,
     Point,
     Selection,
@@ -15,7 +15,7 @@ from libghostty_mojo import (
     select_word,
     select_word_between,
 )
-from libghostty_mojo.ghostty.selection import (
+from ghoul.ghostty.selection import (
     GHOSTTY_SELECTION_ADJUST_END_OF_LINE,
     GHOSTTY_SELECTION_GESTURE_AUTOSCROLL_NONE,
     GHOSTTY_SELECTION_GESTURE_AUTOSCROLL_UP,
@@ -29,7 +29,7 @@ from libghostty_mojo.ghostty.selection import (
     GHOSTTY_SELECTION_ORDER_FORWARD,
     GHOSTTY_SELECTION_ORDER_REVERSE,
 )
-from libghostty_mojo.ghostty.terminal import GHOSTTY_FORMATTER_FORMAT_PLAIN
+from ghoul.ghostty.terminal import GHOSTTY_FORMATTER_FORMAT_PLAIN
 
 comptime _TEXT = "hello world-foo bar\r\nsecond line here"
 """Two rows on a 20-column terminal."""

@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_raises
 
-from libghostty_mojo import encode_color_scheme_report, encode_focus, encode_mode_report, encode_size_report
-from libghostty_mojo.ghostty.effects import (
+from ghoul import encode_color_scheme_report, encode_focus, encode_mode_report, encode_size_report
+from ghoul.ghostty.effects import (
     GHOSTTY_COLOR_SCHEME_DARK,
     GHOSTTY_COLOR_SCHEME_LIGHT,
     GHOSTTY_MODE_REPORT_NOT_RECOGNIZED,
@@ -12,7 +12,7 @@ from libghostty_mojo.ghostty.effects import (
     GHOSTTY_SIZE_REPORT_CSI_18_T,
     GHOSTTY_SIZE_REPORT_MODE_2048,
 )
-from libghostty_mojo.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE
+from ghoul.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE
 
 
 def test_focus() raises -> None:

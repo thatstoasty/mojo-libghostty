@@ -1,7 +1,7 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
-from libghostty_mojo.ghostty.types import (
+from ghoul import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
+from ghoul.ghostty.types import (
     GhosttyColorRgb,
     GHOSTTY_SGR_ATTR_BOLD,
     GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG,
@@ -9,7 +9,9 @@ from libghostty_mojo.ghostty.types import (
     GHOSTTY_SGR_ATTR_ITALIC,
     GHOSTTY_SGR_ATTR_RESET_BOLD,
     GHOSTTY_SGR_ATTR_UNDERLINE,
+    GHOSTTY_SGR_ATTR_UNKNOWN,
     GHOSTTY_SGR_ATTR_UNSET,
+    GHOSTTY_SGR_UNDERLINE_CURLY,
     GHOSTTY_SGR_UNDERLINE_SINGLE,
 )
 
@@ -60,18 +62,45 @@ def test_colon_separated_direct_color() raises -> None:
     var parser = SgrParser()
     var params: List[UInt16] = [38, 2, 10, 20, 30]
     var separators: List[UInt8] = [
+        SGR_SEPARATOR_COLON,
+        SGR_SEPARATOR_COLON,
+        SGR_SEPARATOR_COLON,
+        SGR_SEPARATOR_COLON,
         SGR_SEPARATOR_SEMICOLON,
-        SGR_SEPARATOR_COLON,
-        SGR_SEPARATOR_COLON,
-        SGR_SEPARATOR_COLON,
-        SGR_SEPARATOR_COLON,
     ]
-    parser.set_params(params^, separators^)
+    parser.set_params(params, separators)
 
     var attr = parser.next_attribute()
     assert_true(Bool(attr))
     assert_equal(attr.value().tag, GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG)
     assert_equal(attr.value().value_rgb(), GhosttyColorRgb(10, 20, 30))
+
+
+def test_colon_joins_the_next_parameter() raises -> None:
+    # `4:3` is a curly underline; `4;3` is an underline, then italic.
+    var parser = SgrParser()
+    parser.set_params([4, 3], [SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON])
+    var curly = parser.next_attribute().value().copy()
+    assert_equal(curly.tag, GHOSTTY_SGR_ATTR_UNDERLINE)
+    assert_equal(curly.value_i32(), GHOSTTY_SGR_UNDERLINE_CURLY)
+    assert_false(Bool(parser.next_attribute()))
+
+    parser.set_params([4, 3], [SGR_SEPARATOR_SEMICOLON, SGR_SEPARATOR_SEMICOLON])
+    var single = parser.next_attribute().value().copy()
+    assert_equal(single.tag, GHOSTTY_SGR_ATTR_UNDERLINE)
+    assert_equal(single.value_i32(), GHOSTTY_SGR_UNDERLINE_SINGLE)
+    assert_equal(parser.next_attribute().value().tag, GHOSTTY_SGR_ATTR_ITALIC)
+
+
+def test_params_are_copied() raises -> None:
+    var parser = SgrParser()
+    var params: List[UInt16] = [1, 3]
+    parser.set_params(params)
+    params[0] = 9
+    params[1] = 9
+    assert_equal(parser.next_attribute().value().tag, GHOSTTY_SGR_ATTR_BOLD)
+    assert_equal(parser.next_attribute().value().tag, GHOSTTY_SGR_ATTR_ITALIC)
+    assert_equal(len(params), 2)
 
 
 def test_empty_params_is_a_reset() raises -> None:
@@ -86,6 +115,20 @@ def test_empty_params_is_a_reset() raises -> None:
     assert_equal(explicit[0].tag, GHOSTTY_SGR_ATTR_UNSET)
 
 
+def test_unknown_attribute_keeps_its_params() raises -> None:
+    var parser = SgrParser()
+    parser.set_params([1, 999, 3])
+    _ = parser.next_attribute()
+    var attr = parser.next_attribute().value().copy()
+    assert_equal(attr.tag, GHOSTTY_SGR_ATTR_UNKNOWN)
+    var unknown = attr.value_unknown()
+    assert_equal(Int(unknown.full_len), 3)
+    assert_equal(unknown.full_ptr[unsafe_offset=1], 999)
+    assert_equal(unknown.partial_ptr[], 999)
+    # The pointers are into the parser, so it has to live until here.
+    assert_equal(parser.next_attribute().value().tag, GHOSTTY_SGR_ATTR_ITALIC)
+
+
 def test_next_attribute_exhausts() raises -> None:
     var parser = SgrParser()
     parser.set_params([1])
@@ -98,7 +141,7 @@ def test_mismatched_lengths_raise() raises -> None:
     var params: List[UInt16] = [1, 2]
     var separators: List[UInt8] = [SGR_SEPARATOR_SEMICOLON]
     with assert_raises():
-        parser.set_params(params^, separators^)
+        parser.set_params(params, separators)
 
 
 def test_parser_is_reusable() raises -> None:

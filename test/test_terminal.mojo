@@ -1,8 +1,8 @@
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
-from libghostty_mojo import ByteWriter, Terminal
-from libghostty_mojo.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_INSERT, GHOSTTY_MODE_WRAPAROUND
-from libghostty_mojo.ghostty.terminal import (
+from ghoul import ByteWriter, Terminal
+from ghoul.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_INSERT, GHOSTTY_MODE_WRAPAROUND
+from ghoul.ghostty.terminal import (
     GHOSTTY_FORMATTER_EXTRA_CURSOR,
     GHOSTTY_FORMATTER_EXTRAS_DEFAULT,
     GHOSTTY_FORMATTER_EXTRAS_NONE,
@@ -16,7 +16,7 @@ from libghostty_mojo.ghostty.terminal import (
     GHOSTTY_TERMINAL_OPT_TITLE,
     GHOSTTY_TERMINAL_SCREEN_PRIMARY,
 )
-from libghostty_mojo.ghostty.types import GhosttyColorRgb
+from ghoul.ghostty.types import GhosttyColorRgb
 
 
 # --- Terminal ---

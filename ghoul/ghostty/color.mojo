@@ -4,15 +4,11 @@
 since the SGR and terminal APIs use them too.
 """
 
-from std.ffi import c_char, c_size_t
 from ghoul.ghostty.api import ghostty
 from ghoul.ghostty.handle import c_bool
-from ghoul.ghostty.types import (
-    GhosttyColorRgb,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-)
+from ghoul.ghostty.types import GhosttyColorRgb, GhosttyResult, ImmutExternalPointer
+from std.ffi import c_char, c_size_t
+
 
 comptime GHOSTTY_COLOR_PALETTE_SIZE = 256
 """Entries in a terminal palette."""

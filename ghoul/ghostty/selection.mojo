@@ -5,18 +5,12 @@ The enum constants are generated from `ghostty/vt/selection.h`
 addresses (`UInt`), with 0 meaning NULL.
 """
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
 from ghoul.ghostty.handle import c_bool
 from ghoul.ghostty.screen import GhosttyGridRef, GhosttyPoint
-from ghoul.ghostty.terminal import GhosttyTerminal
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, MutExternalPointer, _check
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttySelectionGesture = MutExternalPointer[NoneType]
 """Opaque handle to selection gesture state."""

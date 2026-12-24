@@ -4,16 +4,10 @@ The enum constants are generated from `ghostty/vt/screen.h`,
 `ghostty/vt/point.h` and `ghostty/vt/style.h` (libghostty-vt 1.1.0).
 """
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.terminal import GhosttyTerminal
-from ghoul.ghostty.types import (
-    GhosttyColorRgb,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyColorRgb, GhosttyResult, ImmutExternalPointer, MutExternalPointer, _check
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttyCell = UInt64
 """A packed cell value. Read its fields with `ghostty_cell_get`."""

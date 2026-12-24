@@ -1,14 +1,7 @@
 """Accept Kitty graphics PNG images by installing the PNG decoder, and route the library's log messages."""
 
-from ghoul import (
-    KittyGraphics,
-    LogHandler,
-    LogLevel,
-    Terminal,
-    disable_logging,
-    enable_png_decoding,
-    set_log_handler,
-)
+from ghoul import KittyGraphics, LogHandler, LogLevel, Terminal, disable_logging, enable_png_decoding, set_log_handler
+
 
 comptime CHECKERBOARD = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADElEQVR4nGNg+A+EAAYAAf+T0eSJAAAAAElFTkSuQmCC"
 """A 2x2 gray PNG: black, white / white, black."""

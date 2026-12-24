@@ -28,24 +28,9 @@ Like grid references, these are snapshots: images, pixels and placements are
 only valid until the terminal next changes.
 """
 
-from std.ffi import c_size_t
-
-from ghoul.allocator import CustomAllocator, _handle
 from ghoul._ptr import _void
-from ghoul.ghostty.kitty_graphics import (
-    ghostty_kitty_graphics_get,
-    ghostty_kitty_graphics_image,
-    ghostty_kitty_graphics_image_get,
-    ghostty_kitty_graphics_placement_get,
-    ghostty_kitty_graphics_placement_iterator_free,
-    ghostty_kitty_graphics_placement_iterator_new,
-    ghostty_kitty_graphics_placement_iterator_set,
-    ghostty_kitty_graphics_placement_next,
-    ghostty_kitty_graphics_placement_rect,
-    ghostty_kitty_graphics_placement_render_info,
-)
-from ghoul.ghostty.terminal import ghostty_terminal_get
-from ghoul.ghostty.types import _check
+from ghoul.allocator import _handle
+from ghoul.ghostty.handle import c_bool
 from ghoul.ghostty.kitty_graphics import (
     GHOSTTY_KITTY_GRAPHICS_DATA_GENERATION,
     GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR,
@@ -79,13 +64,23 @@ from ghoul.ghostty.kitty_graphics import (
     GhosttyKittyGraphicsPlacementRenderInfo,
     GhosttyKittyImageCompression,
     GhosttyKittyImageFormat,
+    ghostty_kitty_graphics_get,
+    ghostty_kitty_graphics_image,
+    ghostty_kitty_graphics_image_get,
+    ghostty_kitty_graphics_placement_get,
+    ghostty_kitty_graphics_placement_iterator_free,
+    ghostty_kitty_graphics_placement_iterator_new,
+    ghostty_kitty_graphics_placement_iterator_set,
+    ghostty_kitty_graphics_placement_next,
+    ghostty_kitty_graphics_placement_rect,
+    ghostty_kitty_graphics_placement_render_info,
 )
-from ghoul.ghostty.handle import c_bool
 from ghoul.ghostty.selection import GhosttySelection
-from ghoul.ghostty.terminal import GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS
-from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GhosttyExternalString, MutExternalPointer
+from ghoul.ghostty.terminal import GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, ghostty_terminal_get
+from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GhosttyExternalString, _check
 from ghoul.selection import Selection
 from ghoul.terminal import Terminal
+from std.ffi import c_size_t
 
 
 def _storage(terminal: Terminal) raises -> GhosttyKittyGraphics:

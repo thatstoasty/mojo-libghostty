@@ -1,7 +1,8 @@
 """C type definitions and constants from `libghostty-vt`."""
 
-from std.ffi import UnsafeUnion, c_char, c_int, c_size_t
 from ghoul.ghostty.api import ghostty
+from std.ffi import UnsafeUnion, c_char, c_int, c_size_t
+
 
 comptime ImmutExternalPointer = Pointer[origin=ImmUntrackedOrigin, ...]
 """Type alias for immutable external pointers to untracked origin memory.

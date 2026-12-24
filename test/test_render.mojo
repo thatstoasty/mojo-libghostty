@@ -1,6 +1,3 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import RenderState, Terminal
 from ghoul.ghostty.render import (
     GHOSTTY_CURSOR_STYLE_BAR,
     GHOSTTY_CURSOR_STYLE_BLOCK,
@@ -11,6 +8,9 @@ from ghoul.ghostty.render import (
 )
 from ghoul.ghostty.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GHOSTTY_CELL_WIDE_WIDE
 from ghoul.ghostty.types import GHOSTTY_SGR_UNDERLINE_SINGLE, GhosttyColorRgb
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import RenderState, Terminal
 
 
 def _rows_text(state: RenderState) raises -> List[String]:

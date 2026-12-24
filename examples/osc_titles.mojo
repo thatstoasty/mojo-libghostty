@@ -1,10 +1,8 @@
 """Parse OSC sequences out of a stream of terminal output."""
 
+from ghoul.ghostty.types import GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_ICON, GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE
+
 from ghoul import OSC_TERMINATOR_BEL, OscParser
-from ghoul.ghostty.types import (
-    GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_ICON,
-    GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
-)
 
 
 def main() raises:

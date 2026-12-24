@@ -14,10 +14,9 @@ another copy.
 """
 
 from std import os
-from std.ffi import OwnedDLHandle, RTLD, c_int
+from std.ffi import RTLD, OwnedDLHandle, c_int
 from std.sys import CompilationTarget
 
-from ghoul.ghostty.types import ImmutExternalPointer, MutExternalPointer
 
 comptime DEFAULT_MAX_PNG_BYTES = 256 * 1024 * 1024
 """The default limit on a decoded image's RGBA size: 256 MiB."""

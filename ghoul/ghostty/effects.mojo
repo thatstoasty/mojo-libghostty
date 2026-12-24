@@ -5,18 +5,13 @@ The enum constants are generated from `ghostty/vt/terminal.h`, `device.h`,
 Struct layouts follow `src/terminal/c/abi/aarch64-macos.json`.
 """
 
-from std.ffi import UnsafeUnion, c_char, c_int, c_size_t
 from ghoul.ghostty.api import ghostty
 from ghoul.ghostty.handle import c_bool
 from ghoul.ghostty.modes import GhosttyMode
 from ghoul.ghostty.terminal import GhosttyTerminal
-from ghoul.ghostty.types import (
-    GhosttyResult,
-    GhosttyExternalString,
-    GhosttyString,
-    ImmutExternalPointer,
-    MutExternalPointer,
-)
+from ghoul.ghostty.types import GhosttyExternalString, GhosttyResult, ImmutExternalPointer, MutExternalPointer
+from std.ffi import UnsafeUnion, c_char, c_int, c_size_t
+
 
 comptime GhosttyTerminalUnknownSequenceTag = c_int
 """Type alias for the unknown sequence kind enumeration."""

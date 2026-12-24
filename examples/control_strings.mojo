@@ -1,12 +1,10 @@
 """Sit between a program and a terminal: pull out each OSC, APC and DCS string as it is parsed, and only insert your own output between sequences."""
 
-from ghoul import Terminal
 from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_BOUNDARY_APC_END,
     GHOSTTY_TERMINAL_BOUNDARY_APC_START,
     GHOSTTY_TERMINAL_BOUNDARY_DCS_END,
     GHOSTTY_TERMINAL_BOUNDARY_DCS_START,
-    GHOSTTY_TERMINAL_BOUNDARY_GROUND,
     GHOSTTY_TERMINAL_BOUNDARY_OSC_END,
     GHOSTTY_TERMINAL_BOUNDARY_OSC_START,
     GHOSTTY_TERMINAL_STRING_END_BEL,
@@ -14,6 +12,9 @@ from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_STRING_KIND_APC,
     GHOSTTY_TERMINAL_STRING_KIND_DCS,
 )
+
+from ghoul import Terminal
+
 
 comptime STARTS = (
     GHOSTTY_TERMINAL_BOUNDARY_APC_START | GHOSTTY_TERMINAL_BOUNDARY_DCS_START | GHOSTTY_TERMINAL_BOUNDARY_OSC_START

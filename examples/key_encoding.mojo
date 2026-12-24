@@ -1,6 +1,5 @@
 """Encode key events the way a terminal would send them."""
 
-from ghoul import KeyEncoder, KeyEvent
 from ghoul.ghostty.keys import (
     GHOSTTY_KEY_A,
     GHOSTTY_KEY_ARROW_LEFT,
@@ -10,6 +9,8 @@ from ghoul.ghostty.keys import (
     GHOSTTY_KEY_F1,
 )
 from ghoul.ghostty.types import GHOSTTY_KITTY_KEY_DISAMBIGUATE, GHOSTTY_MODS_CTRL
+
+from ghoul import KeyEncoder, KeyEvent
 
 
 def show(mut encoder: KeyEncoder, label: String, key: Int32, mods: UInt16 = 0) raises:

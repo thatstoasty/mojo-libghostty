@@ -4,11 +4,9 @@ To paste into a `Terminal`, which picks bracketed paste or a Kitty paste
 event from the program's modes for you, use `Terminal.paste` instead.
 """
 
-from std.ffi import c_char, c_size_t
-
 from ghoul.ghostty.effects import ghostty_paste_encode, ghostty_paste_is_safe
-from ghoul.ghostty.types import _check
-from ghoul.ghostty.types import GHOSTTY_OUT_OF_SPACE
+from ghoul.ghostty.types import GHOSTTY_OUT_OF_SPACE, _check
+from std.ffi import c_char, c_size_t
 
 
 def is_paste_safe(data: StringSpan) -> Bool:

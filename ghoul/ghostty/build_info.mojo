@@ -4,9 +4,10 @@ The enum constants are generated from `ghostty/vt/build_info.h`
 (libghostty-vt 1.1.0). Data keys note their C output type.
 """
 
-from std.ffi import c_char, c_int
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.types import GhosttyResult, ImmutExternalPointer, MutExternalPointer
+from ghoul.ghostty.types import GhosttyResult, ImmutExternalPointer
+from std.ffi import c_char, c_int
+
 
 comptime GhosttyOptimizeMode = c_int
 """Type alias for the build optimization mode enumeration."""

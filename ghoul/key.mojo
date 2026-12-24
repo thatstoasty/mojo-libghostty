@@ -1,10 +1,9 @@
 """Key events and terminal key encoding."""
 
-from std.ffi import c_size_t
-
-from ghoul.allocator import CustomAllocator, _handle
 from ghoul._ptr import _void
+from ghoul.allocator import CustomAllocator, _handle
 from ghoul.ghostty.keys import (
+    GHOSTTY_KEY_UNIDENTIFIED,
     ghostty_key_encoder_encode,
     ghostty_key_encoder_free,
     ghostty_key_encoder_new,
@@ -27,11 +26,8 @@ from ghoul.ghostty.keys import (
     ghostty_key_event_set_unshifted_codepoint,
     ghostty_key_event_set_utf8,
 )
-from ghoul.ghostty.types import _NULL
-from ghoul.ghostty.types import _c_str, _check
-from ghoul.ghostty.keys import GHOSTTY_KEY_UNIDENTIFIED
-from ghoul.terminal import Terminal
 from ghoul.ghostty.types import (
+    _NULL,
     GHOSTTY_KEY_ACTION_PRESS,
     GHOSTTY_KEY_ENCODER_OPT_ALT_ESC_PREFIX,
     GHOSTTY_KEY_ENCODER_OPT_BACKARROW_KEY_MODE,
@@ -43,7 +39,6 @@ from ghoul.ghostty.types import (
     GHOSTTY_KEY_ENCODER_OPT_MODIFY_OTHER_KEYS_STATE_2,
     GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT,
     GHOSTTY_OUT_OF_SPACE,
-    GHOSTTY_SUCCESS,
     GhosttyKey,
     GhosttyKeyAction,
     GhosttyKeyEncoder,
@@ -52,7 +47,12 @@ from ghoul.ghostty.types import (
     GhosttyKittyKeyFlags,
     GhosttyMods,
     GhosttyOptionAsAlt,
+    _c_str,
+    _check,
 )
+from ghoul.terminal import Terminal
+from std.ffi import c_size_t
+
 
 comptime _ENCODE_INITIAL_CAPACITY = 128
 """Starting size of the encode buffer. Grown on demand if a sequence is longer."""

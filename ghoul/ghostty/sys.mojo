@@ -4,14 +4,10 @@ These are process-global hooks for what the library cannot do itself:
 decoding PNG images, delivering log messages and drawing secure random bytes.
 """
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, ImmutExternalPointer, MutExternalPointer
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttySysOption = c_int
 """Type alias for the system option enumeration."""

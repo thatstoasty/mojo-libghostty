@@ -1,6 +1,3 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import ByteWriter, Terminal
 from ghoul.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE, GHOSTTY_MODE_INSERT, GHOSTTY_MODE_WRAPAROUND
 from ghoul.ghostty.terminal import (
     GHOSTTY_FORMATTER_EXTRA_CURSOR,
@@ -17,6 +14,9 @@ from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_SCREEN_PRIMARY,
 )
 from ghoul.ghostty.types import GhosttyColorRgb
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import ByteWriter, Terminal
 
 
 # --- Terminal ---

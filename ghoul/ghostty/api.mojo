@@ -1,12 +1,11 @@
 """Global `libghostty-vt` FFI handle."""
 
+from ghoul.ghostty.handle import ghostty_vt_handle
+from ghoul.ghostty.types import MutExternalPointer
 from std import os
 from std.ffi import _get_global
 from std.memory import Allocation, Layout, alloc, dealloc
 from std.sys import stderr
-
-from ghoul.ghostty.handle import ghostty_vt_handle
-from ghoul.ghostty.types import MutExternalPointer
 
 
 def _init_global() -> Optional[MutExternalPointer[NoneType]]:

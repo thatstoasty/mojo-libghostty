@@ -1,20 +1,6 @@
 """Search a terminal's screen and scrollback for text."""
 
-from std.ffi import c_size_t
-
-from ghoul.allocator import CustomAllocator, _handle
-from ghoul.ghostty.search import (
-    ghostty_search_feed,
-    ghostty_search_free,
-    ghostty_search_get,
-    ghostty_search_new,
-    ghostty_search_run,
-    ghostty_search_select_next,
-    ghostty_search_select_prev,
-    ghostty_search_set,
-    ghostty_search_tick,
-)
-from ghoul.ghostty.types import _NULL, _c_str, _check
+from ghoul.allocator import _handle
 from ghoul.ghostty.search import (
     GHOSTTY_SEARCH_DATA_MATCHES,
     GHOSTTY_SEARCH_DATA_NEEDLE,
@@ -31,16 +17,29 @@ from ghoul.ghostty.search import (
     GhosttySearchOption,
     GhosttySearchScroll,
     GhosttySearchStatus,
+    ghostty_search_feed,
+    ghostty_search_free,
+    ghostty_search_get,
+    ghostty_search_new,
+    ghostty_search_run,
+    ghostty_search_select_next,
+    ghostty_search_select_prev,
+    ghostty_search_set,
+    ghostty_search_tick,
 )
 from ghoul.ghostty.selection import GhosttySelection, GhosttySelectionBuffer
 from ghoul.ghostty.types import (
+    _NULL,
     GHOSTTY_NO_VALUE,
     GHOSTTY_OUT_OF_SPACE,
-    GhosttyResult,
     GhosttyExternalString,
+    GhosttyResult,
+    _c_str,
+    _check,
 )
 from ghoul.selection import Selection
 from ghoul.terminal import Terminal
+from std.ffi import c_size_t
 
 
 struct Search[origin: ImmOrigin](Movable):

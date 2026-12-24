@@ -1,8 +1,7 @@
 """Unicode width functions from `libghostty-vt`."""
 
-from std.ffi import c_size_t
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.types import ImmutExternalPointer, MutExternalPointer
+from std.ffi import c_size_t
 
 
 def ghostty_unicode_codepoint_width(codepoint: UInt32) -> UInt8:

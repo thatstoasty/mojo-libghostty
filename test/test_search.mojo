@@ -1,6 +1,3 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_true
-
-from ghoul import Point, Search, Terminal
 from ghoul.ghostty.screen import GHOSTTY_POINT_TAG_SCREEN, GHOSTTY_POINT_TAG_VIEWPORT
 from ghoul.ghostty.search import (
     GHOSTTY_SEARCH_SCROLL_IF_NEEDED,
@@ -9,6 +6,9 @@ from ghoul.ghostty.search import (
     GHOSTTY_SEARCH_STATUS_FEED_REQUIRED,
     GHOSTTY_SEARCH_STATUS_RUNNING,
 )
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
+
+from ghoul import Point, Search, Terminal
 
 
 def _log() raises -> Terminal:

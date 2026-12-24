@@ -1,7 +1,5 @@
 """SGR (Select Graphic Rendition) attribute parsing."""
 
-from std.ffi import c_char, c_size_t
-
 from ghoul.allocator import CustomAllocator, _handle
 from ghoul.ghostty.sgr import (
     ghostty_sgr_free,
@@ -10,11 +8,9 @@ from ghoul.ghostty.sgr import (
     ghostty_sgr_reset,
     ghostty_sgr_set_params,
 )
-from ghoul.ghostty.types import _check
-from ghoul.ghostty.types import (
-    GhosttySgrAttribute,
-    GhosttySgrParser,
-)
+from ghoul.ghostty.types import GhosttySgrAttribute, GhosttySgrParser, _check
+from std.ffi import c_char, c_size_t
+
 
 comptime SGR_SEPARATOR_SEMICOLON: UInt8 = 0x3B
 """A `;` follows the parameter, or it is the last one."""

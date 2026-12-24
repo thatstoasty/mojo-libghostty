@@ -9,8 +9,6 @@ from ghoul.ghostty.types import (
     GhosttyOscOption,
     GhosttyOscParser,
     GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
     _check,
 )
 

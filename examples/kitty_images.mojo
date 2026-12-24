@@ -1,11 +1,12 @@
 """Draw Kitty graphics images: list placements in drawing order, cache textures, and play an animation."""
 
-from ghoul import KittyGraphics, RenderState, Terminal
 from ghoul.ghostty.render import (
     GHOSTTY_IMAGE_LAYER_ABOVE_TEXT,
     GHOSTTY_IMAGE_LAYER_BELOW_BACKGROUND,
     GHOSTTY_IMAGE_LAYER_BELOW_TEXT,
 )
+
+from ghoul import KittyGraphics, RenderState, Terminal
 
 
 def kitty(command: String, payload: String = "") -> String:

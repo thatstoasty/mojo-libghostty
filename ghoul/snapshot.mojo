@@ -25,24 +25,8 @@ character can only be encoded if continuation tracking was on before that
 input arrived: call `Terminal.set_continuation_max_bytes` first.
 """
 
-from std.ffi import c_size_t
-from std.memory import Allocation, Layout, alloc, dealloc
-
-from ghoul.allocator import CustomAllocator, _handle
 from ghoul._ptr import _void
-from ghoul.ghostty.snapshot import (
-    ghostty_snapshot_decoder_decode,
-    ghostty_snapshot_decoder_free,
-    ghostty_snapshot_decoder_get,
-    ghostty_snapshot_decoder_new,
-    ghostty_snapshot_decoder_new_buf,
-    ghostty_snapshot_decoder_next,
-    ghostty_snapshot_decoder_ready,
-    ghostty_snapshot_decoder_set,
-    ghostty_snapshot_encode,
-)
-from ghoul.ghostty.types import _NULL
-from ghoul.ghostty.types import _check
+from ghoul.allocator import CustomAllocator, _handle
 from ghoul.ghostty.effects import GhosttyUserdata
 from ghoul.ghostty.snapshot import (
     GHOSTTY_SNAPSHOT_DECODER_DATA_COMPRESS_HISTORY,
@@ -73,14 +57,21 @@ from ghoul.ghostty.snapshot import (
     GhosttySnapshotDecoderData,
     GhosttySnapshotDecoderOption,
     GhosttySnapshotDecoderProgressKind,
+    ghostty_snapshot_decoder_decode,
+    ghostty_snapshot_decoder_free,
+    ghostty_snapshot_decoder_get,
+    ghostty_snapshot_decoder_new,
+    ghostty_snapshot_decoder_new_buf,
+    ghostty_snapshot_decoder_next,
+    ghostty_snapshot_decoder_ready,
+    ghostty_snapshot_decoder_set,
+    ghostty_snapshot_encode,
 )
-from ghoul.ghostty.terminal import (
-    GHOSTTY_TERMINAL_SCREEN_PRIMARY,
-    GhosttyTerminal,
-    GhosttyTerminalScreen,
-)
-from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, ImmutExternalPointer, MutExternalPointer
+from ghoul.ghostty.terminal import GHOSTTY_TERMINAL_SCREEN_PRIMARY, GhosttyTerminal, GhosttyTerminalScreen
+from ghoul.ghostty.types import _NULL, GHOSTTY_NO_VALUE, MutExternalPointer, _check
 from ghoul.terminal import ByteWriter, Terminal, _ListWriter, _writer
+from std.ffi import c_size_t
+from std.memory import Allocation, Layout, alloc, dealloc
 
 
 # --- Encoding ---

@@ -1,9 +1,7 @@
 """OSC (Operating System Command) sequence parsing."""
 
-from std.ffi import c_size_t
-
-from ghoul.allocator import CustomAllocator, _handle
 from ghoul._ptr import _void
+from ghoul.allocator import CustomAllocator, _handle
 from ghoul.ghostty.osc import (
     ghostty_osc_command_data,
     ghostty_osc_command_type,
@@ -14,7 +12,6 @@ from ghoul.ghostty.osc import (
     ghostty_osc_reset,
     ghostty_osc_set,
 )
-from ghoul.ghostty.types import _check
 from ghoul.ghostty.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
@@ -24,12 +21,15 @@ from ghoul.ghostty.types import (
     GHOSTTY_OSC_DATA_UNKNOWN_TERMINATOR,
     GHOSTTY_OSC_DATA_UNKNOWN_TRUNCATED,
     GHOSTTY_OSC_OPT_UNKNOWN_MAX_BYTES,
+    GhosttyExternalString,
     GhosttyOscCommand,
     GhosttyOscCommandType,
     GhosttyOscParser,
     GhosttyOscTerminator,
-    GhosttyExternalString,
+    _check,
 )
+from std.ffi import c_size_t
+
 
 comptime OSC_TERMINATOR_NONE: UInt8 = 0
 """No terminator was seen."""

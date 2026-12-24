@@ -1,18 +1,4 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import (
-    ClipboardRead,
-    ClipboardReadReply,
-    ClipboardWrite,
-    ClipboardWriteReply,
-    DeviceAttributes,
-    SemanticPromptEvent,
-    Terminal,
-    TerminalEffects,
-    UnknownSequence,
-)
 from ghoul.ghostty.effects import (
-    GHOSTTY_CLIPBOARD_LOCATION_STANDARD,
     GHOSTTY_COLOR_SCHEME_DARK,
     GHOSTTY_DA_CONFORMANCE_VT220,
     GHOSTTY_DA_DEVICE_TYPE_VT220,
@@ -25,6 +11,19 @@ from ghoul.ghostty.effects import (
     GhosttyColorScheme,
     GhosttySizeReportSize,
     GhosttyTerminalProgressState,
+)
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import (
+    ClipboardRead,
+    ClipboardReadReply,
+    ClipboardWrite,
+    ClipboardWriteReply,
+    DeviceAttributes,
+    SemanticPromptEvent,
+    Terminal,
+    TerminalEffects,
+    UnknownSequence,
 )
 
 

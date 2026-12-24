@@ -16,9 +16,8 @@ def main():
 ```
 """
 
-from std.ffi import c_size_t
-
 from ghoul.ghostty.unicode import ghostty_unicode_codepoint_width, ghostty_unicode_grapheme_width
+from std.ffi import c_size_t
 
 
 @fieldwise_init

@@ -266,7 +266,7 @@ ghoul/
                        idiomatic Mojo API
 scripts/cabi_check.py scripts/test_static.sh scripts/test_readme_examples.mojo
                        checks, run as pixi tasks (see below)
-test/ examples/
+test/ examples/ benchmarks/
 ```
 
 ## Building
@@ -317,6 +317,18 @@ program still needs Mojo's own runtime library, and loads zlib to decode PNGs.
 | `pixi run cabi_check` | Every constant and struct layout in `ghoul/ghostty` against the C headers |
 | `pixi run test_readme_examples` | That the Mojo examples in this file compile |
 | `pixi run lint_docs` | That everything public has a docstring |
+
+### Benchmarks
+
+```bash
+pixi run benchmarks
+```
+
+This times writing output to a terminal, drawing frames, reading and saving the
+screen, encoding input and parsing. Add `--filter TEXT` to run only the benchmarks
+whose name contains TEXT, `--print-relative` to compare with the results saved in
+`bench_result.txt`, or `--overwrite` to save new ones. Only compare results from
+the same machine.
 
 ### Releasing
 

@@ -5,18 +5,12 @@ The enum constants are generated from `ghostty/vt/kitty_graphics.h`
 shared with the render state are in `c/render.mojo`.
 """
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
 from ghoul.ghostty.handle import c_bool
 from ghoul.ghostty.selection import GhosttySelection
-from ghoul.ghostty.terminal import GhosttyTerminal
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, MutExternalPointer, _check
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttyKittyGraphics = MutExternalPointer[NoneType]
 """Opaque handle to a screen's Kitty graphics image storage, borrowed from the terminal."""

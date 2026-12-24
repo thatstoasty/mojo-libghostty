@@ -1,14 +1,6 @@
-from std.ffi import c_size_t
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import Terminal, TerminalEffects, WriteStop
 from ghoul._ptr import _void
-from ghoul.ghostty.sys import ghostty_free
-from ghoul.ghostty.terminal import (
-    ghostty_terminal_continuation_alloc,
-    ghostty_terminal_continuation_write,
-)
 from ghoul.ghostty.effects import GhosttyUserdata, GhosttyWriter
+from ghoul.ghostty.sys import ghostty_free
 from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_BOUNDARY_APC_END,
     GHOSTTY_TERMINAL_BOUNDARY_APC_START,
@@ -26,8 +18,15 @@ from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_STRING_KIND_APC,
     GHOSTTY_TERMINAL_STRING_KIND_DCS,
     GHOSTTY_TERMINAL_STRING_KIND_OSC,
+    ghostty_terminal_continuation_alloc,
+    ghostty_terminal_continuation_write,
 )
 from ghoul.ghostty.types import ImmutExternalPointer, MutExternalPointer
+from std.ffi import c_size_t
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import Terminal, TerminalEffects, WriteStop
+
 
 comptime ALL_STRINGS = (
     GHOSTTY_TERMINAL_BOUNDARY_APC_START

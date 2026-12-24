@@ -1,16 +1,8 @@
 """SGR parser functions from `libghostty-vt`."""
 
-from std.ffi import c_char, c_size_t
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    GhosttySgrAttribute,
-    GhosttySgrParser,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, GhosttySgrAttribute, GhosttySgrParser, _check
+from std.ffi import c_char, c_size_t
 
 
 def ghostty_sgr_new(allocator: Optional[GhosttyAllocator] = None) raises -> GhosttySgrParser:

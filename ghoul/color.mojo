@@ -16,9 +16,9 @@ def main():
 ```
 """
 
-from std.ffi import c_char, c_size_t
-
 from ghoul.ghostty.color import (
+    GHOSTTY_COLOR_PALETTE_SIZE,
+    GhosttyColorPaletteMask,
     ghostty_color_contrast,
     ghostty_color_luminance,
     ghostty_color_palette_default,
@@ -30,8 +30,8 @@ from ghoul.ghostty.color import (
     ghostty_color_x11_name_count,
     ghostty_color_x11_names,
 )
-from ghoul.ghostty.color import GHOSTTY_COLOR_PALETTE_SIZE, GhosttyColorPaletteMask
-from ghoul.ghostty.types import GHOSTTY_SUCCESS, GhosttyColorRgb, ImmutExternalPointer, MutExternalPointer
+from ghoul.ghostty.types import GHOSTTY_SUCCESS, GhosttyColorRgb, ImmutExternalPointer
+from std.ffi import c_char, c_size_t
 
 
 @fieldwise_init

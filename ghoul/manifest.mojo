@@ -6,15 +6,8 @@ confirm every struct the bindings pass to C has the size and alignment the
 loaded library expects.
 """
 
-from std.sys import align_of, size_of
-
 from emberjson import DocObject, Document, from_json
-
-from ghoul.ghostty.types import ghostty_type_json
-from ghoul.ghostty.color import (
-    GhosttyColorPaletteMask,
-    GhosttyColorX11Entry,
-)
+from ghoul.ghostty.color import GhosttyColorPaletteMask, GhosttyColorX11Entry
 from ghoul.ghostty.effects import (
     GhosttyClipboardContent,
     GhosttyClipboardRead,
@@ -34,13 +27,8 @@ from ghoul.ghostty.effects import (
     GhosttyTerminalUnknownStringSequence,
     GhosttyWriter,
 )
-from ghoul.ghostty.kitty_graphics import (
-    GhosttyKittyGraphicsPlacementRenderInfo,
-)
-from ghoul.ghostty.mouse import (
-    GhosttyMouseEncoderSize,
-    GhosttyMousePosition,
-)
+from ghoul.ghostty.kitty_graphics import GhosttyKittyGraphicsPlacementRenderInfo
+from ghoul.ghostty.mouse import GhosttyMouseEncoderSize, GhosttyMousePosition
 from ghoul.ghostty.render import (
     GhosttyBuffer,
     GhosttyRenderStateCursor,
@@ -67,26 +55,24 @@ from ghoul.ghostty.selection import (
     GhosttyTerminalSelectWordBetweenOptions,
     GhosttyTerminalSelectWordOptions,
 )
-from ghoul.ghostty.snapshot import (
-    GhosttyReader,
-)
-from ghoul.ghostty.sys import (
-    GhosttySysImage,
-)
+from ghoul.ghostty.snapshot import GhosttyReader
+from ghoul.ghostty.sys import GhosttySysImage
 from ghoul.ghostty.terminal import (
     GhosttyTerminalModeConfig,
-    GhosttyTerminalScrollViewport,
     GhosttyTerminalScrollbar,
+    GhosttyTerminalScrollViewport,
     GhosttyTerminalWriteStop,
 )
 from ghoul.ghostty.types import (
     GhosttyAllocatorRecord,
     GhosttyAllocatorVtable,
     GhosttyColorRgb,
+    GhosttyExternalString,
     GhosttySgrAttribute,
     GhosttySgrUnknown,
-    GhosttyExternalString,
+    ghostty_type_json,
 )
+from std.sys import align_of, size_of
 
 
 def type_manifest() -> StaticString:

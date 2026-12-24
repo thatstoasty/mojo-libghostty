@@ -1,4 +1,6 @@
 [workspace]
+name = "ghoul"
+version = "0.1.0"
 description = "ghoul provides Mojo bindings for libghostty-vt."
 authors = ["Mikhail Tavarez <miktavarez@gmail.com>"]
 channels = ["conda-forge", "https://conda.modular.com/max"]
@@ -17,33 +19,40 @@ preview = ["pixi-build"]
 
 [tasks]
 # xargs, unlike `find -exec`, exits non-zero if any file fails, after running them all.
-tests = "find test -name 'test_*.mojo' | xargs -n 1 mojo -D ASSERT=all -I ."
+tests = "mkdir -p build && mojo build -I test scripts/run_tests.mojo -o build/run_tests && ./build/run_tests"
+# Extra arguments go to the runner: --filter TEXT, --print-relative, --overwrite (see benchmarks/run.mojo).
+benchmarks = "mkdir -p build && mojo build -I . -I benchmarks benchmarks/run.mojo -o build/benchmarks && ./build/benchmarks"
 examples = "find examples -name '*.mojo' | xargs -n 1 mojo -D ASSERT=all -I ."
 
 # Checks the constants and struct layouts in ghoul/ghostty against the installed C headers.
 cabi_check = "python3 scripts/cabi_check.py"
 # Builds and runs every test with libghostty-vt linked statically. Pass test files to run only those.
-tests_static = "scripts/test_static.sh"
+tests_static = "sh scripts/test_static.sh"
 # Built rather than `mojo run`, which makes each `mojo build` it starts several times slower.
 test_readme_examples = "mkdir -p build && mojo build scripts/test_readme_examples.mojo -o build/test_readme_examples && ./build/test_readme_examples"
 
 # Linting and Formatting
-lint_docs = "mojo doc --Werror --diagnose-missing-doc-strings -o /dev/null ./ghoul"
+[feature.lint.tasks]
+lint_docs = "mojo doc --Werror --diagnose-missing-doc-strings -o /dev/null ghoul"
+check_imports = "python3 scripts/check_unused_imports.py"
 mojo_format = "mojo format ghoul --line-length 120"
-format = [{ task = "mojo_format" }]
-
-# Mojo package
-build = { cmd = "pixi build -o ." }
-publish = { cmd = "find . -name 'ghoul-*.conda' | xargs pixi upload https://prefix.dev/api/v1/upload/mojo-community" }
-build_and_publish = [{ task = "build" }, { task = "publish" }]
+sort_imports = "isort **/*.mojo -m 3 --line-length 120 --lines-after-imports 2 --trailing-comma"
+format = [{ task = "mojo_format" }, { task = "sort_imports" }]
 
 [package]
-name = "ghoul"
-version = "0.1.0"
+name = { workspace = true }
+version = { workspace = true }
+description = { workspace = true }
+authors = { workspace = true }
+homepage = { workspace = true }
+license = { workspace = true }
+license-file = { workspace = true }
+readme = { workspace = true }
+repository = { workspace = true }
+publish = true
 
 [package.build]
-# 0.3 packages the sources for every platform; older versions precompile for one.
-backend = { name = "pixi-build-mojo", version = ">=0.3.0,<0.4" }
+backend = { name = "pixi-build-mojo", version = ">=0.2.10.20261221", channels = ["https://prefix.dev/pixi-build-backends", "conda-forge"] }
 
 [dependencies]
 mojo = ">=1.3.0,<1.4.0"
@@ -68,3 +77,10 @@ emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.
 mojo-compiler =  ">=1.3.0,<1.4.0"
 libghostty-vt = "==1.1.0"
 emberjson = { git = "https://github.com/thatstoasty/EmberJson.git", tag = "v0.5.3" }
+
+[feature.lint.dependencies]
+isort = ">=8.0.1,<9"
+
+[environments]
+default = { solve-group = "default" }
+lint = { features = ["lint"], solve-group = "default" }

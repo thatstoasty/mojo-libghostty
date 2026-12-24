@@ -1,16 +1,11 @@
 """C types and constants for terminal snapshots (`ghostty/vt/snapshot.h`, `ghostty/vt/io.h`)."""
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
 from ghoul.ghostty.effects import GhosttyUserdata, GhosttyWriter
 from ghoul.ghostty.terminal import GhosttyTerminal
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, MutExternalPointer, _check
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttySnapshotDecoder = MutExternalPointer[NoneType]
 """Opaque handle to a snapshot decoder."""

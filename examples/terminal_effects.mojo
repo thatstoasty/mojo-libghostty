@@ -1,14 +1,8 @@
 """Answer a program's queries, mirror its title and clipboard, and paste into it."""
 
-from ghoul import (
-    ClipboardRead,
-    ClipboardReadReply,
-    ClipboardWrite,
-    ClipboardWriteReply,
-    Terminal,
-    TerminalEffects,
-)
 from ghoul.ghostty.effects import GHOSTTY_COLOR_SCHEME_DARK, GhosttyColorScheme, GhosttySizeReportSize
+
+from ghoul import ClipboardRead, ClipboardReadReply, ClipboardWrite, ClipboardWriteReply, Terminal, TerminalEffects
 
 
 struct App(TerminalEffects):

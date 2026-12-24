@@ -1,33 +1,7 @@
 """Select terminal content: by word, line, command output or range, and from mouse gestures."""
 
-from std.ffi import c_size_t
-
-from ghoul.allocator import CustomAllocator, _handle
 from ghoul._ptr import _void
-from ghoul.ghostty.selection import (
-    _codepoint_ptr,
-    ghostty_selection_gesture_event,
-    ghostty_selection_gesture_event_free,
-    ghostty_selection_gesture_event_new,
-    ghostty_selection_gesture_event_set,
-    ghostty_selection_gesture_free,
-    ghostty_selection_gesture_get,
-    ghostty_selection_gesture_new,
-    ghostty_selection_gesture_reset,
-    ghostty_terminal_select_all,
-    ghostty_terminal_select_line,
-    ghostty_terminal_select_output,
-    ghostty_terminal_select_word,
-    ghostty_terminal_select_word_between,
-    ghostty_terminal_selection_adjust,
-    ghostty_terminal_selection_contains,
-    ghostty_terminal_selection_equal,
-    ghostty_terminal_selection_order,
-    ghostty_terminal_selection_ordered,
-)
-from ghoul.ghostty.terminal import ghostty_terminal_set
-from ghoul.ghostty.types import _NULL
-from ghoul.ghostty.types import _check
+from ghoul.allocator import CustomAllocator, _handle
 from ghoul.ghostty.screen import GhosttyGridRef, GhosttyPointCoordinate
 from ghoul.ghostty.selection import (
     GHOSTTY_SELECTION_GESTURE_DATA_ANCHOR,
@@ -63,16 +37,37 @@ from ghoul.ghostty.selection import (
     GhosttyTerminalSelectLineOptions,
     GhosttyTerminalSelectWordBetweenOptions,
     GhosttyTerminalSelectWordOptions,
+    _codepoint_ptr,
+    ghostty_selection_gesture_event,
+    ghostty_selection_gesture_event_free,
+    ghostty_selection_gesture_event_new,
+    ghostty_selection_gesture_event_set,
+    ghostty_selection_gesture_free,
+    ghostty_selection_gesture_get,
+    ghostty_selection_gesture_new,
+    ghostty_selection_gesture_reset,
+    ghostty_terminal_select_all,
+    ghostty_terminal_select_line,
+    ghostty_terminal_select_output,
+    ghostty_terminal_select_word,
+    ghostty_terminal_select_word_between,
+    ghostty_terminal_selection_adjust,
+    ghostty_terminal_selection_contains,
+    ghostty_terminal_selection_equal,
+    ghostty_terminal_selection_order,
+    ghostty_terminal_selection_ordered,
 )
 from ghoul.ghostty.terminal import (
     GHOSTTY_FORMATTER_FORMAT_PLAIN,
     GHOSTTY_TERMINAL_DATA_SELECTION,
     GHOSTTY_TERMINAL_OPT_SELECTION,
     GhosttyFormatterFormat,
+    ghostty_terminal_set,
 )
-from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GhosttyResult
+from ghoul.ghostty.types import _NULL, GHOSTTY_NO_VALUE, GhosttyResult, _check
 from ghoul.screen import GridRef, Point
 from ghoul.terminal import Terminal
+from std.ffi import c_size_t
 
 
 def _codepoints(text: StringSpan) -> List[UInt32]:

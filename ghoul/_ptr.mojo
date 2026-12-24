@@ -61,3 +61,22 @@ def _slots[
         A pointer to the first one.
     """
     return values.unsafe_ptr().unsafe_bitcast[Pointer[NoneType, outputs]]().unsafe_origin_cast[origin_of(values)]()
+
+
+def _slots[
+    count: Int, //, outputs: MutOrigin
+](mut values: Array[MutExternalPointer[NoneType], count]) -> Pointer[Pointer[NoneType, outputs], origin_of(values)]:
+    """Point C at the output pointers of a batch read, without a heap allocation.
+
+    Parameters:
+        count: The number of outputs.
+        outputs: The combined origin of every output, `origin_of(a, b, ...)`,
+            so Mojo knows the call writes them.
+
+    Args:
+        values: The pointers, from `_slot`.
+
+    Returns:
+        A pointer to the first one.
+    """
+    return values.unsafe_ptr().unsafe_bitcast[Pointer[NoneType, outputs]]().unsafe_origin_cast[origin_of(values)]()

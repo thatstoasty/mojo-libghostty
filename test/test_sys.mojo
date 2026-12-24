@@ -1,3 +1,4 @@
+from ghoul.ghostty.types import MutExternalPointer
 from std.ffi import _get_global
 from std.memory import Allocation, Layout, alloc, dealloc
 from std.testing import TestSuite, assert_equal, assert_false, assert_not_equal, assert_raises, assert_true
@@ -17,7 +18,6 @@ from ghoul import (
     set_secure_random,
 )
 
-from ghoul.ghostty.types import MutExternalPointer
 
 comptime PNG_1X1_BLUE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC"
 """A 1x1 RGB PNG with one blue pixel."""

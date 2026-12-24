@@ -1,40 +1,32 @@
-from std.ffi import c_size_t
-from std.testing import TestSuite, assert_equal, assert_false, assert_true
-
-from ghoul import (
-    GridRef,
-    Point,
-    RenderState,
-    Search,
-    Selection,
-    SelectionGesture,
-    Terminal,
-)
 from ghoul._ptr import _slot, _slots
 from ghoul.ghostty.render import ghostty_render_state_row_cells_get_multi
-from ghoul.ghostty.screen import ghostty_cell_get_multi, ghostty_row_get_multi
-from ghoul.ghostty.search import ghostty_search_get_multi
-from ghoul.ghostty.selection import ghostty_selection_gesture_get_multi
-from ghoul.ghostty.terminal import ghostty_terminal_get_multi
 from ghoul.ghostty.screen import (
     GHOSTTY_CELL_DATA_CODEPOINT,
     GHOSTTY_CELL_DATA_HAS_STYLING,
     GHOSTTY_CELL_DATA_HAS_TEXT,
     GHOSTTY_ROW_DATA_STYLED,
     GHOSTTY_ROW_DATA_WRAP,
+    ghostty_cell_get_multi,
+    ghostty_row_get_multi,
 )
-from ghoul.ghostty.search import GHOSTTY_SEARCH_DATA_STATUS, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES
+from ghoul.ghostty.search import GHOSTTY_SEARCH_DATA_STATUS, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, ghostty_search_get_multi
 from ghoul.ghostty.selection import (
     GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT,
     GHOSTTY_SELECTION_GESTURE_DATA_DRAGGED,
+    ghostty_selection_gesture_get_multi,
 )
 from ghoul.ghostty.terminal import (
     GHOSTTY_TERMINAL_DATA_COLS,
     GHOSTTY_TERMINAL_DATA_CURSOR_X,
     GHOSTTY_TERMINAL_DATA_CURSOR_Y,
     GHOSTTY_TERMINAL_DATA_ROWS,
+    ghostty_terminal_get_multi,
 )
 from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_SUCCESS, MutExternalPointer
+from std.ffi import c_size_t
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
+
+from ghoul import GridRef, Point, RenderState, Search, Selection, SelectionGesture, Terminal
 
 
 struct Batch:

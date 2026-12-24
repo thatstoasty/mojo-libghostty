@@ -1,10 +1,23 @@
 """Mouse events and encoding them into the escape sequences a terminal program expects."""
 
-from std.ffi import c_size_t
-
-from ghoul.allocator import CustomAllocator, _handle
 from ghoul._ptr import _void
+from ghoul.allocator import CustomAllocator, _handle
 from ghoul.ghostty.mouse import (
+    GHOSTTY_MOUSE_ACTION_PRESS,
+    GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED,
+    GHOSTTY_MOUSE_ENCODER_OPT_EVENT,
+    GHOSTTY_MOUSE_ENCODER_OPT_FORMAT,
+    GHOSTTY_MOUSE_ENCODER_OPT_SIZE,
+    GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL,
+    GhosttyMouseAction,
+    GhosttyMouseButton,
+    GhosttyMouseEncoder,
+    GhosttyMouseEncoderOption,
+    GhosttyMouseEncoderSize,
+    GhosttyMouseEvent,
+    GhosttyMouseFormat,
+    GhosttyMousePosition,
+    GhosttyMouseTrackingMode,
     ghostty_mouse_encoder_encode,
     ghostty_mouse_encoder_free,
     ghostty_mouse_encoder_new,
@@ -23,27 +36,10 @@ from ghoul.ghostty.mouse import (
     ghostty_mouse_event_set_mods,
     ghostty_mouse_event_set_position,
 )
-from ghoul.ghostty.types import _NULL
-from ghoul.ghostty.types import _check
-from ghoul.ghostty.mouse import (
-    GHOSTTY_MOUSE_ACTION_PRESS,
-    GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED,
-    GHOSTTY_MOUSE_ENCODER_OPT_EVENT,
-    GHOSTTY_MOUSE_ENCODER_OPT_FORMAT,
-    GHOSTTY_MOUSE_ENCODER_OPT_SIZE,
-    GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL,
-    GhosttyMouseAction,
-    GhosttyMouseButton,
-    GhosttyMouseEncoder,
-    GhosttyMouseEncoderOption,
-    GhosttyMouseEncoderSize,
-    GhosttyMouseEvent,
-    GhosttyMouseFormat,
-    GhosttyMousePosition,
-    GhosttyMouseTrackingMode,
-)
-from ghoul.ghostty.types import GHOSTTY_NO_VALUE, GHOSTTY_OUT_OF_SPACE, GhosttyMods
+from ghoul.ghostty.types import _NULL, GHOSTTY_NO_VALUE, GHOSTTY_OUT_OF_SPACE, GhosttyMods, _check
 from ghoul.terminal import Terminal
+from std.ffi import c_size_t
+
 
 comptime _ENCODE_INITIAL_CAPACITY = 128
 """Starting buffer size for `MouseEncoder.encode`. The header says 128 bytes fits typical events."""

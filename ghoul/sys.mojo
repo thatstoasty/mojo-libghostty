@@ -19,9 +19,7 @@ print(image.width(), image.pixels().value())  # 1 [0, 0, 255, 255]
 ```
 """
 
-from std.ffi import c_size_t
-
-from ghoul.ghostty.sys import ghostty_alloc, ghostty_sys_log_stderr, ghostty_sys_set
+from ghoul.effects import _fn_ptr
 from ghoul.ghostty.sys import (
     GHOSTTY_SYS_LOG_LEVEL_DEBUG,
     GHOSTTY_SYS_LOG_LEVEL_ERROR,
@@ -36,15 +34,13 @@ from ghoul.ghostty.sys import (
     GhosttySysLogLevel,
     GhosttySysOption,
     GhosttySysRandomSecureFn,
+    ghostty_alloc,
+    ghostty_sys_log_stderr,
+    ghostty_sys_set,
 )
-from ghoul.ghostty.types import (
-    GHOSTTY_SUCCESS,
-    GhosttyAllocator,
-    ImmutExternalPointer,
-    MutExternalPointer,
-)
-from ghoul.effects import _fn_ptr
+from ghoul.ghostty.types import GHOSTTY_SUCCESS, GhosttyAllocator, ImmutExternalPointer, MutExternalPointer
 from ghoul.png import decode_png
+from std.ffi import c_size_t
 
 
 @fieldwise_init

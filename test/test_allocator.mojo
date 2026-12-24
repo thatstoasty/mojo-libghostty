@@ -1,3 +1,6 @@
+from ghoul.ghostty.selection import GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
+from ghoul.ghostty.sys import ghostty_alloc, ghostty_free
+from ghoul.ghostty.types import MutExternalPointer
 from std.memory import ArcPointer
 from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
 
@@ -19,9 +22,6 @@ from ghoul import (
     Terminal,
     encode_snapshot,
 )
-from ghoul.ghostty.sys import ghostty_alloc, ghostty_free
-from ghoul.ghostty.selection import GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS
-from ghoul.ghostty.types import MutExternalPointer
 
 
 @fieldwise_init

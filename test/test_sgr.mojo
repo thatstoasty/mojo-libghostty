@@ -1,8 +1,4 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
 from ghoul.ghostty.types import (
-    GhosttyColorRgb,
     GHOSTTY_SGR_ATTR_BOLD,
     GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG,
     GHOSTTY_SGR_ATTR_FG_8,
@@ -13,7 +9,11 @@ from ghoul.ghostty.types import (
     GHOSTTY_SGR_ATTR_UNSET,
     GHOSTTY_SGR_UNDERLINE_CURLY,
     GHOSTTY_SGR_UNDERLINE_SINGLE,
+    GhosttyColorRgb,
 )
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import SGR_SEPARATOR_COLON, SGR_SEPARATOR_SEMICOLON, SgrParser
 
 
 def test_single_bold() raises -> None:

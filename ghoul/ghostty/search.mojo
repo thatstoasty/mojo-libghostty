@@ -4,15 +4,10 @@ The enum constants are generated from `ghostty/vt/search.h`
 (libghostty-vt 1.1.0). Data keys and options note their C value type.
 """
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, MutExternalPointer, _check
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttySearch = MutExternalPointer[NoneType]
 """Opaque handle to a search."""

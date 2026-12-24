@@ -4,17 +4,10 @@ The enum constants are generated from `ghostty/vt/mouse/event.h` and
 `ghostty/vt/mouse/encoder.h` (libghostty-vt 1.1.0).
 """
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.terminal import GhosttyTerminal
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyMods,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyMods, GhosttyResult, MutExternalPointer, _check
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttyMouseEvent = MutExternalPointer[NoneType]
 """Opaque handle to a mouse event."""

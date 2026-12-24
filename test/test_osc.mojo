@@ -1,6 +1,3 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_true
-
-from ghoul import OSC_TERMINATOR_BEL, OSC_TERMINATOR_ST, OscParser
 from ghoul.ghostty.types import (
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_ICON,
     GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE,
@@ -8,6 +5,9 @@ from ghoul.ghostty.types import (
     GHOSTTY_OSC_TERMINATOR_BEL,
     GHOSTTY_OSC_TERMINATOR_ST,
 )
+from std.testing import TestSuite, assert_equal, assert_false, assert_true
+
+from ghoul import OSC_TERMINATOR_BEL, OSC_TERMINATOR_ST, OscParser
 
 
 def test_change_window_title() raises -> None:

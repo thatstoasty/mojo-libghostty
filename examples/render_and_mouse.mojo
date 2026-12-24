@@ -1,12 +1,10 @@
 """Draw a terminal frame from a render state, and turn mouse clicks into input for the program."""
 
-from ghoul import MouseEncoder, MouseEvent, RenderState, Terminal
-from ghoul.ghostty.mouse import (
-    GHOSTTY_MOUSE_ACTION_RELEASE,
-    GHOSTTY_MOUSE_BUTTON_LEFT,
-    GhosttyMouseEncoderSize,
-)
+from ghoul.ghostty.mouse import GHOSTTY_MOUSE_ACTION_RELEASE, GHOSTTY_MOUSE_BUTTON_LEFT, GhosttyMouseEncoderSize
 from ghoul.ghostty.render import GHOSTTY_RENDER_STATE_DIRTY_FALSE
+
+from ghoul import MouseEncoder, MouseEvent, RenderState, Terminal
+
 
 comptime CELL_W = 10
 comptime CELL_H = 20

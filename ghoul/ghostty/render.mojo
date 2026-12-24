@@ -5,17 +5,11 @@ The enum constants are generated from `ghostty/vt/render.h` and
 in parentheses.
 """
 
-from std.ffi import c_int, c_size_t
 from ghoul.ghostty.api import ghostty
 from ghoul.ghostty.handle import c_bool
-from ghoul.ghostty.terminal import GhosttyTerminal
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, MutExternalPointer, _check
+from std.ffi import c_int, c_size_t
+
 
 comptime GhosttyRenderState = MutExternalPointer[NoneType]
 """Opaque handle to a render state."""

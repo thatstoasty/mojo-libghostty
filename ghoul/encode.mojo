@@ -6,15 +6,6 @@ own, such as a focus event when your window gains focus or a size report
 after a resize.
 """
 
-from std.ffi import c_size_t
-
-from ghoul.ghostty.effects import (
-    ghostty_color_scheme_report_encode,
-    ghostty_focus_encode,
-    ghostty_mode_report_encode,
-    ghostty_size_report_encode,
-)
-from ghoul.ghostty.types import _check
 from ghoul.ghostty.effects import (
     GHOSTTY_FOCUS_GAINED,
     GHOSTTY_FOCUS_LOST,
@@ -23,9 +14,14 @@ from ghoul.ghostty.effects import (
     GhosttyModeReportState,
     GhosttySizeReportSize,
     GhosttySizeReportStyle,
+    ghostty_color_scheme_report_encode,
+    ghostty_focus_encode,
+    ghostty_mode_report_encode,
+    ghostty_size_report_encode,
 )
 from ghoul.ghostty.modes import GhosttyMode
-from ghoul.ghostty.types import GHOSTTY_OUT_OF_SPACE, GhosttyResult
+from ghoul.ghostty.types import GHOSTTY_OUT_OF_SPACE, GhosttyResult, _check
+from std.ffi import c_size_t
 
 
 def _finish(code: GhosttyResult, written: c_size_t, mut buf: List[UInt8], what: StaticString) raises -> Bool:

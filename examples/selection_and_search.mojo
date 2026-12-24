@@ -1,5 +1,12 @@
 """Inspect a cell, select with clicks and a drag, and run a find bar over scrollback."""
 
+from ghoul.ghostty.screen import GHOSTTY_POINT_TAG_SCREEN
+from ghoul.ghostty.selection import (
+    GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DRAG,
+    GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS,
+    GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_RELEASE,
+)
+
 from ghoul import (
     GridRef,
     Point,
@@ -10,12 +17,7 @@ from ghoul import (
     active_selection,
     select_output,
 )
-from ghoul.ghostty.screen import GHOSTTY_POINT_TAG_SCREEN
-from ghoul.ghostty.selection import (
-    GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_DRAG,
-    GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS,
-    GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_RELEASE,
-)
+
 
 comptime CELL_W = 10
 """Cell width in pixels for the pretend window."""

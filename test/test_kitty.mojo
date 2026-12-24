@@ -1,16 +1,4 @@
-from std.ffi import c_size_t
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import (
-    KittyGraphics,
-    Point,
-    RenderState,
-    Terminal,
-    disable_png_decoding,
-    enable_png_decoding,
-)
 from ghoul._ptr import _slot, _slots
-from ghoul.ghostty.kitty_graphics import ghostty_kitty_graphics_image_get_multi
 from ghoul.ghostty.kitty_graphics import (
     GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT,
     GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH,
@@ -18,6 +6,7 @@ from ghoul.ghostty.kitty_graphics import (
     GHOSTTY_KITTY_IMAGE_FORMAT_RGB,
     GHOSTTY_KITTY_IMAGE_FORMAT_RGBA,
     GhosttyKittyGraphicsImageData,
+    ghostty_kitty_graphics_image_get_multi,
 )
 from ghoul.ghostty.render import (
     GHOSTTY_IMAGE_LAYER_ABOVE_TEXT,
@@ -29,6 +18,11 @@ from ghoul.ghostty.render import (
     GHOSTTY_RENDER_STATE_KITTY_PLACEMENT_KIND_FIXED,
 )
 from ghoul.ghostty.types import MutExternalPointer
+from std.ffi import c_size_t
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import KittyGraphics, RenderState, Terminal, disable_png_decoding, enable_png_decoding
+
 
 comptime RED_RGB = "/wAA"
 """One red RGB pixel."""

@@ -4,11 +4,10 @@ Generated from `include/ghostty/vt/key/event.h`. The C enum assigns no
 explicit values past 0, so these are sequential.
 """
 
-from std.ffi import c_size_t
 from ghoul.ghostty.api import ghostty
-from ghoul.ghostty.terminal import GhosttyTerminal
 from ghoul.ghostty.types import (
     GhosttyAllocator,
+    GhosttyExternalString,
     GhosttyKey,
     GhosttyKeyAction,
     GhosttyKeyEncoder,
@@ -16,12 +15,11 @@ from ghoul.ghostty.types import (
     GhosttyKeyEvent,
     GhosttyMods,
     GhosttyResult,
-    GhosttyExternalString,
     GhosttyString,
-    ImmutExternalPointer,
-    MutExternalPointer,
     _check,
 )
+from std.ffi import c_size_t
+
 
 comptime GHOSTTY_KEY_UNIDENTIFIED: GhosttyKey = 0
 """The Unidentified key."""

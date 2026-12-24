@@ -1,5 +1,6 @@
 """Read a theme, pick readable text colors, measure text, and check the loaded library."""
 
+
 from ghoul import (
     build_info,
     contrast_ratio,
@@ -10,7 +11,6 @@ from ghoul import (
     text_width,
     version,
 )
-from ghoul.ghostty.types import GhosttyColorRgb
 
 
 def main() raises:

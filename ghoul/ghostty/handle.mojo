@@ -1,24 +1,23 @@
 """Raw C bindings to the `libghostty-vt` library."""
 
-from std import os
-from std.ffi import OwnedDLHandle, RTLD, _DLCallable, c_char, c_size_t
-from std.sys import CompilationTarget, get_defined_bool, get_defined_string
-
 from ghoul.ghostty.color import GhosttyColorX11Entry
 from ghoul.ghostty.kitty_graphics import GhosttyKittyGraphicsImage
-from ghoul.ghostty.sys import GhosttySysLogFn
 from ghoul.ghostty.mouse import GhosttyMouseAction, GhosttyMousePosition
+from ghoul.ghostty.sys import GhosttySysLogFn
 from ghoul.ghostty.types import (
+    GhosttyExternalString,
     GhosttyKey,
     GhosttyKeyAction,
     GhosttyMods,
     GhosttyOscCommand,
     GhosttyOscCommandType,
     GhosttyResult,
-    GhosttyExternalString,
     ImmutExternalPointer,
     MutExternalPointer,
 )
+from std import os
+from std.ffi import RTLD, OwnedDLHandle, _DLCallable, c_char, c_size_t
+from std.sys import CompilationTarget, get_defined_bool, get_defined_string
 
 
 def _load_symbol[F: TrivialRegisterPassable](lib: OwnedDLHandle, name: StaticString) raises -> F:

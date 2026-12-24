@@ -1,39 +1,7 @@
 """Render state: a snapshot of a terminal's rows, cells, cursor, colors and images for drawing a frame."""
 
-from std.ffi import c_size_t
-
-from ghoul.allocator import CustomAllocator, _handle
 from ghoul._ptr import _slot, _slots, _void
-from ghoul.ghostty.render import (
-    ghostty_render_state_begin_update,
-    ghostty_render_state_clean,
-    ghostty_render_state_end_update,
-    ghostty_render_state_free,
-    ghostty_render_state_get,
-    ghostty_render_state_get_multi,
-    ghostty_render_state_image_get,
-    ghostty_render_state_image_get_multi,
-    ghostty_render_state_image_iterator_free,
-    ghostty_render_state_image_iterator_new,
-    ghostty_render_state_image_iterator_next,
-    ghostty_render_state_new,
-    ghostty_render_state_row_cells_free,
-    ghostty_render_state_row_cells_get,
-    ghostty_render_state_row_cells_get_multi,
-    ghostty_render_state_row_cells_new,
-    ghostty_render_state_row_cells_next,
-    ghostty_render_state_row_cells_select,
-    ghostty_render_state_row_get,
-    ghostty_render_state_row_get_multi,
-    ghostty_render_state_row_iterator_free,
-    ghostty_render_state_row_iterator_new,
-    ghostty_render_state_row_iterator_next,
-    ghostty_render_state_row_iterator_next_dirty,
-    ghostty_render_state_row_set,
-    ghostty_render_state_set,
-    ghostty_render_state_update,
-)
-from ghoul.ghostty.types import _check
+from ghoul.allocator import CustomAllocator, _handle
 from ghoul.ghostty.render import (
     GHOSTTY_RENDER_STATE_DATA_COLOR_BACKGROUND,
     GHOSTTY_RENDER_STATE_DATA_COLOR_CURSOR,
@@ -102,24 +70,46 @@ from ghoul.ghostty.render import (
     GhosttyRenderStateRowId,
     GhosttyRenderStateRowIterator,
     GhosttyRenderStateRowSelection,
+    ghostty_render_state_begin_update,
+    ghostty_render_state_clean,
+    ghostty_render_state_end_update,
+    ghostty_render_state_free,
+    ghostty_render_state_get,
+    ghostty_render_state_get_multi,
+    ghostty_render_state_image_get,
+    ghostty_render_state_image_get_multi,
+    ghostty_render_state_image_iterator_free,
+    ghostty_render_state_image_iterator_new,
+    ghostty_render_state_image_iterator_next,
+    ghostty_render_state_new,
+    ghostty_render_state_row_cells_free,
+    ghostty_render_state_row_cells_get,
+    ghostty_render_state_row_cells_get_multi,
+    ghostty_render_state_row_cells_new,
+    ghostty_render_state_row_cells_next,
+    ghostty_render_state_row_cells_select,
+    ghostty_render_state_row_get,
+    ghostty_render_state_row_get_multi,
+    ghostty_render_state_row_iterator_free,
+    ghostty_render_state_row_iterator_new,
+    ghostty_render_state_row_iterator_next,
+    ghostty_render_state_row_iterator_next_dirty,
+    ghostty_render_state_row_set,
+    ghostty_render_state_set,
+    ghostty_render_state_update,
 )
-from ghoul.ghostty.screen import (
-    GHOSTTY_CELL_WIDE_SPACER_TAIL,
-    GhosttyCell,
-    GhosttyCellsView,
-    GhosttyRow,
-    GhosttyStyle,
-)
+from ghoul.ghostty.screen import GHOSTTY_CELL_WIDE_SPACER_TAIL, GhosttyCell, GhosttyCellsView, GhosttyRow, GhosttyStyle
 from ghoul.ghostty.types import (
     GHOSTTY_NO_VALUE,
     GHOSTTY_OUT_OF_SPACE,
     GhosttyColorRgb,
     GhosttyResult,
-    ImmutExternalPointer,
     MutExternalPointer,
+    _check,
 )
 from ghoul.screen import Cell, Row
 from ghoul.terminal import Terminal
+from std.ffi import c_size_t
 
 
 def _rgb(rgb: SIMD[DType.uint8, 4]) -> GhosttyColorRgb:
@@ -1035,7 +1025,8 @@ struct RowCells[origin: Origin](Movable):
             Error: If the values could not be read, for example before the first `next`.
         """
         # The colors go last: either may have no value, which stops the batch.
-        var keys: List[GhosttyRenderStateRowCellsData] = [
+        # Arrays rather than lists: this runs for every cell, so it must not allocate.
+        var keys: Array[GhosttyRenderStateRowCellsData, 7] = [
             GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW,
             GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE,
             GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN,
@@ -1051,7 +1042,7 @@ struct RowCells[origin: Origin](Movable):
         var has_styling = UInt8(0)
         var foreground = SIMD[DType.uint8, 4](0)
         var background = SIMD[DType.uint8, 4](0)
-        var values: List[MutExternalPointer[NoneType]] = [
+        var values: Array[MutExternalPointer[NoneType], 7] = [
             _slot(raw),
             _slot(style),
             _slot(grapheme_len),

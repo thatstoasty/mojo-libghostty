@@ -6,17 +6,12 @@ each docstring taken from the first sentence of the header's comment. Options
 and data keys note the C type their value pointer must point to.
 """
 
-from std.ffi import UnsafeUnion, c_int, c_size_t
 from ghoul.ghostty.api import ghostty
 from ghoul.ghostty.effects import GhosttyPaste, GhosttyWriter
 from ghoul.ghostty.handle import c_bool
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyResult,
-    ImmutExternalPointer,
-    MutExternalPointer,
-    _check,
-)
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyResult, MutExternalPointer, _check
+from std.ffi import UnsafeUnion, c_int, c_size_t
+
 
 comptime GhosttyTerminal = MutExternalPointer[NoneType]
 """Opaque handle for a terminal instance."""

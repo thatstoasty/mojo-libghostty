@@ -1,6 +1,3 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import KeyEncoder, KeyEvent, Terminal
 from ghoul.ghostty.keys import (
     GHOSTTY_KEY_A,
     GHOSTTY_KEY_ARROW_DOWN,
@@ -22,6 +19,9 @@ from ghoul.ghostty.types import (
     GHOSTTY_MODS_CTRL,
     GHOSTTY_MODS_SHIFT,
 )
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import KeyEncoder, KeyEvent, Terminal
 
 
 def test_defaults_to_a_press_of_an_unidentified_key() raises -> None:

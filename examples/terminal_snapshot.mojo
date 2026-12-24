@@ -1,6 +1,5 @@
 """Run program output through a terminal, then snapshot the screen as plain text, VT and HTML."""
 
-from ghoul import Terminal
 from ghoul.ghostty.modes import GHOSTTY_MODE_BRACKETED_PASTE
 from ghoul.ghostty.terminal import (
     GHOSTTY_FORMATTER_EXTRA_CURSOR,
@@ -8,6 +7,8 @@ from ghoul.ghostty.terminal import (
     GHOSTTY_FORMATTER_FORMAT_HTML,
     GHOSTTY_FORMATTER_FORMAT_VT,
 )
+
+from ghoul import Terminal
 
 
 def main() raises:

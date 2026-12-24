@@ -1,6 +1,3 @@
-from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
-
-from ghoul import Cell, GridRef, Point, Terminal, TrackedGridRef
 from ghoul.ghostty.screen import (
     GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE,
     GHOSTTY_CELL_CONTENT_BG_COLOR_RGB,
@@ -20,6 +17,9 @@ from ghoul.ghostty.screen import (
     GhosttyStyle,
 )
 from ghoul.ghostty.types import GHOSTTY_SGR_UNDERLINE_CURLY, GHOSTTY_SGR_UNDERLINE_NONE, GhosttyColorRgb
+from std.testing import TestSuite, assert_equal, assert_false, assert_raises, assert_true
+
+from ghoul import Cell, GridRef, Point, Terminal, TrackedGridRef
 
 
 def _five_lines() raises -> Terminal:

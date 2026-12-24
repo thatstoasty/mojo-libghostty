@@ -1,6 +1,5 @@
 """Decode SGR parameter sequences into styling attributes."""
 
-from ghoul import SgrParser
 from ghoul.ghostty.types import (
     GHOSTTY_SGR_ATTR_BOLD,
     GHOSTTY_SGR_ATTR_DIRECT_COLOR_BG,
@@ -10,6 +9,8 @@ from ghoul.ghostty.types import (
     GHOSTTY_SGR_ATTR_UNDERLINE,
     GHOSTTY_SGR_ATTR_UNSET,
 )
+
+from ghoul import SgrParser
 
 
 def describe(tag: Int32) -> String:

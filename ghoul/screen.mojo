@@ -4,27 +4,7 @@ These are for looking at particular cells, such as the one under the mouse.
 They are not fast enough to draw a frame; use `RenderState` for that.
 """
 
-from std.ffi import c_size_t
-
 from ghoul._ptr import _void
-from ghoul.ghostty.screen import (
-    ghostty_cell_get,
-    ghostty_grid_ref_cell,
-    ghostty_grid_ref_graphemes,
-    ghostty_grid_ref_hyperlink_uri,
-    ghostty_grid_ref_row,
-    ghostty_grid_ref_style,
-    ghostty_row_get,
-    ghostty_terminal_grid_ref,
-    ghostty_terminal_grid_ref_track,
-    ghostty_terminal_point_from_grid_ref,
-    ghostty_tracked_grid_ref_free,
-    ghostty_tracked_grid_ref_has_value,
-    ghostty_tracked_grid_ref_point,
-    ghostty_tracked_grid_ref_set,
-    ghostty_tracked_grid_ref_snapshot,
-)
-from ghoul.ghostty.types import _check
 from ghoul.ghostty.screen import (
     GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE,
     GHOSTTY_CELL_CONTENT_BG_COLOR_RGB,
@@ -66,14 +46,25 @@ from ghoul.ghostty.screen import (
     GhosttyStyle,
     GhosttyStyleId,
     GhosttyTrackedGridRef,
+    ghostty_cell_get,
+    ghostty_grid_ref_cell,
+    ghostty_grid_ref_graphemes,
+    ghostty_grid_ref_hyperlink_uri,
+    ghostty_grid_ref_row,
+    ghostty_grid_ref_style,
+    ghostty_row_get,
+    ghostty_terminal_grid_ref,
+    ghostty_terminal_grid_ref_track,
+    ghostty_terminal_point_from_grid_ref,
+    ghostty_tracked_grid_ref_free,
+    ghostty_tracked_grid_ref_has_value,
+    ghostty_tracked_grid_ref_point,
+    ghostty_tracked_grid_ref_set,
+    ghostty_tracked_grid_ref_snapshot,
 )
-from ghoul.ghostty.types import (
-    GHOSTTY_INVALID_VALUE,
-    GHOSTTY_NO_VALUE,
-    GHOSTTY_OUT_OF_SPACE,
-    GhosttyColorRgb,
-)
+from ghoul.ghostty.types import GHOSTTY_INVALID_VALUE, GHOSTTY_NO_VALUE, GHOSTTY_OUT_OF_SPACE, GhosttyColorRgb, _check
 from ghoul.terminal import Terminal
+from std.ffi import c_size_t
 
 
 @fieldwise_init

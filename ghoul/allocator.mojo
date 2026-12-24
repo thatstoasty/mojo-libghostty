@@ -8,15 +8,9 @@ use the same allocator. Each object holds a reference to it, so the
 allocator lives until the last object using it is freed.
 """
 
+from ghoul.ghostty.types import GhosttyAllocator, GhosttyAllocatorRecord, GhosttyAllocatorVtable, MutExternalPointer
 from std.ffi import c_int, c_size_t, external_call
 from std.memory import Allocation, Layout, alloc, dealloc
-
-from ghoul.ghostty.types import (
-    GhosttyAllocator,
-    GhosttyAllocatorRecord,
-    GhosttyAllocatorVtable,
-    MutExternalPointer,
-)
 
 
 trait Allocator(Deinitable, Movable):

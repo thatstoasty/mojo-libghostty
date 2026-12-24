@@ -1,7 +1,7 @@
+from ghoul.ghostty.unicode import ghostty_unicode_codepoint_width
 from std.testing import TestSuite, assert_equal
 
 from ghoul import codepoint_width, first_grapheme, text_width
-from ghoul.ghostty.unicode import ghostty_unicode_codepoint_width
 
 
 def width_of(value: UInt32) raises -> Int:

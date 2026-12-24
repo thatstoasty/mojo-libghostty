@@ -41,12 +41,7 @@ Clipboard reads are the exception to "implement what you need": set
 (mode 5522), so the library does not do it for every effects type.
 """
 
-from std.ffi import c_int, c_size_t
-
 from ghoul._ptr import _void
-from ghoul.ghostty.terminal import ghostty_terminal_get, ghostty_terminal_paste, ghostty_terminal_set
-from ghoul.ghostty.types import _NULL
-from ghoul.ghostty.types import _c_bytes, _c_str, _check
 from ghoul.ghostty.effects import (
     GHOSTTY_CLIPBOARD_READ_RESULT_DENIED,
     GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS,
@@ -60,19 +55,18 @@ from ghoul.ghostty.effects import (
     GHOSTTY_DA_OFFSET_NUM_FEATURES,
     GHOSTTY_DA_OFFSET_ROM_CARTRIDGE,
     GHOSTTY_DA_OFFSET_UNIT_ID,
+    GHOSTTY_TERMINAL_UNKNOWN_SEQUENCE_APC,
+    GHOSTTY_TERMINAL_UNKNOWN_SEQUENCE_OSC,
     GhosttyClipboardContent,
     GhosttyClipboardLocation,
     GhosttyClipboardRead,
     GhosttyClipboardReadReply,
-    GhosttyClipboardReadReplyFn,
     GhosttyClipboardReadResult,
     GhosttyClipboardWrite,
     GhosttyClipboardWriteReply,
-    GhosttyClipboardWriteReplyFn,
     GhosttyClipboardWriteResult,
     GhosttyColorScheme,
     GhosttyMimeReader,
-    GhosttyMimeReaderFn,
     GhosttyPaste,
     GhosttyPasteSource,
     GhosttyProgramStatusKind,
@@ -99,13 +93,11 @@ from ghoul.ghostty.effects import (
     GhosttyTerminalSemanticPromptFn,
     GhosttyTerminalSizeFn,
     GhosttyTerminalStringFn,
-    GHOSTTY_TERMINAL_UNKNOWN_SEQUENCE_APC,
-    GHOSTTY_TERMINAL_UNKNOWN_SEQUENCE_OSC,
     GhosttyTerminalUnknownOscSequence,
     GhosttyTerminalUnknownSequence,
-    GhosttyTerminalUnknownStringSequence,
     GhosttyTerminalUnknownSequenceFn,
     GhosttyTerminalUnknownSequenceTag,
+    GhosttyTerminalUnknownStringSequence,
     GhosttyTerminalWritePtyFn,
     GhosttyUserdata,
     GhosttyWriter,
@@ -136,14 +128,22 @@ from ghoul.ghostty.terminal import (
     GhosttyTerminal,
     GhosttyTerminalData,
     GhosttyTerminalOption,
+    ghostty_terminal_get,
+    ghostty_terminal_paste,
+    ghostty_terminal_set,
 )
 from ghoul.ghostty.types import (
+    _NULL,
     GHOSTTY_REJECTED,
     GhosttyExternalString,
     GhosttyString,
     ImmutExternalPointer,
     MutExternalPointer,
+    _c_bytes,
+    _c_str,
+    _check,
 )
+from std.ffi import c_size_t
 
 
 # --- Values passed to and returned from effects ---

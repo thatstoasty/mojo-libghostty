@@ -15,11 +15,7 @@ def main() raises:
 ```
 """
 
-from std.ffi import c_char, c_size_t
-
 from ghoul._ptr import _void
-from ghoul.ghostty.build_info import ghostty_build_info, ghostty_version
-from ghoul.ghostty.types import _check
 from ghoul.ghostty.build_info import (
     GHOSTTY_BUILD_INFO_FEATURE_COLOR,
     GHOSTTY_BUILD_INFO_FEATURE_FORMATTER,
@@ -42,9 +38,12 @@ from ghoul.ghostty.build_info import (
     GHOSTTY_BUILD_INFO_VERSION_STRING,
     GhosttyBuildInfo,
     GhosttyOptimizeMode,
+    ghostty_build_info,
+    ghostty_version,
 )
 from ghoul.ghostty.handle import c_bool
-from ghoul.ghostty.types import GHOSTTY_UNSUPPORTED, GhosttyExternalString, ImmutExternalPointer
+from ghoul.ghostty.types import GHOSTTY_UNSUPPORTED, GhosttyExternalString, _check
+from std.ffi import c_size_t
 
 
 def version() -> String:
